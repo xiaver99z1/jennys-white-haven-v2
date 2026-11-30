@@ -437,7 +437,10 @@ export function EditBookingModal({
           >
             <div className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
               {error && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"
+                >
                   {error}
                 </div>
               )}
@@ -511,7 +514,10 @@ export function EditBookingModal({
                       }
                     }}
                   />
-                  <FieldError message={fieldErrors.dates} />
+                  <FieldError
+                    id="edit-booking-dates-error"
+                    message={fieldErrors.dates}
+                  />
                 </div>
                 <div>
                   <label
@@ -545,12 +551,20 @@ export function EditBookingModal({
                       }
                     }}
                     aria-invalid={Boolean(fieldErrors.guestsCount)}
+                    aria-describedby={
+                      fieldErrors.guestsCount
+                        ? 'edit-booking-guests-count-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       EDIT_BOOKING_INPUT_CLASS,
                       Boolean(fieldErrors.guestsCount),
                     )}
                   />
-                  <FieldError message={fieldErrors.guestsCount} />
+                  <FieldError
+                    id="edit-booking-guests-count-error"
+                    message={fieldErrors.guestsCount}
+                  />
                 </div>
               </div>
 
@@ -686,12 +700,20 @@ export function EditBookingModal({
                       }
                     }}
                     aria-invalid={Boolean(fieldErrors.totalAmount)}
+                    aria-describedby={
+                      fieldErrors.totalAmount
+                        ? 'edit-booking-total-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       EDIT_BOOKING_INPUT_CLASS,
                       Boolean(fieldErrors.totalAmount),
                     )}
                   />
-                  <FieldError message={fieldErrors.totalAmount} />
+                  <FieldError
+                    id="edit-booking-total-error"
+                    message={fieldErrors.totalAmount}
+                  />
                 </div>
 
                 <div>
@@ -726,12 +748,20 @@ export function EditBookingModal({
                       }
                     }}
                     aria-invalid={Boolean(fieldErrors.amountPaid)}
+                    aria-describedby={
+                      fieldErrors.amountPaid
+                        ? 'edit-booking-paid-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       EDIT_BOOKING_INPUT_CLASS,
                       Boolean(fieldErrors.amountPaid),
                     )}
                   />
-                  <FieldError message={fieldErrors.amountPaid} />
+                  <FieldError
+                    id="edit-booking-paid-error"
+                    message={fieldErrors.amountPaid}
+                  />
                 </div>
               </div>
 
@@ -765,12 +795,20 @@ export function EditBookingModal({
                     }
                   }}
                   aria-invalid={Boolean(fieldErrors.specialRequests)}
+                  aria-describedby={
+                    fieldErrors.specialRequests
+                      ? 'edit-booking-requests-error'
+                      : undefined
+                  }
                   className={getFieldValidationClass(
                     `${EDIT_BOOKING_INPUT_CLASS} resize-none`,
                     Boolean(fieldErrors.specialRequests),
                   )}
                 />
-                <FieldError message={fieldErrors.specialRequests} />
+                <FieldError
+                  id="edit-booking-requests-error"
+                  message={fieldErrors.specialRequests}
+                />
               </div>
             </div>
 

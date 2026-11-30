@@ -15,6 +15,13 @@ import {
   persistRoomImagesToR2,
   purgeReplacedR2Objects,
 } from '#/server/upload'
+import {
+  validateIntegerField,
+  validateMoneyField,
+  validateRoomDisplayNameField,
+  validateRoomNumberField,
+  validateTextField,
+} from '#/lib/validation'
 
 export { requirePermission }
 
@@ -98,12 +105,50 @@ export async function createRoomHandler({
 }) {
   const admin = await requirePermission('create:rooms')
 
+  const roomErr =
+    validateRoomNumberField(data.roomNumber) ||
+    validateRoomDisplayNameField(data.name) ||
+    validateIntegerField(Number(data.capacity), {
+      label: 'Capacity',
+      min: 1,
+      max: 30,
+    }) ||
+    validateMoneyField(Number(data.pricePerNight), {
+      label: 'Price per night',
+      min: 0,
+      allowZero: true,
+    }) ||
+    (data.extraPersonFee !== undefined
+      ? validateMoneyField(Number(data.extraPersonFee), {
+          label: 'Extra adult fee',
+          min: 0,
+          allowZero: true,
+        })
+      : null) ||
+    (data.extraChildFee !== undefined
+      ? validateMoneyField(Number(data.extraChildFee), {
+          label: 'Extra child fee',
+          min: 0,
+          allowZero: true,
+        })
+      : null) ||
+    validateTextField(data.description, {
+      label: 'Description',
+      required: false,
+      maxLength: 1000,
+    })
+  if (roomErr) {
+    throw new Error(roomErr)
+  }
+
+  const normalizedRoomNumber = data.roomNumber.trim()
+
   const existingRoom = await prisma.room.findUnique({
-    where: { roomNumber: data.roomNumber },
+    where: { roomNumber: normalizedRoomNumber },
   })
 
   if (existingRoom) {
-    throw new Error(`Room number "${data.roomNumber}" already exists.`)
+    throw new Error(`Room number "${normalizedRoomNumber}" already exists.`)
   }
 
   const uploadedImages = data.images
@@ -229,6 +274,50 @@ export async function updateRoomHandler({
   }
 }) {
   const admin = await requirePermission('update:rooms')
+
+  const roomErr =
+    (data.roomNumber !== undefined
+      ? validateRoomNumberField(data.roomNumber)
+      : null) ||
+    (data.name !== undefined ? validateRoomDisplayNameField(data.name) : null) ||
+    (data.capacity !== undefined
+      ? validateIntegerField(Number(data.capacity), {
+          label: 'Capacity',
+          min: 1,
+          max: 30,
+        })
+      : null) ||
+    (data.pricePerNight !== undefined
+      ? validateMoneyField(Number(data.pricePerNight), {
+          label: 'Price per night',
+          min: 0,
+          allowZero: true,
+        })
+      : null) ||
+    (data.extraPersonFee !== undefined
+      ? validateMoneyField(Number(data.extraPersonFee), {
+          label: 'Extra adult fee',
+          min: 0,
+          allowZero: true,
+        })
+      : null) ||
+    (data.extraChildFee !== undefined
+      ? validateMoneyField(Number(data.extraChildFee), {
+          label: 'Extra child fee',
+          min: 0,
+          allowZero: true,
+        })
+      : null) ||
+    (data.description !== undefined
+      ? validateTextField(data.description, {
+          label: 'Description',
+          required: false,
+          maxLength: 1000,
+        })
+      : null)
+  if (roomErr) {
+    throw new Error(roomErr)
+  }
 
   const existingRoom = await prisma.room.findUnique({
     where: { id: data.id },

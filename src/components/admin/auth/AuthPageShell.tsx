@@ -111,6 +111,8 @@ interface PasswordFieldProps {
   value: string
   showPassword: boolean
   disabled?: boolean
+  invalid?: boolean
+  ariaDescribedBy?: string
   autoComplete?: string
   hint?: string
   showLabel?: string
@@ -125,6 +127,8 @@ export function PasswordField({
   value,
   showPassword,
   disabled = false,
+  invalid = false,
+  ariaDescribedBy,
   autoComplete = 'new-password',
   hint,
   showLabel = 'Show password',
@@ -145,6 +149,8 @@ export function PasswordField({
         required
         autoComplete={autoComplete}
         disabled={disabled}
+        aria-invalid={invalid || undefined}
+        aria-describedby={ariaDescribedBy}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="••••••••"
@@ -152,7 +158,11 @@ export function PasswordField({
         onVisibleChange={() => onToggleVisibility()}
         showLabel={showLabel}
         hideLabel={hideLabel}
-        className="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-600/50 focus:border-amber-600 transition disabled:bg-stone-100"
+        className={`w-full rounded-lg border px-3.5 py-2.5 text-stone-800 focus:outline-none focus:ring-2 transition disabled:bg-stone-100 ${
+          invalid
+            ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+            : 'border-stone-300 focus:ring-amber-600/50 focus:border-amber-600'
+        }`}
       />
       {hint && <p className="text-[11px] text-stone-500 mt-1">{hint}</p>}
     </div>

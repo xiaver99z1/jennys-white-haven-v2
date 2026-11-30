@@ -338,7 +338,10 @@ export function EditRoomModal({
           >
             <div className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
               {error && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"
+                >
                   {error}
                 </div>
               )}
@@ -427,12 +430,18 @@ export function EditRoomModal({
                       }))
                     }
                     aria-invalid={Boolean(fieldErrors.roomNumber)}
+                    aria-describedby={
+                      fieldErrors.roomNumber ? 'edit-room-number-error' : undefined
+                    }
                     className={getFieldValidationClass(
                       EDIT_ROOM_INPUT_CLASS,
                       Boolean(fieldErrors.roomNumber),
                     )}
                   />
-                  <FieldError message={fieldErrors.roomNumber} />
+                  <FieldError
+                    id="edit-room-number-error"
+                    message={fieldErrors.roomNumber}
+                  />
                 </div>
                 <div>
                   <label
@@ -531,12 +540,20 @@ export function EditRoomModal({
                       }
                     }}
                     aria-invalid={Boolean(fieldErrors.pricePerNight)}
+                    aria-describedby={
+                      fieldErrors.pricePerNight
+                        ? 'edit-room-price-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       EDIT_ROOM_INPUT_CLASS,
                       Boolean(fieldErrors.pricePerNight),
                     )}
                   />
-                  <FieldError message={fieldErrors.pricePerNight} />
+                  <FieldError
+                    id="edit-room-price-error"
+                    message={fieldErrors.pricePerNight}
+                  />
                 </div>
               </div>
 
@@ -569,12 +586,18 @@ export function EditRoomModal({
                     }))
                   }
                   aria-invalid={Boolean(fieldErrors.name)}
+                  aria-describedby={
+                    fieldErrors.name ? 'edit-room-name-error' : undefined
+                  }
                   className={getFieldValidationClass(
                     EDIT_ROOM_INPUT_CLASS,
                     Boolean(fieldErrors.name),
                   )}
                 />
-                <FieldError message={fieldErrors.name} />
+                <FieldError
+                  id="edit-room-name-error"
+                  message={fieldErrors.name}
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -610,12 +633,20 @@ export function EditRoomModal({
                       }
                     }}
                     aria-invalid={Boolean(fieldErrors.capacity)}
+                    aria-describedby={
+                      fieldErrors.capacity
+                        ? 'edit-room-capacity-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       EDIT_ROOM_INPUT_CLASS,
                       Boolean(fieldErrors.capacity),
                     )}
                   />
-                  <FieldError message={fieldErrors.capacity} />
+                  <FieldError
+                    id="edit-room-capacity-error"
+                    message={fieldErrors.capacity}
+                  />
                 </div>
                 <div>
                   <label
@@ -649,12 +680,20 @@ export function EditRoomModal({
                       }
                     }}
                     aria-invalid={Boolean(fieldErrors.extraPersonFee)}
+                    aria-describedby={
+                      fieldErrors.extraPersonFee
+                        ? 'edit-room-extra-adult-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       EDIT_ROOM_INPUT_CLASS,
                       Boolean(fieldErrors.extraPersonFee),
                     )}
                   />
-                  <FieldError message={fieldErrors.extraPersonFee} />
+                  <FieldError
+                    id="edit-room-extra-adult-error"
+                    message={fieldErrors.extraPersonFee}
+                  />
                 </div>
                 <div>
                   <label
@@ -688,12 +727,20 @@ export function EditRoomModal({
                       }
                     }}
                     aria-invalid={Boolean(fieldErrors.extraChildFee)}
+                    aria-describedby={
+                      fieldErrors.extraChildFee
+                        ? 'edit-room-extra-child-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       EDIT_ROOM_INPUT_CLASS,
                       Boolean(fieldErrors.extraChildFee),
                     )}
                   />
-                  <FieldError message={fieldErrors.extraChildFee} />
+                  <FieldError
+                    id="edit-room-extra-child-error"
+                    message={fieldErrors.extraChildFee}
+                  />
                 </div>
               </div>
 
@@ -724,12 +771,20 @@ export function EditRoomModal({
                     }
                   }}
                   aria-invalid={Boolean(fieldErrors.description)}
+                  aria-describedby={
+                    fieldErrors.description
+                      ? 'edit-room-description-error'
+                      : undefined
+                  }
                   className={getFieldValidationClass(
                     `${EDIT_ROOM_INPUT_CLASS} resize-none`,
                     Boolean(fieldErrors.description),
                   )}
                 />
-                <FieldError message={fieldErrors.description} />
+                <FieldError
+                  id="edit-room-description-error"
+                  message={fieldErrors.description}
+                />
               </div>
 
               {/* Amenities Section */}

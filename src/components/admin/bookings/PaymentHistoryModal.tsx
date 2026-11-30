@@ -246,7 +246,10 @@ export function PaymentHistoryModal({
 
         <div className="p-6 overflow-y-auto space-y-5">
           {error ? (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"
+            >
               {error}
             </div>
           ) : null}

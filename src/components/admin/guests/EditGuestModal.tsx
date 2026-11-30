@@ -217,7 +217,10 @@ export function EditGuestModal({
           >
             <div className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
               {error && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"
+                >
                   {error}
                 </div>
               )}
@@ -254,12 +257,20 @@ export function EditGuestModal({
                       }))
                     }
                     aria-invalid={Boolean(fieldErrors.firstName)}
+                    aria-describedby={
+                      fieldErrors.firstName
+                        ? 'edit-guest-first-name-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       EDIT_GUEST_INPUT_CLASS,
                       Boolean(fieldErrors.firstName),
                     )}
                   />
-                  <FieldError message={fieldErrors.firstName} />
+                  <FieldError
+                    id="edit-guest-first-name-error"
+                    message={fieldErrors.firstName}
+                  />
                 </div>
                 <div>
                   <label
@@ -292,12 +303,20 @@ export function EditGuestModal({
                       }))
                     }
                     aria-invalid={Boolean(fieldErrors.lastName)}
+                    aria-describedby={
+                      fieldErrors.lastName
+                        ? 'edit-guest-last-name-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       EDIT_GUEST_INPUT_CLASS,
                       Boolean(fieldErrors.lastName),
                     )}
                   />
-                  <FieldError message={fieldErrors.lastName} />
+                  <FieldError
+                    id="edit-guest-last-name-error"
+                    message={fieldErrors.lastName}
+                  />
                 </div>
               </div>
 
@@ -315,6 +334,9 @@ export function EditGuestModal({
                     size="sm"
                     variant="admin"
                     invalid={Boolean(fieldErrors.phone)}
+                    ariaDescribedBy={
+                      fieldErrors.phone ? 'edit-guest-phone-error' : undefined
+                    }
                     value={formData.phone}
                     onChange={(phone) => {
                       setFormData({ ...formData, phone })
@@ -334,7 +356,10 @@ export function EditGuestModal({
                       }))
                     }
                   />
-                  <FieldError message={fieldErrors.phone} />
+                  <FieldError
+                    id="edit-guest-phone-error"
+                    message={fieldErrors.phone}
+                  />
                 </div>
                 <div>
                   <label
@@ -366,12 +391,18 @@ export function EditGuestModal({
                       }))
                     }
                     aria-invalid={Boolean(fieldErrors.email)}
+                    aria-describedby={
+                      fieldErrors.email ? 'edit-guest-email-error' : undefined
+                    }
                     className={getFieldValidationClass(
                       EDIT_GUEST_INPUT_CLASS,
                       Boolean(fieldErrors.email),
                     )}
                   />
-                  <FieldError message={fieldErrors.email} />
+                  <FieldError
+                    id="edit-guest-email-error"
+                    message={fieldErrors.email}
+                  />
                 </div>
               </div>
 
@@ -406,12 +437,20 @@ export function EditGuestModal({
                       }))
                     }
                     aria-invalid={Boolean(fieldErrors.nationality)}
+                    aria-describedby={
+                      fieldErrors.nationality
+                        ? 'edit-guest-nationality-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       EDIT_GUEST_INPUT_CLASS,
                       Boolean(fieldErrors.nationality),
                     )}
                   />
-                  <FieldError message={fieldErrors.nationality} />
+                  <FieldError
+                    id="edit-guest-nationality-error"
+                    message={fieldErrors.nationality}
+                  />
                 </div>
                 <div>
                   <label
@@ -441,6 +480,12 @@ export function EditGuestModal({
                         }))
                       }
                     }}
+                    aria-invalid={Boolean(fieldErrors.idType)}
+                    aria-describedby={
+                      fieldErrors.idType
+                        ? 'edit-guest-id-type-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       `${EDIT_GUEST_INPUT_CLASS} bg-white`,
                       Boolean(fieldErrors.idType),
@@ -453,7 +498,10 @@ export function EditGuestModal({
                       </option>
                     ))}
                   </select>
-                  <FieldError message={fieldErrors.idType} />
+                  <FieldError
+                    id="edit-guest-id-type-error"
+                    message={fieldErrors.idType}
+                  />
                 </div>
                 <div>
                   <label
@@ -493,12 +541,20 @@ export function EditGuestModal({
                       }))
                     }}
                     aria-invalid={Boolean(fieldErrors.idNumber)}
+                    aria-describedby={
+                      fieldErrors.idNumber
+                        ? 'edit-guest-id-number-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       EDIT_GUEST_INPUT_CLASS,
                       Boolean(fieldErrors.idNumber),
                     )}
                   />
-                  <FieldError message={fieldErrors.idNumber} />
+                  <FieldError
+                    id="edit-guest-id-number-error"
+                    message={fieldErrors.idNumber}
+                  />
                 </div>
               </div>
 
@@ -529,12 +585,20 @@ export function EditGuestModal({
                     }
                   }}
                   aria-invalid={Boolean(fieldErrors.specialNotes)}
+                  aria-describedby={
+                    fieldErrors.specialNotes
+                      ? 'edit-guest-notes-error'
+                      : undefined
+                  }
                   className={getFieldValidationClass(
                     `${EDIT_GUEST_INPUT_CLASS} resize-none`,
                     Boolean(fieldErrors.specialNotes),
                   )}
                 />
-                <FieldError message={fieldErrors.specialNotes} />
+                <FieldError
+                  id="edit-guest-notes-error"
+                  message={fieldErrors.specialNotes}
+                />
               </div>
             </div>
 

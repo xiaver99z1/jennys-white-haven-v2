@@ -282,7 +282,10 @@ export function AddBookingModal({
         >
           <div className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
             {error && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"
+              >
                 {error}
               </div>
             )}
@@ -310,6 +313,9 @@ export function AddBookingModal({
                     }
                   }}
                   aria-invalid={Boolean(fieldErrors.guestId)}
+                  aria-describedby={
+                    fieldErrors.guestId ? 'add-booking-guest-error' : undefined
+                  }
                   className={getFieldValidationClass(
                     'w-full px-3 py-2 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 text-stone-800 bg-white',
                     Boolean(fieldErrors.guestId),
@@ -324,7 +330,10 @@ export function AddBookingModal({
                     </option>
                   ))}
                 </select>
-                <FieldError message={fieldErrors.guestId} />
+                <FieldError
+                  id="add-booking-guest-error"
+                  message={fieldErrors.guestId}
+                />
               </div>
 
               <div>
@@ -349,6 +358,9 @@ export function AddBookingModal({
                     }
                   }}
                   aria-invalid={Boolean(fieldErrors.roomId)}
+                  aria-describedby={
+                    fieldErrors.roomId ? 'add-booking-room-error' : undefined
+                  }
                   className={getFieldValidationClass(
                     'w-full px-3 py-2 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 text-stone-800 bg-white',
                     Boolean(fieldErrors.roomId),
@@ -364,7 +376,10 @@ export function AddBookingModal({
                     </option>
                   ))}
                 </select>
-                <FieldError message={fieldErrors.roomId} />
+                <FieldError
+                  id="add-booking-room-error"
+                  message={fieldErrors.roomId}
+                />
               </div>
             </div>
 
@@ -389,7 +404,10 @@ export function AddBookingModal({
                     }
                   }}
                 />
-                <FieldError message={fieldErrors.dates} />
+                <FieldError
+                  id="add-booking-dates-error"
+                  message={fieldErrors.dates}
+                />
               </div>
               <div>
                 <label
@@ -423,12 +441,20 @@ export function AddBookingModal({
                     }
                   }}
                   aria-invalid={Boolean(fieldErrors.guestsCount)}
+                  aria-describedby={
+                    fieldErrors.guestsCount
+                      ? 'add-booking-guests-count-error'
+                      : undefined
+                  }
                   className={getFieldValidationClass(
                     'w-full px-3 py-2 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 text-stone-800',
                     Boolean(fieldErrors.guestsCount),
                   )}
                 />
-                <FieldError message={fieldErrors.guestsCount} />
+                <FieldError
+                  id="add-booking-guests-count-error"
+                  message={fieldErrors.guestsCount}
+                />
               </div>
             </div>
 
@@ -588,12 +614,20 @@ export function AddBookingModal({
                     }
                   }}
                   aria-invalid={Boolean(fieldErrors.amountPaid)}
+                  aria-describedby={
+                    fieldErrors.amountPaid
+                      ? 'add-booking-amount-paid-error'
+                      : undefined
+                  }
                   className={getFieldValidationClass(
                     'w-full px-3 py-2 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 text-stone-800',
                     Boolean(fieldErrors.amountPaid),
                   )}
                 />
-                <FieldError message={fieldErrors.amountPaid} />
+                <FieldError
+                  id="add-booking-amount-paid-error"
+                  message={fieldErrors.amountPaid}
+                />
               </div>
             </div>
 
@@ -625,12 +659,20 @@ export function AddBookingModal({
                   }
                 }}
                 aria-invalid={Boolean(fieldErrors.specialRequests)}
+                aria-describedby={
+                  fieldErrors.specialRequests
+                    ? 'add-booking-requests-error'
+                    : undefined
+                }
                 className={getFieldValidationClass(
                   'w-full px-3 py-2 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 text-stone-800 resize-none',
                   Boolean(fieldErrors.specialRequests),
                 )}
               />
-              <FieldError message={fieldErrors.specialRequests} />
+              <FieldError
+                id="add-booking-requests-error"
+                message={fieldErrors.specialRequests}
+              />
             </div>
           </div>
 

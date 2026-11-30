@@ -22,7 +22,12 @@ import { formatFullName } from '#/lib/formatters'
 import { normalizePhoneForStorage, phonesMatch } from '#/lib/phone'
 import { prisma } from '#/lib/prisma'
 import { requirePermission } from '#/lib/require-permission'
-import { validatePersonName, validatePhoneField } from '#/lib/validation'
+import {
+  validateEmailField,
+  validatePersonName,
+  validatePhoneField,
+  validateTextField,
+} from '#/lib/validation'
 import type {
   AdminChatConversationSummary,
   AdminChatInboxResponse,
@@ -415,6 +420,14 @@ export function validateSendVisitorChatMessage(
   if (message.length > 1500) {
     throw new Error('Message must be 1,500 characters or fewer.')
   }
+  const messageErr = validateTextField(message, {
+    label: 'Message',
+    required: true,
+    maxLength: 1500,
+  })
+  if (messageErr) {
+    throw new Error(messageErr)
+  }
   return {
     ...data,
     message,
@@ -480,8 +493,16 @@ export async function sendVisitorChatMessageHandler({
           'Please provide an email address or phone number so we can follow up.',
         )
       }
-      if (visitorEmail && !isSingleMailboxEmail(visitorEmail)) {
-        throw new Error('Please enter a valid single email address.')
+      if (visitorEmail) {
+        if (!isSingleMailboxEmail(visitorEmail)) {
+          throw new Error('Please enter a valid single email address.')
+        }
+        const visitorEmailErr = validateEmailField(visitorEmail, {
+          required: false,
+        })
+        if (visitorEmailErr) {
+          throw new Error(visitorEmailErr)
+        }
       }
       if (rawVisitorPhone) {
         const visitorPhoneErr = validatePhoneField(rawVisitorPhone, {

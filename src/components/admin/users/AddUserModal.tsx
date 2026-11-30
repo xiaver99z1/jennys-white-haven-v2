@@ -108,6 +108,7 @@ export function AddUserModal({
 
         {message && (
           <div
+            role={message.type === 'error' ? 'alert' : 'status'}
             className={`p-3.5 rounded-xl text-sm mb-5 border leading-relaxed ${
               message.type === 'error'
                 ? 'bg-rose-50 border-rose-200 text-rose-700'

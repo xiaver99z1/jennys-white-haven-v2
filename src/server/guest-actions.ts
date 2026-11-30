@@ -62,6 +62,7 @@ export async function createGuestHandler({
     label: 'First name',
   })
   const lastNameErr = validatePersonName(data.lastName, { label: 'Last name' })
+  const phoneErr = validatePhoneField(data.phone, { required: true })
   const emailErr = validateEmailField(data.email, { required: false })
   const nationalityErr = validateNationalityField(data.nationality)
   const idErrs = validateGovernmentIdFields(data.idType, data.idNumber)
@@ -73,6 +74,7 @@ export async function createGuestHandler({
   const firstValidationError =
     firstNameErr ||
     lastNameErr ||
+    phoneErr ||
     emailErr ||
     nationalityErr ||
     idErrs.idType ||
@@ -191,6 +193,9 @@ export async function updateGuestHandler({
       : null) ||
     (data.email !== undefined
       ? validateEmailField(data.email, { required: false })
+      : null) ||
+    (data.phone !== undefined
+      ? validatePhoneField(data.phone, { required: true })
       : null) ||
     (data.nationality !== undefined
       ? validateNationalityField(data.nationality)

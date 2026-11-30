@@ -742,6 +742,9 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         `${field} must be ${max} characters or fewer.`,
       minLengthRequired: (field, min) =>
         `${field} must be at least ${min} characters.`,
+      controlChars: (field) =>
+        `${field} contains unsupported control characters.`,
+      checkOutAfterCheckIn: 'Check-out date must be after check-in date.',
       invalidBookingReference:
         'Booking reference should look like JWH-20261128-XXXX (letters, numbers, and hyphens only).',
       invalidLookupContact:
@@ -755,6 +758,9 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         'Location must be 2–80 characters and cannot include HTML or special symbols.',
       followUpContactRequired:
         'Please provide an email address or phone number so we can follow up.',
+      submitReservationError: 'Unable to submit reservation request.',
+      lookupReservationError: 'Unable to look up reservation.',
+      submitReviewError: 'Could not submit your review.',
       firstNameLabel: 'First name',
       lastNameLabel: 'Last name',
       fullNameLabel: 'Name',
@@ -1157,6 +1163,9 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         `${field}은(는) 최대 ${max}자까지 입력할 수 있습니다.`,
       minLengthRequired: (field, min) =>
         `${field}은(는) 최소 ${min}자 이상 입력해 주세요.`,
+      controlChars: (field) =>
+        `${field}에 지원되지 않는 제어 문자가 포함되어 있습니다.`,
+      checkOutAfterCheckIn: '체크아웃 날짜는 체크인 날짜 이후여야 합니다.',
       invalidBookingReference:
         '예약 번호는 JWH-20261128-XXXX 형식(영문, 숫자, 하이픈)으로 입력해 주세요.',
       invalidLookupContact:
@@ -1170,6 +1179,9 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         '거주 지역은 특수 기호 없이 2~80자로 입력해 주세요.',
       followUpContactRequired:
         '답변을 받으실 수 있도록 이메일 또는 휴대폰 번호 중 하나를 입력해 주세요.',
+      submitReservationError: '예약 요청을 전송할 수 없습니다.',
+      lookupReservationError: '예약 내역을 조회할 수 없습니다.',
+      submitReviewError: '후기를 등록할 수 없습니다.',
       firstNameLabel: '이름',
       lastNameLabel: '성',
       fullNameLabel: '성함',
@@ -1573,6 +1585,10 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         `${field}は${max}文字以内で入力してください。`,
       minLengthRequired: (field, min) =>
         `${field}は${min}文字以上で入力してください。`,
+      controlChars: (field) =>
+        `${field}に使用できない制御文字が含まれています。`,
+      checkOutAfterCheckIn:
+        'チェックアウト日はチェックイン日より後の日付を選択してください。',
       invalidBookingReference:
         '予約番号は JWH-20261128-XXXX の形式（英数字・ハイフン）で入力してください。',
       invalidLookupContact:
@@ -1586,6 +1602,9 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         '地域名は記号を含めず2〜80文字で入力してください。',
       followUpContactRequired:
         'ご返信のため、メールアドレスまたは電話番号のいずれかをご入力ください。',
+      submitReservationError: '予約リクエストを送信できませんでした。',
+      lookupReservationError: '予約状況を確認できませんでした。',
+      submitReviewError: '口コミを送信できませんでした。',
       firstNameLabel: '名',
       lastNameLabel: '姓',
       fullNameLabel: 'お名前',

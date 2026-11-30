@@ -171,7 +171,10 @@ export function BlockedDatesModal({
         {/* Body */}
         <div className="p-5 overflow-y-auto space-y-5 text-xs flex-1">
           {error && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"
+            >
               {error}
             </div>
           )}
@@ -230,7 +233,10 @@ export function BlockedDatesModal({
                   }
                 }}
               />
-              <FieldError message={fieldErrors.dates} />
+              <FieldError
+                id="block-dates-error"
+                message={fieldErrors.dates}
+              />
             </div>
 
             <div>
@@ -245,7 +251,6 @@ export function BlockedDatesModal({
                 type="text"
                 required
                 maxLength={120}
-                value={reason}
                 onChange={(e) => {
                   const next = e.target.value
                   setReason(next)
@@ -261,6 +266,7 @@ export function BlockedDatesModal({
                     }))
                   }
                 }}
+                value={reason}
                 onBlur={() =>
                   setFieldErrors((prev) => ({
                     ...prev,
@@ -273,13 +279,19 @@ export function BlockedDatesModal({
                   }))
                 }
                 aria-invalid={Boolean(fieldErrors.reason)}
+                aria-describedby={
+                  fieldErrors.reason ? 'block-reason-error' : undefined
+                }
                 placeholder="e.g. New Year — Family Use"
                 className={getFieldValidationClass(
                   'w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600',
                   Boolean(fieldErrors.reason),
                 )}
               />
-              <FieldError message={fieldErrors.reason} />
+              <FieldError
+                id="block-reason-error"
+                message={fieldErrors.reason}
+              />
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {BLOCKED_DATE_REASON_PRESETS.map((preset) => (
                   <button

@@ -256,7 +256,10 @@ export function AddRoomModal({
             {/* Scrollable Body */}
             <div className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
               {error && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"
+                >
                   {error}
                 </div>
               )}
@@ -347,12 +350,18 @@ export function AddRoomModal({
                       }))
                     }
                     aria-invalid={Boolean(fieldErrors.roomNumber)}
+                    aria-describedby={
+                      fieldErrors.roomNumber ? 'add-room-number-error' : undefined
+                    }
                     className={getFieldValidationClass(
                       ROOM_INPUT_CLASS,
                       Boolean(fieldErrors.roomNumber),
                     )}
                   />
-                  <FieldError message={fieldErrors.roomNumber} />
+                  <FieldError
+                    id="add-room-number-error"
+                    message={fieldErrors.roomNumber}
+                  />
                 </div>
                 <div>
                   <label
@@ -420,12 +429,18 @@ export function AddRoomModal({
                     }))
                   }
                   aria-invalid={Boolean(fieldErrors.name)}
+                  aria-describedby={
+                    fieldErrors.name ? 'add-room-name-error' : undefined
+                  }
                   className={getFieldValidationClass(
                     ROOM_INPUT_CLASS,
                     Boolean(fieldErrors.name),
                   )}
                 />
-                <FieldError message={fieldErrors.name} />
+                <FieldError
+                  id="add-room-name-error"
+                  message={fieldErrors.name}
+                />
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
@@ -461,12 +476,18 @@ export function AddRoomModal({
                       }
                     }}
                     aria-invalid={Boolean(fieldErrors.capacity)}
+                    aria-describedby={
+                      fieldErrors.capacity ? 'add-room-capacity-error' : undefined
+                    }
                     className={getFieldValidationClass(
                       ROOM_INPUT_CLASS,
                       Boolean(fieldErrors.capacity),
                     )}
                   />
-                  <FieldError message={fieldErrors.capacity} />
+                  <FieldError
+                    id="add-room-capacity-error"
+                    message={fieldErrors.capacity}
+                  />
                 </div>
                 <div>
                   <label
@@ -500,12 +521,20 @@ export function AddRoomModal({
                       }
                     }}
                     aria-invalid={Boolean(fieldErrors.pricePerNight)}
+                    aria-describedby={
+                      fieldErrors.pricePerNight
+                        ? 'add-room-price-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       ROOM_INPUT_CLASS,
                       Boolean(fieldErrors.pricePerNight),
                     )}
                   />
-                  <FieldError message={fieldErrors.pricePerNight} />
+                  <FieldError
+                    id="add-room-price-error"
+                    message={fieldErrors.pricePerNight}
+                  />
                 </div>
                 <div>
                   <label
@@ -539,12 +568,20 @@ export function AddRoomModal({
                       }
                     }}
                     aria-invalid={Boolean(fieldErrors.extraPersonFee)}
+                    aria-describedby={
+                      fieldErrors.extraPersonFee
+                        ? 'add-room-extra-adult-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       ROOM_INPUT_CLASS,
                       Boolean(fieldErrors.extraPersonFee),
                     )}
                   />
-                  <FieldError message={fieldErrors.extraPersonFee} />
+                  <FieldError
+                    id="add-room-extra-adult-error"
+                    message={fieldErrors.extraPersonFee}
+                  />
                 </div>
                 <div>
                   <label
@@ -578,12 +615,20 @@ export function AddRoomModal({
                       }
                     }}
                     aria-invalid={Boolean(fieldErrors.extraChildFee)}
+                    aria-describedby={
+                      fieldErrors.extraChildFee
+                        ? 'add-room-extra-child-error'
+                        : undefined
+                    }
                     className={getFieldValidationClass(
                       ROOM_INPUT_CLASS,
                       Boolean(fieldErrors.extraChildFee),
                     )}
                   />
-                  <FieldError message={fieldErrors.extraChildFee} />
+                  <FieldError
+                    id="add-room-extra-child-error"
+                    message={fieldErrors.extraChildFee}
+                  />
                 </div>
               </div>
 
@@ -615,12 +660,20 @@ export function AddRoomModal({
                     }
                   }}
                   aria-invalid={Boolean(fieldErrors.description)}
+                  aria-describedby={
+                    fieldErrors.description
+                      ? 'add-room-description-error'
+                      : undefined
+                  }
                   className={getFieldValidationClass(
                     `${ROOM_INPUT_CLASS} resize-none`,
                     Boolean(fieldErrors.description),
                   )}
                 />
-                <FieldError message={fieldErrors.description} />
+                <FieldError
+                  id="add-room-description-error"
+                  message={fieldErrors.description}
+                />
               </div>
 
               {/* Clean Amenities Summary Card with Trigger Button */}

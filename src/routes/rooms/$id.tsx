@@ -19,6 +19,7 @@ import {
   hasFieldErrors,
   validateEmailField,
   validatePersonName,
+  validatePersonNameLive,
   validatePhoneField,
   validateStayDatesRange,
   validateTextField,
@@ -130,6 +131,7 @@ function PublicRoomDetailPage() {
           overrides?.checkIn ?? checkIn,
           overrides?.checkOut ?? checkOut,
           t.roomDetail.selectBothDatesError,
+          t.validation,
         )
       case 'firstName':
         return validatePersonName(overrides?.firstName ?? firstName, {
@@ -246,7 +248,13 @@ function PublicRoomDetailPage() {
         nights: res.nights,
       })
     } catch (err) {
-      setError(getErrorMessage(err, 'Unable to submit reservation request.'))
+      setError(
+        getErrorMessage(
+          err,
+          t.validation.submitReservationError ??
+            'Unable to submit reservation request.',
+        ),
+      )
     } finally {
       setIsSubmitting(false)
     }
@@ -528,15 +536,18 @@ function PublicRoomDetailPage() {
                         onChange={(e) => {
                           const next = e.target.value
                           setFirstName(next)
-                          const msg = validateBookingField('firstName', {
-                            firstName: next,
-                          })
-                          if (fieldErrors.firstName || /\p{N}/u.test(next)) {
-                            setFieldErrors((prev) => ({
-                              ...prev,
-                              firstName: msg,
-                            }))
-                          }
+                          setFieldErrors((prev) => ({
+                            ...prev,
+                            firstName: validatePersonNameLive(
+                              next,
+                              prev.firstName,
+                              {
+                                label: t.validation.firstNameLabel,
+                                maxLength: 60,
+                                messages: t.validation,
+                              },
+                            ),
+                          }))
                         }}
                         onBlur={() =>
                           setFieldErrors((prev) => ({
@@ -576,15 +587,18 @@ function PublicRoomDetailPage() {
                         onChange={(e) => {
                           const next = e.target.value
                           setLastName(next)
-                          const msg = validateBookingField('lastName', {
-                            lastName: next,
-                          })
-                          if (fieldErrors.lastName || /\p{N}/u.test(next)) {
-                            setFieldErrors((prev) => ({
-                              ...prev,
-                              lastName: msg,
-                            }))
-                          }
+                          setFieldErrors((prev) => ({
+                            ...prev,
+                            lastName: validatePersonNameLive(
+                              next,
+                              prev.lastName,
+                              {
+                                label: t.validation.lastNameLabel,
+                                maxLength: 60,
+                                messages: t.validation,
+                              },
+                            ),
+                          }))
                         }}
                         onBlur={() =>
                           setFieldErrors((prev) => ({

@@ -24,6 +24,7 @@ import {
   hasFieldErrors,
   validateEmailField,
   validatePersonName,
+  validatePersonNameLive,
   validatePhoneField,
   validateTextField,
 } from '#/lib/validation'
@@ -438,14 +439,14 @@ export function PublicChatWidget({
                   onChange={(e) => {
                     const next = e.target.value
                     setName(next)
-                    const msg = validatePersonName(next, {
-                      label: t.validation.fullNameLabel,
-                      maxLength: 80,
-                      messages: t.validation,
-                    })
-                    if (fieldErrors.name || /\p{N}/u.test(next)) {
-                      setFieldErrors((prev) => ({ ...prev, name: msg }))
-                    }
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      name: validatePersonNameLive(next, prev.name, {
+                        label: t.validation.fullNameLabel,
+                        maxLength: 80,
+                        messages: t.validation,
+                      }),
+                    }))
                   }}
                   onBlur={() =>
                     setFieldErrors((prev) => ({
@@ -483,7 +484,13 @@ export function PublicChatWidget({
                     maxLength={254}
                     aria-invalid={Boolean(fieldErrors.email || fieldErrors.contact)}
                     aria-describedby={
-                      fieldErrors.email ? 'chat-visitor-email-error' : undefined
+                      fieldErrors.email && fieldErrors.contact
+                        ? 'chat-visitor-email-error chat-visitor-phone-error'
+                        : fieldErrors.email
+                          ? 'chat-visitor-email-error'
+                          : fieldErrors.contact
+                            ? 'chat-visitor-phone-error'
+                            : undefined
                     }
                     value={email}
                     onChange={(e) => {
@@ -535,9 +542,11 @@ export function PublicChatWidget({
                   <PhoneNumberInput
                     id="chat-visitor-phone"
                     size="sm"
-                    invalid={Boolean(fieldErrors.phone)}
+                    invalid={Boolean(fieldErrors.phone || fieldErrors.contact)}
                     ariaDescribedBy={
-                      fieldErrors.phone ? 'chat-visitor-phone-error' : undefined
+                      fieldErrors.phone || fieldErrors.contact
+                        ? 'chat-visitor-phone-error'
+                        : undefined
                     }
                     value={phone}
                     onChange={(next) => {

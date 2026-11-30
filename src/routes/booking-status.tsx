@@ -109,7 +109,12 @@ function BookingStatusPage() {
         setVerifiedContact(contact.trim())
       }
     } catch (err) {
-      setError(getErrorMessage(err, 'Unable to look up reservation.'))
+      setError(
+        getErrorMessage(
+          err,
+          t.validation.lookupReservationError ?? 'Unable to look up reservation.',
+        ),
+      )
     } finally {
       setIsSearching(false)
     }
@@ -173,7 +178,12 @@ function BookingStatusPage() {
       setRating(5)
     } catch (err) {
       if (activeBookingRef.current === targetBookingRef) {
-        setReviewError(getErrorMessage(err, 'Could not submit your review.'))
+        setReviewError(
+          getErrorMessage(
+            err,
+            t.validation.submitReviewError ?? 'Could not submit your review.',
+          ),
+        )
       }
     } finally {
       if (activeBookingRef.current === targetBookingRef) {

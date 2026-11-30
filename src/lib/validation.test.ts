@@ -104,16 +104,31 @@ describe('form field validation helpers', () => {
   })
 
   describe('validatePhoneField', () => {
-    it('enforces country digit bounds and international rules', () => {
+    it('enforces country digit bounds and rejects oversized phone numbers without truncating', () => {
       expect(validatePhoneField('', { required: true })).toBe(
         'Phone number is required.',
       )
       expect(validatePhoneField('', { required: false })).toBeNull()
       expect(validatePhoneField('+639568198715')).toBeNull()
       expect(validatePhoneField('+6395681')).toMatch(/Philippines \(\+63\)/)
+      expect(validatePhoneField('+63 956819871599')).toMatch(
+        /Philippines \(\+63\)/,
+      )
+      expect(validatePhoneField('63956819871599')).toMatch(
+        /Philippines \(\+63\)/,
+      )
+      expect(validatePhoneField('0956819871599')).toMatch(
+        /Philippines \(\+63\)/,
+      )
+      expect(validatePhoneField('+65 8123 4567 99')).toMatch(
+        /Singapore \(\+65\)/,
+      )
       expect(validatePhoneField('+821012345678')).toBeNull()
       expect(validatePhoneField('+99912345678')).toBeNull()
       expect(validatePhoneField('+99912')).toMatch(/international/i)
+      expect(validatePhoneField('+91 9876543210123456')).toMatch(
+        /international/i,
+      )
     })
   })
 

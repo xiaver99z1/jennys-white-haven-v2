@@ -1,10 +1,11 @@
 import { EMAIL_REGEX, FULL_NAME_MAX_LENGTH, FULL_NAME_MIN_LENGTH } from '#/lib/constants/auth'
 import { isValidCalendarDate } from '#/lib/formatters'
 import {
+  DEFAULT_PHONE_COUNTRY,
+  PHONE_COUNTRIES,
   getPhoneCountryOption,
-  parseStoredPhone,
-  sanitizeNationalDigits,
 } from '#/lib/phone'
+import type { PhoneCountryOption } from '#/lib/phone'
 
 export interface FieldValidationMessages {
   required: (field: string) => string
@@ -17,12 +18,17 @@ export interface FieldValidationMessages {
   phoneIntlInvalidLength: string
   maxLengthExceeded: (field: string, max: number) => string
   minLengthRequired: (field: string, min: number) => string
+  controlChars: (field: string) => string
+  checkOutAfterCheckIn: string
   invalidBookingReference: string
   invalidLookupContact: string
   invalidNationality: string
   idTypeRequiredForNumber: string
   invalidIdNumber: string
   invalidLocation: string
+  submitReservationError?: string
+  lookupReservationError?: string
+  submitReviewError?: string
 }
 
 export const DEFAULT_VALIDATION_MESSAGES: FieldValidationMessages = {
@@ -44,6 +50,9 @@ export const DEFAULT_VALIDATION_MESSAGES: FieldValidationMessages = {
     `${field} must be ${max} characters or fewer.`,
   minLengthRequired: (field, min) =>
     `${field} must be at least ${min} characters.`,
+  controlChars: (field) =>
+    `${field} contains unsupported control characters.`,
+  checkOutAfterCheckIn: 'Check-out date must be after check-in date.',
   invalidBookingReference:
     'Booking reference should look like JWH-20261128-XXXX (letters, numbers, and hyphens only).',
   invalidLookupContact:
@@ -55,6 +64,9 @@ export const DEFAULT_VALIDATION_MESSAGES: FieldValidationMessages = {
     'ID number must be 2–40 alphanumeric characters (letters, numbers, spaces, hyphens, or slashes).',
   invalidLocation:
     'Location must be 2–80 characters and cannot include HTML or special symbols.',
+  submitReservationError: 'Unable to submit reservation request.',
+  lookupReservationError: 'Unable to look up reservation.',
+  submitReviewError: 'Could not submit your review.',
 }
 
 const DIGIT_REGEX = /\p{N}/u
@@ -67,6 +79,10 @@ const BOOKING_REF_REGEX = /^[A-Za-z0-9][A-Za-z0-9-]{3,29}$/
 const ID_NUMBER_ALLOWED_REGEX = /^[A-Za-z0-9\s./-]{2,40}$/
 const ROOM_NUMBER_REGEX = /^[A-Za-z0-9][A-Za-z0-9\s-]{0,19}$/
 const DISALLOWED_ANGLE_REGEX = /[<>]/
+const PRESET_COUNTRIES_BY_DIAL: readonly PhoneCountryOption[] =
+  PHONE_COUNTRIES.filter((item) => item.dialDigits.length > 0).sort(
+    (a, b) => b.dialDigits.length - a.dialDigits.length,
+  )
 
 function isSingleMailboxValue(value: string): boolean {
   return !value.includes(',') && !value.includes(';')
@@ -194,7 +210,8 @@ export function validateEmailField(
 }
 
 /**
- * Validates a country-composed or raw phone number against country subscriber digit bounds.
+ * Validates a country-composed or raw phone number against country subscriber digit bounds
+ * without silently truncating oversized inputs before validation.
  */
 export function validatePhoneField(
   rawValue: string | undefined | null,
@@ -210,37 +227,82 @@ export function validatePhoneField(
     return required ? messages.phoneRequired : null
   }
 
-  const parsed = parseStoredPhone(trimmed)
-  const country = getPhoneCountryOption(parsed.countryIso)
-  const nationalDigits = sanitizeNationalDigits(parsed.nationalNumber, country)
-
-  if (!nationalDigits) {
-    return messages.phoneRequired
+  if (!/^[+\d\s().-]+$/.test(trimmed)) {
+    return messages.phoneIntlInvalidLength
   }
 
-  if (country.iso === 'INTL') {
+  const hasExplicitIntlPrefix =
+    trimmed.startsWith('+') || trimmed.startsWith('00')
+  let rawDigits = trimmed.replace(/\D/g, '')
+  if (!rawDigits) {
+    return messages.phoneRequired
+  }
+  if (trimmed.startsWith('00') && rawDigits.length > 2) {
+    rawDigits = rawDigits.slice(2)
+  }
+
+  const checkCountryBounds = (
+    country: PhoneCountryOption,
+    nationalDigits: string,
+  ): string | null => {
+    if (!nationalDigits) return messages.phoneRequired
     if (
       nationalDigits.length < country.minNationalDigits ||
       nationalDigits.length > country.maxNationalDigits
     ) {
-      return messages.phoneIntlInvalidLength
+      return country.iso === 'INTL'
+        ? messages.phoneIntlInvalidLength
+        : messages.phoneInvalidLength(
+            country.name,
+            country.dialCode,
+            country.minNationalDigits,
+            country.maxNationalDigits,
+          )
     }
     return null
   }
 
-  if (
-    nationalDigits.length < country.minNationalDigits ||
-    nationalDigits.length > country.maxNationalDigits
-  ) {
-    return messages.phoneInvalidLength(
-      country.name,
-      country.dialCode,
-      country.minNationalDigits,
-      country.maxNationalDigits,
+  const fallbackCountry = getPhoneCountryOption(DEFAULT_PHONE_COUNTRY)
+
+  if (hasExplicitIntlPrefix) {
+    const matchedPreset = PRESET_COUNTRIES_BY_DIAL.find((option) =>
+      rawDigits.startsWith(option.dialDigits),
     )
+    if (matchedPreset) {
+      const rest = rawDigits.slice(matchedPreset.dialDigits.length)
+      const nationalDigits = matchedPreset.stripLeadingZero
+        ? rest.replace(/^0+/, '')
+        : rest
+      return checkCountryBounds(matchedPreset, nationalDigits)
+    }
+    return checkCountryBounds(getPhoneCountryOption('INTL'), rawDigits)
   }
 
-  return null
+  if (rawDigits.startsWith('0') && DEFAULT_PHONE_COUNTRY !== 'INTL') {
+    const nationalDigits = fallbackCountry.stripLeadingZero
+      ? rawDigits.replace(/^0+/, '')
+      : rawDigits
+    return checkCountryBounds(fallbackCountry, nationalDigits)
+  }
+
+  if (
+    DEFAULT_PHONE_COUNTRY === 'INTL' ||
+    rawDigits.length > fallbackCountry.maxNationalDigits
+  ) {
+    const matchedPreset = PRESET_COUNTRIES_BY_DIAL.find((option) =>
+      rawDigits.startsWith(option.dialDigits),
+    )
+    if (matchedPreset) {
+      const rest = rawDigits.slice(matchedPreset.dialDigits.length)
+      const nationalDigits = matchedPreset.stripLeadingZero
+        ? rest.replace(/^0+/, '')
+        : rest
+      return checkCountryBounds(matchedPreset, nationalDigits)
+    }
+    return checkCountryBounds(getPhoneCountryOption('INTL'), rawDigits)
+  }
+
+  return checkCountryBounds(fallbackCountry, rawDigits)
 }
 
 /**
@@ -348,7 +410,7 @@ export function validateTextField(
     return required ? messages.required(label) : null
   }
   if (hasControlChars(trimmed)) {
-    return `${label} contains unsupported control characters.`
+    return messages.controlChars(label)
   }
   if (trimmed.length < minLength) {
     return messages.minLengthRequired(label, minLength)
@@ -444,12 +506,13 @@ export function validateStayDatesRange(
   checkIn: string | undefined | null,
   checkOut: string | undefined | null,
   missingMessage = 'Please select both check-in and check-out dates.',
+  messages: FieldValidationMessages = DEFAULT_VALIDATION_MESSAGES,
 ): string | null {
   if (!isValidCalendarDate(checkIn) || !isValidCalendarDate(checkOut)) {
     return missingMessage
   }
   if (checkOut <= checkIn) {
-    return 'Check-out date must be after check-in date.'
+    return messages.checkOutAfterCheckIn
   }
   return null
 }

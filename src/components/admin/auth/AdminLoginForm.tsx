@@ -156,6 +156,10 @@ export function AdminLoginForm() {
             label="Password"
             value={password}
             showPassword={showPassword}
+            invalid={Boolean(fieldErrors.password)}
+            ariaDescribedBy={
+              fieldErrors.password ? 'admin-password-error' : undefined
+            }
             autoComplete="current-password"
             onChange={(val) => {
               setPassword(val)

@@ -87,6 +87,7 @@ export function ProfileSettings() {
 
   const handleCancelPersonalInfo = () => {
     setName(initialName)
+    setNameError(null)
     setMessage(null)
   }
 
