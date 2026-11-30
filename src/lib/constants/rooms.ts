@@ -11,6 +11,8 @@ import type {
   BookingStatus,
   GuestIdType,
   PaymentMethod,
+  PaymentProofMethod,
+  PaymentScheduleOption,
   PaymentStatus,
   RoomStatus,
   RoomType,
@@ -21,6 +23,8 @@ export type {
   BookingStatus,
   GuestIdType,
   PaymentMethod,
+  PaymentProofMethod,
+  PaymentScheduleOption,
   PaymentStatus,
   RoomStatus,
   RoomType,
@@ -333,8 +337,52 @@ export const PAYMENT_METHODS: readonly {
   { label: 'Cash', value: 'CASH' },
   { label: 'GCash', value: 'GCASH' },
   { label: 'Bank Transfer', value: 'BANK_TRANSFER' },
+  { label: 'QR Ph', value: 'QR_PH' },
   { label: 'Credit / Debit Card', value: 'CARD' },
 ] as const
+
+export const ONLINE_PROOF_METHODS: readonly {
+  label: string
+  value: PaymentProofMethod
+}[] = [
+  { label: 'GCash', value: 'GCASH' },
+  { label: 'Bank Transfer', value: 'BANK_TRANSFER' },
+  { label: 'QR Ph', value: 'QR_PH' },
+] as const
+
+/**
+ * Computes the exact server-authoritative PHP payment amount for a guest's
+ * chosen online payment option (`DEPOSIT_50`, `FULL_100`, or `BALANCE`).
+ */
+export function computeOnlinePaymentOptionAmount(
+  totalAmount: number,
+  amountPaid: number,
+  option: PaymentScheduleOption,
+): number {
+  const balance = Math.max(0, Math.round((totalAmount - amountPaid) * 100) / 100)
+  if (balance <= 0) return 0
+
+  if (option === 'DEPOSIT_50') {
+    if (amountPaid > 0) return balance
+    return Math.round(totalAmount * 0.5 * 100) / 100
+  }
+
+  return balance
+}
+
+/**
+ * Returns the guest-selectable online payment schedule options given a
+ * booking's current total and amount paid.
+ */
+export function resolveAvailablePaymentOptions(
+  totalAmount: number,
+  amountPaid: number,
+): PaymentScheduleOption[] {
+  const balance = Math.max(0, Math.round((totalAmount - amountPaid) * 100) / 100)
+  if (balance <= 0) return []
+  if (amountPaid <= 0) return ['DEPOSIT_50', 'FULL_100']
+  return ['BALANCE']
+}
 
 export const RESORT_AMENITY_PRESETS: readonly string[] = [
   'Queen Bed',

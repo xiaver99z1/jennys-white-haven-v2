@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, Loader2, Sparkles, Users } from 'lucide-react'
 import { getPublicCmsSections } from '#/server/cms-actions'
 import { createPublicBooking, getPublicRoomById } from '#/server/public-actions'
 import { PublicLayout } from '#/components/public/PublicLayout'
+import { PaymentProofUploadCard } from '#/components/public/PaymentProofUploadCard'
 import { StayDateRangePicker } from '#/components/public/StayDateRangePicker'
 import { ExtraGuestsCounterField } from '#/components/common/ExtraGuestsCounterField'
 import {
@@ -111,6 +112,7 @@ function PublicRoomDetailPage() {
     bookingReference: string
     totalAmount: number
     nights: number
+    contact: string
   } | null>(null)
 
   const validateBookingField = (
@@ -246,6 +248,7 @@ function PublicRoomDetailPage() {
         bookingReference: res.bookingReference,
         totalAmount: res.totalAmount,
         nights: res.nights,
+        contact: phone || email.trim(),
       })
     } catch (err) {
       setError(
@@ -428,6 +431,16 @@ function PublicRoomDetailPage() {
                       </p>
                       <p>{contact.metadata.paymentInfo}</p>
                     </div>
+                  )}
+
+                  {confirmation.contact && (
+                    <PaymentProofUploadCard
+                      bookingReference={confirmation.bookingReference}
+                      contact={confirmation.contact}
+                      totalAmount={confirmation.totalAmount}
+                      amountPaid={0}
+                      bookingStatus="PENDING"
+                    />
                   )}
 
                   <Link

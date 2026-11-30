@@ -522,3 +522,55 @@ export function hasFieldErrors(
 ): boolean {
   return Object.values(errors).some((msg) => Boolean(msg))
 }
+
+export const MAX_RECEIPT_FILE_BYTES = 5 * 1024 * 1024
+
+export const ALLOWED_RECEIPT_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+  'image/gif',
+  'application/pdf',
+])
+
+export function resolveReceiptMimeType(file: {
+  type: string
+  name: string
+}): string {
+  const lowerType = file.type.trim().toLowerCase()
+  const ext = file.name.trim().toLowerCase().split('.').pop() ?? ''
+  if (
+    lowerType === 'image/jpg' ||
+    lowerType === 'image/jfif' ||
+    lowerType === 'image/pjpeg'
+  ) {
+    return 'image/jpeg'
+  }
+  if (lowerType) return lowerType
+  if (ext === 'pdf') return 'application/pdf'
+  if (ext === 'jpg' || ext === 'jpeg' || ext === 'jfif') return 'image/jpeg'
+  if (ext === 'png') return 'image/png'
+  if (ext === 'webp') return 'image/webp'
+  if (ext === 'avif') return 'image/avif'
+  if (ext === 'gif') return 'image/gif'
+  return ''
+}
+
+export function validateReceiptFile(file: {
+  size: number
+  type: string
+  name: string
+}): string | null {
+  if (file.size <= 0) {
+    return 'Please attach a valid receipt image or PDF.'
+  }
+  if (file.size > MAX_RECEIPT_FILE_BYTES) {
+    return 'Receipt file size must be 5MB or smaller.'
+  }
+  const inferredMime = resolveReceiptMimeType(file)
+  if (!ALLOWED_RECEIPT_MIME_TYPES.has(inferredMime)) {
+    return 'Please upload a JPG, PNG, WEBP, GIF, AVIF, or PDF receipt.'
+  }
+  return null
+}

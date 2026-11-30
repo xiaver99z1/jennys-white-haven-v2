@@ -677,6 +677,27 @@ export async function lookupPublicBookingHandler({
     booking.paymentStatus === 'PAID' &&
     !existingReview
 
+  const paymentProofClient = (
+    prisma as { paymentProof?: typeof prisma.paymentProof }
+  ).paymentProof
+  const rawProofs = paymentProofClient?.findMany
+    ? await paymentProofClient.findMany({
+        where: { bookingId: booking.id },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          amount: true,
+          paymentOption: true,
+          method: true,
+          referenceNo: true,
+          notes: true,
+          status: true,
+          rejectionReason: true,
+          createdAt: true,
+        },
+      })
+    : []
+
   return {
     bookingReference: booking.bookingReference,
     status: booking.status,
@@ -693,6 +714,14 @@ export async function lookupPublicBookingHandler({
     guestName: `${booking.guest.firstName} ${booking.guest.lastName}`,
     canSubmitReview,
     existingReview,
+    paymentProofs: rawProofs.map((proof) => ({
+      ...proof,
+      amount: Number(proof.amount),
+      paymentOption: proof.paymentOption as
+        | 'DEPOSIT_50'
+        | 'FULL_100'
+        | 'BALANCE',
+    })),
   }
 }
 
