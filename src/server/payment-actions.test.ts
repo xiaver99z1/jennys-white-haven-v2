@@ -15,6 +15,7 @@ const {
   mockLogActivity,
   mockCreateNotification,
   mockPutR2Object,
+  mockDeleteR2Object,
   mockAssertNoBookingOverlap,
   mockPaymentFindMany,
   mockBookingFindUnique,
@@ -35,6 +36,7 @@ const {
   mockLogActivity: vi.fn(),
   mockCreateNotification: vi.fn(),
   mockPutR2Object: vi.fn(),
+  mockDeleteR2Object: vi.fn(),
   mockAssertNoBookingOverlap: vi.fn(),
   mockPaymentFindMany: vi.fn(),
   mockBookingFindUnique: vi.fn(),
@@ -75,6 +77,7 @@ vi.mock('#/lib/r2', () => ({
     }),
   ),
   putR2Object: mockPutR2Object,
+  deleteR2Object: mockDeleteR2Object,
 }))
 
 vi.mock('#/server/booking-actions', () => ({
@@ -119,6 +122,7 @@ describe('payment-actions', () => {
     })
     mockPaymentProofFindMany.mockResolvedValue([])
     mockPutR2Object.mockResolvedValue(true)
+    mockDeleteR2Object.mockResolvedValue(true)
     mockAssertNoBookingOverlap.mockResolvedValue(undefined)
     mockTransaction.mockImplementation(async (cb) =>
       cb({
@@ -130,6 +134,7 @@ describe('payment-actions', () => {
         media: { upsert: mockMediaUpsert },
         bookingMedia: { create: mockBookingMediaCreate },
         paymentProof: {
+          count: mockPaymentProofCount,
           findUnique: mockPaymentProofFindUnique,
           create: mockPaymentProofCreate,
           update: mockPaymentProofUpdate,
@@ -275,6 +280,13 @@ describe('payment-actions', () => {
         email: 'maria@example.com',
       },
       room: { name: 'Ocean Suite', roomNumber: '101' },
+    })
+    mockBookingFindUnique.mockResolvedValue({
+      id: 'b1',
+      status: 'PENDING',
+      totalAmount: '5000',
+      amountPaid: '0',
+      deletedAt: null,
     })
     mockPaymentProofCount.mockResolvedValue(0)
     mockMediaUpsert.mockResolvedValue({ id: 'm1' })
@@ -499,5 +511,82 @@ describe('payment-actions', () => {
     expect(mockLogActivity).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'PAYMENT_PROOF_REJECTED' }),
     )
+  })
+
+  it('cleans up uploaded private R2 file if booking becomes cancelled before commit and blocks approving cancelled bookings', async () => {
+    mockBookingFindFirst.mockResolvedValueOnce({
+      id: 'b1',
+      bookingReference: 'JWH-1234',
+      status: 'PENDING',
+      totalAmount: '5000',
+      amountPaid: '0',
+      deletedAt: null,
+      guest: {
+        firstName: 'Maria',
+        lastName: 'Santos',
+        phone: '639171234567',
+        email: null,
+      },
+      room: { name: 'Ocean Suite', roomNumber: '101' },
+    })
+    mockPaymentProofCount.mockResolvedValueOnce(0)
+    mockBookingFindUnique.mockResolvedValueOnce({
+      id: 'b1',
+      status: 'CANCELLED',
+      totalAmount: '5000',
+      amountPaid: '0',
+      deletedAt: null,
+    })
+
+    const formData = new FormData()
+    formData.append('bookingReference', 'JWH-1234')
+    formData.append('contact', '09171234567')
+    formData.append('paymentOption', 'DEPOSIT_50')
+    formData.append('method', 'GCASH')
+    formData.append(
+      'file',
+      new File([new Uint8Array([1, 2])], 'race.png', { type: 'image/png' }),
+    )
+
+    await expect(
+      submitPublicPaymentProofHandler({ data: formData }),
+    ).rejects.toThrow(/cancelled or checked-out/i)
+    expect(mockDeleteR2Object).toHaveBeenCalledWith({
+      objectKey: 'private/bookings/test-race.png',
+      isPrivate: true,
+    })
+
+    mockPaymentProofFindUnique.mockResolvedValueOnce({
+      id: 'proof-cancelled',
+      bookingId: 'b1',
+      objectKey: 'private/bookings/old.png',
+      amount: '2500',
+      paymentOption: 'DEPOSIT_50',
+      method: 'GCASH',
+      status: 'PENDING',
+      booking: {
+        id: 'b1',
+        bookingReference: 'JWH-1234',
+        status: 'CANCELLED',
+        totalAmount: '5000',
+        amountPaid: '0',
+        checkIn: new Date('2026-12-01'),
+        checkOut: new Date('2026-12-03'),
+        deletedAt: null,
+        guest: { firstName: 'Maria', lastName: 'Santos' },
+        room: { id: 'r1', roomNumber: '101', name: 'Suite', type: 'Standard' },
+      },
+    })
+
+    await expect(
+      reviewPaymentProofHandler({
+        data: {
+          proofId: 'proof-cancelled',
+          decision: 'APPROVE',
+          verifiedAmount: 2500,
+        },
+      }),
+    ).rejects.toThrow(/cancelled booking/i)
+    expect(mockPaymentCreate).not.toHaveBeenCalled()
   })
 })

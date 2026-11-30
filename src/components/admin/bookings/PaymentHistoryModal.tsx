@@ -77,11 +77,30 @@ export function PaymentHistoryModal({
   const [notes, setNotes] = useState('')
 
   useEffect(() => {
-    if (!isOpen || !booking) return
+    if (!isOpen || !booking) {
+      setPayments([])
+      setProofs([])
+      setVerifiedAmounts({})
+      setConfirmOnApprove({})
+      setRejectingProofId(null)
+      setRejectionReason('')
+      setReviewingProofId(null)
+      setPreviewingProofId(null)
+      setSummary(null)
+      setError(null)
+      setLoadError(null)
+      setRefreshError(null)
+      return
+    }
 
     let active = true
     setIsLoading(true)
     setPayments([])
+    setProofs([])
+    setVerifiedAmounts({})
+    setConfirmOnApprove({})
+    setReviewingProofId(null)
+    setPreviewingProofId(null)
     setError(null)
     setLoadError(null)
     setRefreshError(null)
@@ -420,7 +439,7 @@ export function PaymentHistoryModal({
           ) : null}
 
           {/* Guest Uploaded Online Receipts */}
-          {proofs.length > 0 && (
+          {!isLoading && !loadError && proofs.length > 0 && (
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold text-stone-800 uppercase tracking-wider">
@@ -596,9 +615,19 @@ export function PaymentHistoryModal({
                               </button>
                               <button
                                 type="button"
-                                disabled={isBusy}
+                                disabled={
+                                  isBusy ||
+                                  booking.status === 'CANCELLED' ||
+                                  booking.status === 'CHECKED_OUT'
+                                }
+                                title={
+                                  booking.status === 'CANCELLED' ||
+                                  booking.status === 'CHECKED_OUT'
+                                    ? 'Receipts cannot be approved once a booking is cancelled or checked out.'
+                                    : undefined
+                                }
                                 onClick={() => handleApproveProof(proof)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800 transition cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                 {isBusy ? (
                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

@@ -11,7 +11,7 @@ import {
 } from '#/lib/constants/rooms'
 import { formatPeso } from '#/lib/formatters'
 import { phonesMatch } from '#/lib/phone'
-import { buildObjectKey, putR2Object } from '#/lib/r2'
+import { buildObjectKey, deleteR2Object, putR2Object } from '#/lib/r2'
 import {
   resolveReceiptMimeType,
   validateMoneyField,
@@ -406,53 +406,121 @@ export async function submitPublicPaymentProofHandler({
     )
   }
 
-  const createdProof = await prisma.$transaction(async (tx) => {
-    const media = await tx.media.upsert({
-      where: { objectKey },
-      create: {
-        objectKey,
-        thumbnailKey: null,
-        bucket: 'private',
-        mimeType,
-        sizeBytes: fileObj.size || bytes.byteLength,
-        status: 'READY',
-      },
-      update: {
-        mimeType,
-        sizeBytes: fileObj.size || bytes.byteLength,
-        status: 'READY',
-        deletedAt: null,
-      },
-    })
+  let createdProof
+  try {
+    createdProof = await prisma.$transaction(
+      async (tx) => {
+        const freshBooking = await tx.booking.findUnique({
+          where: { id: booking.id },
+        })
+        if (!freshBooking || freshBooking.deletedAt) {
+          throw new Error('No booking matched that reference and phone/email.')
+        }
+        if (
+          freshBooking.status === 'CANCELLED' ||
+          freshBooking.status === 'CHECKED_OUT'
+        ) {
+          throw new Error(
+            'Payment receipts cannot be uploaded for cancelled or checked-out bookings.',
+          )
+        }
 
-    await tx.bookingMedia.create({
-      data: {
-        bookingId: booking.id,
-        mediaId: media.id,
-        category: 'RECEIPT',
-        notes: referenceNo || notes || null,
-      },
-    })
+        const freshTotalAmount = Number(freshBooking.totalAmount)
+        const freshAmountPaid = Number(freshBooking.amountPaid)
+        const freshOptions = resolveAvailablePaymentOptions(
+          freshTotalAmount,
+          freshAmountPaid,
+        )
+        if (freshOptions.length === 0) {
+          throw new Error('This booking is already fully paid.')
+        }
+        if (!freshOptions.includes(paymentOption)) {
+          throw new Error(
+            freshAmountPaid > 0
+              ? 'Only remaining balance payments can be submitted when a deposit has already been recorded.'
+              : 'Please choose 50% Deposit or 100% Full Payment.',
+          )
+        }
 
-    return tx.paymentProof.create({
-      data: {
-        bookingId: booking.id,
-        mediaId: media.id,
-        objectKey,
-        amount: expectedAmount,
-        paymentOption,
-        method,
-        referenceNo: referenceNo || null,
-        notes: notes || null,
-        status: 'PENDING',
+        const freshPendingCount = await tx.paymentProof.count({
+          where: {
+            bookingId: booking.id,
+            status: 'PENDING',
+          },
+        })
+        if (freshPendingCount >= 3) {
+          throw new Error(
+            'You already have 3 pending receipts awaiting verification for this booking.',
+          )
+        }
+
+        const authoritativeAmount = computeOnlinePaymentOptionAmount(
+          freshTotalAmount,
+          freshAmountPaid,
+          paymentOption,
+        )
+        const freshAmountErr = validateMoneyField(authoritativeAmount, {
+          label: 'Payment amount',
+          allowZero: false,
+        })
+        if (freshAmountErr) throw new Error(freshAmountErr)
+
+        const media = await tx.media.upsert({
+          where: { objectKey },
+          create: {
+            objectKey,
+            thumbnailKey: null,
+            bucket: 'private',
+            mimeType,
+            sizeBytes: fileObj.size || bytes.byteLength,
+            status: 'READY',
+          },
+          update: {
+            mimeType,
+            sizeBytes: fileObj.size || bytes.byteLength,
+            status: 'READY',
+            deletedAt: null,
+          },
+        })
+
+        await tx.bookingMedia.create({
+          data: {
+            bookingId: booking.id,
+            mediaId: media.id,
+            category: 'RECEIPT',
+            notes: referenceNo || notes || null,
+          },
+        })
+
+        return tx.paymentProof.create({
+          data: {
+            bookingId: booking.id,
+            mediaId: media.id,
+            objectKey,
+            amount: authoritativeAmount,
+            paymentOption,
+            method,
+            referenceNo: referenceNo || null,
+            notes: notes || null,
+            status: 'PENDING',
+          },
+        })
       },
-    })
-  })
+      { isolationLevel: 'Serializable' },
+    )
+  } catch (err) {
+    if (uploadedToR2) {
+      await deleteR2Object({ objectKey, isPrivate: true }).catch(() => undefined)
+    }
+    throw err
+  }
+
+  const recordedAmount = Number(createdProof.amount)
 
   await createNotification({
     type: 'PAYMENT_PROOF_SUBMITTED',
     title: 'Payment receipt uploaded',
-    message: `${booking.guest.firstName} ${booking.guest.lastName} submitted a ${formatPeso(expectedAmount)} ${method} receipt for ${booking.bookingReference}.`,
+    message: `${booking.guest.firstName} ${booking.guest.lastName} submitted a ${formatPeso(recordedAmount)} ${method} receipt for ${booking.bookingReference}.`,
     href: '/admin/bookings',
   })
 
@@ -554,6 +622,16 @@ export async function reviewPaymentProofHandler({
 
       if (proof.status !== 'PENDING') {
         throw new Error('This payment receipt has already been reviewed.')
+      }
+
+      if (
+        data.decision === 'APPROVE' &&
+        (proof.booking.status === 'CANCELLED' ||
+          proof.booking.status === 'CHECKED_OUT')
+      ) {
+        throw new Error(
+          `Cannot approve a payment receipt for a ${proof.booking.status === 'CANCELLED' ? 'cancelled' : 'checked-out'} booking.`,
+        )
       }
 
       const reviewedAt = new Date()

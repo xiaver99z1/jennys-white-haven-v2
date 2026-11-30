@@ -8,6 +8,7 @@ import {
   getPresignedUploadUrlHandler,
   getPrivateMediaUrlHandler,
   uploadAvatarHandler,
+  deleteSingleR2Media,
   cleanupPendingMediaDeletionsHandler,
 } from './upload'
 
@@ -260,5 +261,27 @@ describe('upload-actions (Cloudflare R2 + Media)', () => {
     await uploadAvatarHandler({ data: formData })
 
     expect(mockDeleteR2Object).not.toHaveBeenCalled()
+  })
+
+  it('skips deleting receipt R2 objects referenced by pending PaymentProof rows and excludes pending proofs in cleanup', async () => {
+    mockMediaFindUnique.mockResolvedValueOnce({
+      id: 'm-proof',
+      objectKey: 'private/bookings/pending-receipt.png',
+      bucket: 'private',
+      _count: {
+        roomMedia: 0,
+        businessMedia: 0,
+        bookingMedia: 0,
+        userProfiles: 0,
+        paymentProofs: 1,
+      },
+    })
+
+    await deleteSingleR2Media('private/bookings/pending-receipt.png')
+    expect(mockDeleteR2Object).not.toHaveBeenCalled()
+
+    mockMediaFindMany.mockResolvedValueOnce([])
+    await cleanupPendingMediaDeletionsHandler()
+    expect(mockMediaFindMany).toHaveBeenCalledTimes(1)
   })
 })

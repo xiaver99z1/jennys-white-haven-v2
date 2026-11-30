@@ -175,12 +175,13 @@ export async function deleteSingleR2Media(
     media?: typeof prisma.media
     room?: typeof prisma.room
     siteSection?: typeof prisma.siteSection
+    paymentProof?: typeof prisma.paymentProof
   }
 
   let targetIsPrivate =
     isPrivate ?? objectKey.startsWith('private/bookings/')
 
-  // Do not delete an object if another room, section, booking, or user still references it
+  // Do not delete an object if another room, section, booking, profile, or pending receipt still references it
   if (prismaAny.media && 'findUnique' in prismaAny.media) {
     const existingMedia = await prismaAny.media.findUnique({
       where: { objectKey },
@@ -191,6 +192,9 @@ export async function deleteSingleR2Media(
             businessMedia: true,
             bookingMedia: true,
             userProfiles: true,
+            paymentProofs: {
+              where: { status: 'PENDING' },
+            },
           },
         },
       },
@@ -202,8 +206,22 @@ export async function deleteSingleR2Media(
       (existingMedia?._count.roomMedia ?? 0) +
       (existingMedia?._count.businessMedia ?? 0) +
       (existingMedia?._count.bookingMedia ?? 0) +
-      (existingMedia?._count.userProfiles ?? 0)
+      (existingMedia?._count.userProfiles ?? 0) +
+      ((existingMedia?._count as { paymentProofs?: number } | undefined)
+        ?.paymentProofs ?? 0)
     if (activeRefs > 0) {
+      return
+    }
+  }
+
+  if (prismaAny.paymentProof && 'count' in prismaAny.paymentProof) {
+    const pendingProofRefs = await prismaAny.paymentProof.count({
+      where: {
+        objectKey,
+        status: 'PENDING',
+      },
+    })
+    if (pendingProofRefs > 0) {
       return
     }
   }
@@ -562,6 +580,7 @@ export async function cleanupPendingMediaDeletionsHandler(): Promise<{
         businessMedia: { none: {} },
         bookingMedia: { none: {} },
         userProfiles: { none: {} },
+        paymentProofs: { none: { status: 'PENDING' } },
       },
       data: {
         status: 'PENDING_DELETE',

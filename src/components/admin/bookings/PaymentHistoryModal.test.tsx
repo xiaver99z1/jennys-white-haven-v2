@@ -385,4 +385,62 @@ describe('PaymentHistoryModal', () => {
     })
     openSpy.mockRestore()
   })
+
+  it('clears previous booking receipts when switching bookings and the next load fails', async () => {
+    mockGetBookingPayments
+      .mockResolvedValueOnce({
+        success: true,
+        payments: [],
+        proofs: [
+          {
+            id: 'proof-a',
+            bookingId: 'b1',
+            objectKey: 'private/bookings/a.png',
+            amount: 1250,
+            paymentOption: 'DEPOSIT_50',
+            method: 'GCASH',
+            referenceNo: 'REF-BOOKING-A',
+            notes: null,
+            status: 'PENDING',
+            createdAt: '2026-11-12T00:00:00.000Z',
+          },
+        ],
+      })
+      .mockRejectedValueOnce(new Error('Network error loading B'))
+
+    const { rerender } = render(
+      <PaymentHistoryModal
+        isOpen
+        booking={sampleBooking}
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/REF-BOOKING-A/i)).toBeInTheDocument()
+    })
+
+    const bookingB = {
+      ...sampleBooking,
+      id: 'b2',
+      bookingReference: 'JWH-002',
+    }
+    rerender(
+      <PaymentHistoryModal
+        isOpen
+        booking={bookingB}
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/Network error loading B/i)).toBeInTheDocument()
+    })
+    expect(screen.queryByText(/REF-BOOKING-A/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/Submitted Online Receipts/i),
+    ).not.toBeInTheDocument()
+  })
 })
