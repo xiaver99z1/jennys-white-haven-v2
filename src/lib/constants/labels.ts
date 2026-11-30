@@ -1,6 +1,7 @@
 import type {
   BookingStatus,
   ChatThreadStatus,
+  PaymentProofStatus,
   PaymentStatus,
   ReviewStatus,
   RoomStatus,
@@ -94,6 +95,21 @@ export const CHAT_STATUS_META: Record<ChatThreadStatus, StatusMeta> = {
   RESOLVED: {
     label: 'Resolved',
     className: 'bg-stone-100 text-stone-600 border-stone-200',
+  },
+}
+
+export const PAYMENT_PROOF_STATUS_META: Record<PaymentProofStatus, StatusMeta> = {
+  PENDING: {
+    label: 'Pending Verification',
+    className: 'bg-amber-50 text-amber-800 border-amber-200',
+  },
+  APPROVED: {
+    label: 'Approved',
+    className: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  },
+  REJECTED: {
+    label: 'Rejected',
+    className: 'bg-rose-50 text-rose-700 border-rose-200',
   },
 }
 

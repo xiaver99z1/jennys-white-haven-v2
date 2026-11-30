@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   hasFieldErrors,
+  resolveReceiptMimeType,
   validateBookingReferenceField,
   validateEmailField,
   validateGovernmentIdFields,
@@ -12,11 +13,16 @@ import {
   validatePersonName,
   validatePersonNameLive,
   validatePhoneField,
+  validateReceiptFile,
   validateRoomDisplayNameField,
   validateRoomNumberField,
   validateStayDatesRange,
   validateTextField,
 } from './validation'
+import {
+  computeOnlinePaymentOptionAmount,
+  resolveAvailablePaymentOptions,
+} from './constants/rooms'
 
 describe('form field validation helpers', () => {
   describe('validatePersonName & validatePersonNameLive', () => {
@@ -209,6 +215,55 @@ describe('form field validation helpers', () => {
 
       expect(hasFieldErrors({ a: null, b: 'Err' })).toBe(true)
       expect(hasFieldErrors({ a: null, b: undefined })).toBe(false)
+    })
+
+    it('validates receipt files and computes online payment schedule amounts', () => {
+      expect(
+        validateReceiptFile({ size: 0, type: 'image/png', name: 'empty.png' }),
+      ).toMatch(/valid receipt/i)
+      expect(
+        validateReceiptFile({
+          size: 6 * 1024 * 1024,
+          type: 'application/pdf',
+          name: 'big.pdf',
+        }),
+      ).toMatch(/5MB or smaller/i)
+      expect(
+        validateReceiptFile({
+          size: 1024,
+          type: 'text/plain',
+          name: 'notes.txt',
+        }),
+      ).toMatch(/JPG, PNG, WEBP, GIF, AVIF, or PDF/i)
+      expect(
+        validateReceiptFile({
+          size: 1024,
+          type: 'image/jpg',
+          name: 'gcash.jpg',
+        }),
+      ).toBeNull()
+      expect(
+        validateReceiptFile({
+          size: 2048,
+          type: '',
+          name: 'transfer.pdf',
+        }),
+      ).toBeNull()
+      expect(
+        resolveReceiptMimeType({ type: 'image/jpg', name: 'test.jpg' }),
+      ).toBe('image/jpeg')
+
+      expect(resolveAvailablePaymentOptions(5000, 0)).toEqual([
+        'DEPOSIT_50',
+        'FULL_100',
+      ])
+      expect(resolveAvailablePaymentOptions(5000, 2500)).toEqual(['BALANCE'])
+      expect(resolveAvailablePaymentOptions(5000, 5000)).toEqual([])
+      expect(computeOnlinePaymentOptionAmount(5000, 0, 'DEPOSIT_50')).toBe(
+        2500,
+      )
+      expect(computeOnlinePaymentOptionAmount(5000, 0, 'FULL_100')).toBe(5000)
+      expect(computeOnlinePaymentOptionAmount(5000, 2500, 'BALANCE')).toBe(2500)
     })
   })
 })

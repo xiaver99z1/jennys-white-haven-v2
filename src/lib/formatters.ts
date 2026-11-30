@@ -5,6 +5,7 @@ import {
   CHAT_STATUS_META,
   DEFAULT_BADGE_CLASS,
   DEFAULT_ROLE_BADGE_CLASS,
+  PAYMENT_PROOF_STATUS_META,
   PAYMENT_STATUS_META,
   REVIEW_STATUS_META,
   ROLE_BADGE_CLASSES,
@@ -219,6 +220,20 @@ export function getReviewStatusMeta(status: string): StatusMeta {
 export function getChatStatusMeta(status: string): StatusMeta {
   return (
     (CHAT_STATUS_META as Record<string, StatusMeta | undefined>)[status] ?? {
+      label: status,
+      className: DEFAULT_BADGE_CLASS,
+    }
+  )
+}
+
+/**
+ * Resolves badge label and Tailwind classes for an online payment proof status.
+ */
+export function getPaymentProofStatusMeta(status: string): StatusMeta {
+  return (
+    (PAYMENT_PROOF_STATUS_META as Record<string, StatusMeta | undefined>)[
+      status
+    ] ?? {
       label: status,
       className: DEFAULT_BADGE_CLASS,
     }

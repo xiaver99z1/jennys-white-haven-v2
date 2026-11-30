@@ -115,7 +115,7 @@ export function getStayOverlapBounds(
   }
 }
 
-async function assertNoBookingOverlap(
+export async function assertNoBookingOverlap(
   tx: {
     booking: {
       findFirst: typeof prisma.booking.findFirst
@@ -254,6 +254,23 @@ async function assertNoBookingOverlap(
 export async function getBookingsListHandler() {
   await requirePermission('view:bookings')
 
+  const paymentProofClient = (
+    prisma as { paymentProof?: typeof prisma.paymentProof }
+  ).paymentProof
+  const pendingProofRows = paymentProofClient?.findMany
+    ? await paymentProofClient.findMany({
+        where: { status: 'PENDING' },
+        select: { bookingId: true },
+      })
+    : []
+  const pendingProofCounts = new Map<string, number>()
+  for (const row of pendingProofRows) {
+    pendingProofCounts.set(
+      row.bookingId,
+      (pendingProofCounts.get(row.bookingId) ?? 0) + 1,
+    )
+  }
+
   const [bookings, rooms, guests, blockedDates] = await Promise.all([
     prisma.booking.findMany({
       include: {
@@ -305,6 +322,7 @@ export async function getBookingsListHandler() {
             DEFAULT_EXTRA_CHILD_FEE,
         ),
       },
+      pendingProofCount: pendingProofCounts.get(b.id) ?? 0,
     })),
     rooms: rooms.map((r) => ({
       ...r,

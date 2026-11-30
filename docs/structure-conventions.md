@@ -35,7 +35,7 @@
   - `phone-countries.ts` — country calling codes (`PH +63`, `KR +82`, `JP +81`, `GB +44`, `US +1`, etc.), trunk-zero stripping rules, and national length bounds
   - `rooms.ts` — room/booking/payment/amenity presets, blocked-date reason presets, extra-guest fee calculators/parsers, and `buildOccupiedBookedRanges()`
 - `src/components/common/` — reusable UI components (`AdminDataTable`, `AdminNavbar`, `AdminSidebar`, `ConfirmModal`, `EmptyState`, `ExtraGuestsCounterField`, `NotFoundPage`, `Panel`, `PasswordChallengeModal`, `PasswordInput`, `PhoneNumberInput`, `StatCard`, `StatusBadge`)
-- `src/components/public/` — public visitor components (`PublicLayout`, `HeroCarouselSection`, `HeroRichTextContent`, `StayDateRangePicker`, `LanguageSelector`, `CurrencySelector`, `PublicChatWidget`, `ExploreGuideView`, `GalleryPageView`, `ReviewsPageView`, `SectionPhotoGalleryModal`, `CookieConsentCenter`, `AnalyticsTracker`)
+- `src/components/public/` — public visitor components (`PublicLayout`, `HeroCarouselSection`, `HeroRichTextContent`, `StayDateRangePicker`, `LanguageSelector`, `CurrencySelector`, `PublicChatWidget`, `PaymentProofUploadCard`, `ExploreGuideView`, `GalleryPageView`, `ReviewsPageView`, `SectionPhotoGalleryModal`, `CookieConsentCenter`, `AnalyticsTracker`)
 - `src/components/admin/` — admin feature components (`auth`, `bookings`, `chat`, `dashboard`, `guests`, `notifications`, `profile`, `reports`, `reviews`, `rooms`, `settings`, `users`)
 - `src/server/` — server functions and handlers (`*-actions.ts`, `upload.ts`)
 - `src/test/setup.ts` — Vitest DOM setup

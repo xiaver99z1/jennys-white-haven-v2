@@ -4,14 +4,26 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PaymentHistoryModal } from '#/components/admin/bookings/PaymentHistoryModal'
 import type { BookingItem } from '#/types'
 
-const { mockGetBookingPayments, mockRecordPayment } = vi.hoisted(() => ({
+const {
+  mockGetBookingPayments,
+  mockRecordPayment,
+  mockReviewPaymentProof,
+  mockGetPrivateMediaUrl,
+} = vi.hoisted(() => ({
   mockGetBookingPayments: vi.fn(),
   mockRecordPayment: vi.fn(),
+  mockReviewPaymentProof: vi.fn(),
+  mockGetPrivateMediaUrl: vi.fn(),
 }))
 
 vi.mock('#/server/payment-actions', () => ({
   getBookingPayments: mockGetBookingPayments,
   recordPayment: mockRecordPayment,
+  reviewPaymentProof: mockReviewPaymentProof,
+}))
+
+vi.mock('#/server/upload', () => ({
+  getPrivateMediaUrl: mockGetPrivateMediaUrl,
 }))
 
 const sampleBooking: BookingItem = {
@@ -274,5 +286,161 @@ describe('PaymentHistoryModal', () => {
 
     unmount2()
     rejectFetch(new Error('late error'))
+  })
+
+  it('displays pending online receipts and supports previewing and approving', async () => {
+    const user = userEvent.setup()
+    const onSuccess = vi.fn().mockResolvedValue(undefined)
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+
+    mockGetBookingPayments.mockResolvedValue({
+      success: true,
+      payments: [],
+      proofs: [
+        {
+          id: 'proof-1',
+          bookingId: 'b1',
+          objectKey: 'private/bookings/gcash.png',
+          amount: 1250,
+          paymentOption: 'DEPOSIT_50',
+          method: 'GCASH',
+          referenceNo: 'GC-901',
+          notes: '50% down',
+          status: 'PENDING',
+          createdAt: '2026-11-12T00:00:00.000Z',
+        },
+      ],
+    })
+    mockGetPrivateMediaUrl.mockResolvedValue({
+      url: 'https://r2.example.com/signed-receipt',
+    })
+    mockReviewPaymentProof.mockResolvedValue({
+      success: true,
+      proof: {
+        id: 'proof-1',
+        bookingId: 'b1',
+        objectKey: 'private/bookings/gcash.png',
+        amount: 1250,
+        paymentOption: 'DEPOSIT_50',
+        method: 'GCASH',
+        referenceNo: 'GC-901',
+        notes: '50% down',
+        status: 'APPROVED',
+        reviewedBy: { name: 'Owner' },
+        createdAt: '2026-11-12T00:00:00.000Z',
+      },
+      payment: {
+        id: 'pay-9',
+        bookingId: 'b1',
+        amount: 1250,
+        method: 'GCASH',
+        referenceNo: 'GC-901',
+        notes: '50% down',
+        paidAt: '2026-11-12T00:00:00.000Z',
+        receivedBy: { name: 'Owner' },
+      },
+      amountPaid: 1750,
+      paymentStatus: 'PARTIAL',
+      bookingConfirmed: false,
+    })
+
+    render(
+      <PaymentHistoryModal
+        isOpen
+        booking={sampleBooking}
+        onClose={vi.fn()}
+        onSuccess={onSuccess}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Submitted Online Receipts \(1\)/i),
+      ).toBeInTheDocument()
+    })
+
+    await user.click(screen.getByRole('button', { name: /View Receipt/i }))
+    await waitFor(() => {
+      expect(mockGetPrivateMediaUrl).toHaveBeenCalledWith({
+        data: { objectKey: 'private/bookings/gcash.png' },
+      })
+      expect(openSpy).toHaveBeenCalledWith(
+        'https://r2.example.com/signed-receipt',
+        '_blank',
+        'noopener,noreferrer',
+      )
+    })
+
+    await user.click(screen.getByRole('button', { name: /Approve & Record/i }))
+    await waitFor(() => {
+      expect(mockReviewPaymentProof).toHaveBeenCalledWith({
+        data: {
+          proofId: 'proof-1',
+          decision: 'APPROVE',
+          verifiedAmount: 1250,
+          confirmBooking: false,
+        },
+      })
+      expect(screen.getByText(/Reviewed by Owner/i)).toBeInTheDocument()
+    })
+    openSpy.mockRestore()
+  })
+
+  it('clears previous booking receipts when switching bookings and the next load fails', async () => {
+    mockGetBookingPayments
+      .mockResolvedValueOnce({
+        success: true,
+        payments: [],
+        proofs: [
+          {
+            id: 'proof-a',
+            bookingId: 'b1',
+            objectKey: 'private/bookings/a.png',
+            amount: 1250,
+            paymentOption: 'DEPOSIT_50',
+            method: 'GCASH',
+            referenceNo: 'REF-BOOKING-A',
+            notes: null,
+            status: 'PENDING',
+            createdAt: '2026-11-12T00:00:00.000Z',
+          },
+        ],
+      })
+      .mockRejectedValueOnce(new Error('Network error loading B'))
+
+    const { rerender } = render(
+      <PaymentHistoryModal
+        isOpen
+        booking={sampleBooking}
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/REF-BOOKING-A/i)).toBeInTheDocument()
+    })
+
+    const bookingB = {
+      ...sampleBooking,
+      id: 'b2',
+      bookingReference: 'JWH-002',
+    }
+    rerender(
+      <PaymentHistoryModal
+        isOpen
+        booking={bookingB}
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/Network error loading B/i)).toBeInTheDocument()
+    })
+    expect(screen.queryByText(/REF-BOOKING-A/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/Submitted Online Receipts/i),
+    ).not.toBeInTheDocument()
   })
 })

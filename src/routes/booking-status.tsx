@@ -6,6 +6,7 @@ import { getPublicCmsSections } from '#/server/cms-actions'
 import { lookupPublicBooking } from '#/server/public-actions'
 import { submitPublicReview } from '#/server/review-actions'
 import { PublicLayout } from '#/components/public/PublicLayout'
+import { PaymentProofUploadCard } from '#/components/public/PaymentProofUploadCard'
 import {
   FieldError,
   getFieldValidationClass,
@@ -447,6 +448,28 @@ function BookingStatusPage() {
                 </div>
               )}
             </div>
+
+            <PaymentProofUploadCard
+              bookingReference={result.bookingReference}
+              contact={verifiedContact || contact.trim()}
+              totalAmount={result.totalAmount}
+              amountPaid={result.amountPaid}
+              bookingStatus={result.status}
+              existingProofs={result.paymentProofs ?? []}
+              onUploaded={(proof) =>
+                setResult((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        paymentProofs: [
+                          proof,
+                          ...(prev.paymentProofs ?? []),
+                        ],
+                      }
+                    : prev,
+                )
+              }
+            />
 
             {/* Post-Stay Verified Review Section */}
             {result.existingReview ? (

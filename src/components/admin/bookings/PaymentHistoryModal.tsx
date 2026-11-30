@@ -1,9 +1,18 @@
 import { useEffect, useState } from 'react'
-import { X, Receipt, Plus, Loader2 } from 'lucide-react'
+import {
+  Check,
+  ExternalLink,
+  Loader2,
+  Plus,
+  Receipt,
+  X,
+  XCircle,
+} from 'lucide-react'
 import type {
   BookingItem,
   PaymentItem,
   PaymentMethod,
+  PaymentProofItem,
   PaymentStatus,
 } from '#/types'
 import { PAYMENT_METHODS } from '#/lib/constants/rooms'
@@ -11,12 +20,18 @@ import {
   formatPeso,
   formatShortDate,
   getErrorMessage,
+  getPaymentProofStatusMeta,
   getPaymentStatusMeta,
 } from '#/lib/formatters'
 import { StatusBadge } from '#/components/common/StatusBadge'
 import { EmptyState } from '#/components/common/EmptyState'
 import { validateMoneyField, validateTextField } from '#/lib/validation'
-import { getBookingPayments, recordPayment } from '#/server/payment-actions'
+import {
+  getBookingPayments,
+  recordPayment,
+  reviewPaymentProof,
+} from '#/server/payment-actions'
+import { getPrivateMediaUrl } from '#/server/upload'
 
 interface PaymentHistoryModalProps {
   isOpen: boolean
@@ -32,6 +47,19 @@ export function PaymentHistoryModal({
   onSuccess,
 }: PaymentHistoryModalProps) {
   const [payments, setPayments] = useState<PaymentItem[]>([])
+  const [proofs, setProofs] = useState<PaymentProofItem[]>([])
+  const [verifiedAmounts, setVerifiedAmounts] = useState<
+    Record<string, string>
+  >({})
+  const [confirmOnApprove, setConfirmOnApprove] = useState<
+    Record<string, boolean>
+  >({})
+  const [rejectingProofId, setRejectingProofId] = useState<string | null>(null)
+  const [rejectionReason, setRejectionReason] = useState('')
+  const [reviewingProofId, setReviewingProofId] = useState<string | null>(null)
+  const [previewingProofId, setPreviewingProofId] = useState<string | null>(
+    null,
+  )
   const [summary, setSummary] = useState<{
     amountPaid: number
     paymentStatus: PaymentStatus
@@ -49,11 +77,30 @@ export function PaymentHistoryModal({
   const [notes, setNotes] = useState('')
 
   useEffect(() => {
-    if (!isOpen || !booking) return
+    if (!isOpen || !booking) {
+      setPayments([])
+      setProofs([])
+      setVerifiedAmounts({})
+      setConfirmOnApprove({})
+      setRejectingProofId(null)
+      setRejectionReason('')
+      setReviewingProofId(null)
+      setPreviewingProofId(null)
+      setSummary(null)
+      setError(null)
+      setLoadError(null)
+      setRefreshError(null)
+      return
+    }
 
     let active = true
     setIsLoading(true)
     setPayments([])
+    setProofs([])
+    setVerifiedAmounts({})
+    setConfirmOnApprove({})
+    setReviewingProofId(null)
+    setPreviewingProofId(null)
     setError(null)
     setLoadError(null)
     setRefreshError(null)
@@ -66,11 +113,27 @@ export function PaymentHistoryModal({
     setAmount(remaining > 0 ? String(remaining) : '')
     setReferenceNo('')
     setNotes('')
+    setRejectingProofId(null)
+    setRejectionReason('')
 
     getBookingPayments({ data: { bookingId: booking.id } })
       .then((res) => {
         if (active) {
-          setPayments(res.payments)
+          const payload = res as {
+            payments: PaymentItem[]
+            proofs?: PaymentProofItem[]
+          }
+          setPayments(payload.payments)
+          const fetchedProofs = payload.proofs ?? []
+          setProofs(fetchedProofs)
+          const initialAmounts: Record<string, string> = {}
+          const initialConfirms: Record<string, boolean> = {}
+          for (const proof of fetchedProofs) {
+            initialAmounts[proof.id] = String(proof.amount)
+            initialConfirms[proof.id] = booking.status === 'PENDING'
+          }
+          setVerifiedAmounts(initialAmounts)
+          setConfirmOnApprove(initialConfirms)
         }
       })
       .catch((err: unknown) => {
@@ -189,6 +252,127 @@ export function PaymentHistoryModal({
     }
   }
 
+  const handlePreviewReceipt = async (proof: PaymentProofItem) => {
+    setPreviewingProofId(proof.id)
+    setError(null)
+    try {
+      const res = await getPrivateMediaUrl({
+        data: { objectKey: proof.objectKey },
+      })
+      window.open(res.url, '_blank', 'noopener,noreferrer')
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to generate receipt preview link.'))
+    } finally {
+      setPreviewingProofId(null)
+    }
+  }
+
+  const handleApproveProof = async (proof: PaymentProofItem) => {
+    const rawAmount = verifiedAmounts[proof.id] ?? String(proof.amount)
+    const parsed = Number(rawAmount)
+    const amountErr = validateMoneyField(parsed, {
+      label: 'Verified amount',
+      allowZero: false,
+    })
+    if (amountErr) {
+      setError(amountErr)
+      return
+    }
+
+    setReviewingProofId(proof.id)
+    setError(null)
+    setRefreshError(null)
+    try {
+      const res = await reviewPaymentProof({
+        data: {
+          proofId: proof.id,
+          decision: 'APPROVE',
+          verifiedAmount: parsed,
+          confirmBooking: Boolean(confirmOnApprove[proof.id]),
+        },
+      })
+      setProofs((prev) =>
+        prev.map((item) =>
+          item.id === proof.id ? (res.proof as PaymentProofItem) : item,
+        ),
+      )
+      if (res.payment) {
+        setPayments((prev) => [
+          res.payment!,
+          ...prev.filter((p) => p.id !== res.payment!.id),
+        ])
+      }
+      setSummary({
+        amountPaid: res.amountPaid,
+        paymentStatus: res.paymentStatus,
+      })
+      const nextRemaining = Math.max(totalAmount - res.amountPaid, 0)
+      setAmount(nextRemaining > 0 ? String(nextRemaining) : '')
+
+      try {
+        await onSuccess()
+      } catch (refreshErr) {
+        setRefreshError(
+          getErrorMessage(
+            refreshErr,
+            'Receipt approved, but failed to refresh the bookings list.',
+          ),
+        )
+      }
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to approve payment receipt.'))
+    } finally {
+      setReviewingProofId(null)
+    }
+  }
+
+  const handleRejectProof = async (proof: PaymentProofItem) => {
+    const reasonErr = validateTextField(rejectionReason, {
+      label: 'Rejection reason',
+      required: true,
+      minLength: 2,
+      maxLength: 300,
+    })
+    if (reasonErr) {
+      setError(reasonErr)
+      return
+    }
+
+    setReviewingProofId(proof.id)
+    setError(null)
+    setRefreshError(null)
+    try {
+      const res = await reviewPaymentProof({
+        data: {
+          proofId: proof.id,
+          decision: 'REJECT',
+          rejectionReason: rejectionReason.trim(),
+        },
+      })
+      setProofs((prev) =>
+        prev.map((item) =>
+          item.id === proof.id ? (res.proof as PaymentProofItem) : item,
+        ),
+      )
+      setRejectingProofId(null)
+      setRejectionReason('')
+      try {
+        await onSuccess()
+      } catch (refreshErr) {
+        setRefreshError(
+          getErrorMessage(
+            refreshErr,
+            'Receipt rejected, but failed to refresh the bookings list.',
+          ),
+        )
+      }
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to reject payment receipt.'))
+    } finally {
+      setReviewingProofId(null)
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
       <div className="bg-white rounded-2xl border border-stone-200 shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
@@ -253,6 +437,215 @@ export function PaymentHistoryModal({
               {error}
             </div>
           ) : null}
+
+          {/* Guest Uploaded Online Receipts */}
+          {!isLoading && !loadError && proofs.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold text-stone-800 uppercase tracking-wider">
+                  Submitted Online Receipts ({proofs.length})
+                </h3>
+              </div>
+              <div className="space-y-2.5">
+                {proofs.map((proof) => {
+                  const statusMeta = getPaymentProofStatusMeta(proof.status)
+                  const isPending = proof.status === 'PENDING'
+                  const isBusy = reviewingProofId === proof.id
+                  const isRejecting = rejectingProofId === proof.id
+
+                  return (
+                    <div
+                      key={proof.id}
+                      className="rounded-xl border border-stone-200 bg-white p-3.5 space-y-2.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 font-semibold text-stone-900">
+                            <span>{formatPeso(proof.amount)}</span>
+                            <span className="text-stone-300">·</span>
+                            <span>{proof.method}</span>
+                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-stone-100 text-stone-700">
+                              {proof.paymentOption === 'DEPOSIT_50'
+                                ? '50% Deposit'
+                                : proof.paymentOption === 'FULL_100'
+                                  ? '100% Full Payment'
+                                  : 'Remaining Balance'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-stone-500">
+                            {proof.referenceNo
+                              ? `Ref: ${proof.referenceNo} · `
+                              : ''}
+                            {proof.notes ? `${proof.notes} · ` : ''}
+                            {formatShortDate(proof.createdAt)}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <StatusBadge size="xs" {...statusMeta} />
+                          <button
+                            type="button"
+                            disabled={previewingProofId === proof.id}
+                            onClick={() => handlePreviewReceipt(proof)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 text-[11px] font-medium text-stone-700 hover:bg-stone-50 transition cursor-pointer disabled:opacity-50"
+                          >
+                            {previewingProofId === proof.id ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <ExternalLink className="w-3 h-3" />
+                            )}
+                            View Receipt
+                          </button>
+                        </div>
+                      </div>
+
+                      {proof.status === 'REJECTED' && proof.rejectionReason && (
+                        <p className="text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-100">
+                          Reason: {proof.rejectionReason}
+                        </p>
+                      )}
+
+                      {proof.reviewedBy?.name && (
+                        <p className="text-[11px] text-stone-500">
+                          Reviewed by {proof.reviewedBy.name}
+                        </p>
+                      )}
+
+                      {isPending && (
+                        <div className="pt-2 border-t border-stone-100 space-y-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+                            <div>
+                              <label
+                                htmlFor={`verified-amount-${proof.id}`}
+                                className="block text-[11px] font-semibold text-stone-700 mb-1"
+                              >
+                                Verified Amount (₱)
+                              </label>
+                              <input
+                                id={`verified-amount-${proof.id}`}
+                                type="number"
+                                min="1"
+                                step="any"
+                                disabled={isBusy}
+                                value={
+                                  verifiedAmounts[proof.id] ??
+                                  String(proof.amount)
+                                }
+                                onChange={(e) =>
+                                  setVerifiedAmounts((prev) => ({
+                                    ...prev,
+                                    [proof.id]: e.target.value,
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white focus:outline-none focus:ring-2 focus:ring-amber-600/30"
+                              />
+                            </div>
+                            {booking.status === 'PENDING' && (
+                              <label className="inline-flex items-center gap-2 text-[11px] text-stone-700 cursor-pointer pb-1.5">
+                                <input
+                                  type="checkbox"
+                                  disabled={isBusy}
+                                  checked={Boolean(confirmOnApprove[proof.id])}
+                                  onChange={(e) =>
+                                    setConfirmOnApprove((prev) => ({
+                                      ...prev,
+                                      [proof.id]: e.target.checked,
+                                    }))
+                                  }
+                                  className="rounded border-stone-300 text-stone-900 focus:ring-amber-600/30"
+                                />
+                                Confirm pending booking on approval
+                              </label>
+                            )}
+                          </div>
+
+                          {isRejecting ? (
+                            <div className="space-y-2">
+                              <input
+                                type="text"
+                                aria-label="Rejection reason"
+                                maxLength={300}
+                                value={rejectionReason}
+                                onChange={(e) =>
+                                  setRejectionReason(e.target.value)
+                                }
+                                placeholder="Explain why the receipt was rejected (e.g., blurry screenshot, wrong amount)..."
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                              />
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => {
+                                    setRejectingProofId(null)
+                                    setRejectionReason('')
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg border border-stone-200 text-stone-700 hover:bg-stone-50 transition cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleRejectProof(proof)}
+                                  className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 transition cursor-pointer disabled:opacity-50"
+                                >
+                                  {isBusy ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    <XCircle className="w-3 h-3" />
+                                  )}
+                                  Confirm Reject
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => {
+                                  setRejectingProofId(proof.id)
+                                  setRejectionReason('')
+                                }}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 text-rose-700 font-semibold hover:bg-rose-50 transition cursor-pointer disabled:opacity-50"
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                                Reject
+                              </button>
+                              <button
+                                type="button"
+                                disabled={
+                                  isBusy ||
+                                  booking.status === 'CANCELLED' ||
+                                  booking.status === 'CHECKED_OUT'
+                                }
+                                title={
+                                  booking.status === 'CANCELLED' ||
+                                  booking.status === 'CHECKED_OUT'
+                                    ? 'Receipts cannot be approved once a booking is cancelled or checked out.'
+                                    : undefined
+                                }
+                                onClick={() => handleApproveProof(proof)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Check className="w-3.5 h-3.5" />
+                                )}
+                                Approve & Record
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Record Payment Form */}
           <form

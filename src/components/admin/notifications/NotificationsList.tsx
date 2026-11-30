@@ -20,6 +20,8 @@ function getTypeBadgeClass(type: string) {
   switch (type) {
     case 'PAYMENT_RECORDED':
       return 'bg-emerald-50 text-emerald-700 border-emerald-200'
+    case 'PAYMENT_PROOF_SUBMITTED':
+      return 'bg-amber-50 text-amber-800 border-amber-200'
     case 'BOOKING_CREATED':
       return 'bg-sky-50 text-sky-700 border-sky-200'
     case 'BOOKING_CHECKIN':

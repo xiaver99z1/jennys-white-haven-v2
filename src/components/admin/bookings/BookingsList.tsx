@@ -387,6 +387,18 @@ export function BookingsList({
                           <span className="text-[10px] text-stone-500">
                             Paid: {formatPeso(booking.amountPaid)}
                           </span>
+                          {(booking.pendingProofCount ?? 0) > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setPaymentBookingId(booking.id)}
+                              className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800 hover:bg-amber-100 transition cursor-pointer w-fit"
+                            >
+                              {booking.pendingProofCount}{' '}
+                              {booking.pendingProofCount === 1
+                                ? 'Receipt Pending'
+                                : 'Receipts Pending'}
+                            </button>
+                          )}
                         </div>
                       </td>
 

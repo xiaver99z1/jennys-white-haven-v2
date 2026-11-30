@@ -22,7 +22,18 @@ export type BookingStatus =
 
 export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID' | 'REFUNDED'
 
-export type PaymentMethod = 'CASH' | 'GCASH' | 'BANK_TRANSFER' | 'CARD'
+export type PaymentMethod =
+  | 'CASH'
+  | 'GCASH'
+  | 'BANK_TRANSFER'
+  | 'QR_PH'
+  | 'CARD'
+
+export type PaymentProofMethod = 'GCASH' | 'BANK_TRANSFER' | 'QR_PH'
+
+export type PaymentScheduleOption = 'DEPOSIT_50' | 'FULL_100' | 'BALANCE'
+
+export type PaymentProofStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 
 export interface AmenityCategory {
   category: string
@@ -238,6 +249,7 @@ export interface BookingItem {
   amountPaid: number
   paymentStatus: string
   paymentMethod?: string | null
+  pendingProofCount?: number
   status: string
   specialRequests?: string | null
   deletedAt?: Date | string | null
@@ -320,6 +332,37 @@ export interface PaymentItem {
   receivedBy?: {
     name: string
   } | null
+}
+
+export interface PaymentProofItem {
+  id: string
+  bookingId: string
+  objectKey: string
+  amount: number
+  paymentOption: PaymentScheduleOption
+  method: PaymentProofMethod | string
+  referenceNo?: string | null
+  notes?: string | null
+  status: PaymentProofStatus
+  rejectionReason?: string | null
+  reviewedAt?: Date | string | null
+  reviewedBy?: {
+    name: string
+  } | null
+  approvedPaymentId?: string | null
+  createdAt: Date | string
+}
+
+export interface PublicPaymentProofItem {
+  id: string
+  amount: number
+  paymentOption: PaymentScheduleOption
+  method: PaymentProofMethod | string
+  referenceNo?: string | null
+  notes?: string | null
+  status: PaymentProofStatus
+  rejectionReason?: string | null
+  createdAt: Date | string
 }
 
 export interface GlobalSearchResults {
@@ -710,6 +753,7 @@ export interface PublicBookingLookupResult {
   guestName: string
   canSubmitReview?: boolean
   existingReview?: PublicBookingReviewSummary | null
+  paymentProofs?: PublicPaymentProofItem[]
 }
 
 export type ReviewStatus = 'PENDING' | 'APPROVED' | 'HIDDEN'

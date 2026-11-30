@@ -221,6 +221,45 @@ export interface TranslationDictionary {
     submitVerifiedReview: string
     postStayEligibilityNote: string
   }
+  paymentProof: {
+    eyebrow: string
+    title: string
+    subtitle: string
+    scheduleLabel: string
+    deposit50Title: string
+    deposit50Desc: string
+    full100Title: string
+    full100Desc: string
+    balanceTitle: string
+    balanceDesc: string
+    amountToPayLabel: string
+    methodLabel: string
+    methodGCash: string
+    methodBankTransfer: string
+    methodQrPh: string
+    referenceNoLabel: string
+    referenceNoPlaceholder: string
+    notesLabel: string
+    notesPlaceholder: string
+    receiptFileLabel: string
+    receiptFileHint: string
+    chooseFileBtn: string
+    changeFileBtn: string
+    selectedFileLabel: (name: string) => string
+    submitting: string
+    submitBtn: string
+    uploadSuccess: string
+    fileRequired: string
+    submittedReceiptsTitle: string
+    statusPending: string
+    statusApproved: string
+    statusRejected: string
+    rejectionReasonPrefix: string
+    optionDeposit50Tag: string
+    optionFull100Tag: string
+    optionBalanceTag: string
+    allSettledNote: string
+  }
   explore: {
     eyebrow: string
     unavailableTitle: string
@@ -570,6 +609,47 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       submitVerifiedReview: 'Submit Verified Review',
       postStayEligibilityNote:
         'Once your stay is completed (Checked Out) and fully paid (Paid), you can return to this page to submit a verified review for your stay.',
+    },
+    paymentProof: {
+      eyebrow: 'Online Payment Verification',
+      title: 'Send Payment Receipt',
+      subtitle:
+        'Transfer via GCash, bank transfer, or QR Ph using the instructions above, then upload your screenshot or PDF receipt for verification.',
+      scheduleLabel: 'Payment Option',
+      deposit50Title: '50% Reservation Deposit',
+      deposit50Desc: 'Secures your dates now; settle the remaining 50% later.',
+      full100Title: '100% Full Payment',
+      full100Desc: 'Pay the full stay total upfront with zero balance at check-in.',
+      balanceTitle: 'Remaining Balance',
+      balanceDesc: 'Settle the unpaid balance for your stay.',
+      amountToPayLabel: 'Official Amount to Transfer',
+      methodLabel: 'Transfer Channel',
+      methodGCash: 'GCash',
+      methodBankTransfer: 'Bank Transfer',
+      methodQrPh: 'QR Ph',
+      referenceNoLabel: 'Transfer Reference No. (Optional)',
+      referenceNoPlaceholder: 'e.g., GCash / InstaPay reference number',
+      notesLabel: 'Notes (Optional)',
+      notesPlaceholder: 'Sender account name or transfer time',
+      receiptFileLabel: 'Payment Receipt (JPG, PNG, WebP, or PDF · Max 5 MB) *',
+      receiptFileHint: 'Stored securely for staff verification only.',
+      chooseFileBtn: 'Select Receipt File',
+      changeFileBtn: 'Replace File',
+      selectedFileLabel: (name) => `Selected: ${name}`,
+      submitting: 'Uploading Receipt...',
+      submitBtn: 'Submit Receipt for Verification',
+      uploadSuccess:
+        'Thank you! Your payment receipt has been uploaded and is pending verification by our team.',
+      fileRequired: 'Please attach a receipt image or PDF file.',
+      submittedReceiptsTitle: 'Uploaded Payment Receipts',
+      statusPending: 'Pending Verification',
+      statusApproved: 'Approved',
+      statusRejected: 'Rejected',
+      rejectionReasonPrefix: 'Reason:',
+      optionDeposit50Tag: '50% Deposit',
+      optionFull100Tag: '100% Full Payment',
+      optionBalanceTag: 'Balance',
+      allSettledNote: 'Your booking balance is fully settled.',
     },
     explore: {
       eyebrow: 'Island Guide · Camotes, Cebu',
@@ -990,6 +1070,47 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       submitVerifiedReview: '인증 후기 등록하기',
       postStayEligibilityNote:
         '숙박 완료(체크아웃) 및 전액 결제가 확인된 후 이 페이지에서 실투숙 인증 후기를 작성하실 수 있습니다.',
+    },
+    paymentProof: {
+      eyebrow: '온라인 입금 확인',
+      title: '입금 영수증 제출',
+      subtitle:
+        '안내된 계좌나 GCash / QR Ph로 송금하신 후, 이체 확인증(스크린샷 또는 PDF)을 업로드해 주시면 확인해 드립니다.',
+      scheduleLabel: '결제 방식 선택',
+      deposit50Title: '50% 예약 보증금',
+      deposit50Desc: '객실 일정을 먼저 확정하고 잔금 50%는 추후 결제합니다.',
+      full100Title: '100% 전액 결제',
+      full100Desc: '전체 숙박 요금을 미리 완납하여 체크인 시 추가 결제가 없습니다.',
+      balanceTitle: '잔여 금액 결제',
+      balanceDesc: '남은 숙박 잔금을 결제합니다.',
+      amountToPayLabel: '공식 송금 금액',
+      methodLabel: '송금 수단',
+      methodGCash: 'GCash',
+      methodBankTransfer: '계좌이체',
+      methodQrPh: 'QR Ph',
+      referenceNoLabel: '송금 참조 번호 (선택)',
+      referenceNoPlaceholder: '예: 송금 번호 또는 거래 ID',
+      notesLabel: '메모 (선택)',
+      notesPlaceholder: '보낸 분 성함 또는 이체 시간',
+      receiptFileLabel: '영수증 파일 (JPG, PNG, WebP, PDF · 최대 5MB) *',
+      receiptFileHint: '관리자 확인용으로만 안전하게 보관됩니다.',
+      chooseFileBtn: '영수증 파일 선택',
+      changeFileBtn: '파일 변경',
+      selectedFileLabel: (name) => `선택된 파일: ${name}`,
+      submitting: '영수증 업로드 중...',
+      submitBtn: '입금 확인 요청하기',
+      uploadSuccess:
+        '감사합니다! 입금 영수증이 정상 접수되었으며 담당자 확인 후 반영됩니다.',
+      fileRequired: '영수증 이미지 또는 PDF 파일을 첨부해 주세요.',
+      submittedReceiptsTitle: '제출된 입금 영수증 내역',
+      statusPending: '확인 대기 중',
+      statusApproved: '승인 완료',
+      statusRejected: '반려됨',
+      rejectionReasonPrefix: '반려 사유:',
+      optionDeposit50Tag: '50% 보증금',
+      optionFull100Tag: '100% 전액',
+      optionBalanceTag: '잔금 결제',
+      allSettledNote: '모든 숙박 요금 결제가 완료되었습니다.',
     },
     explore: {
       eyebrow: '아일랜드 가이드 · 세부 카모테스',
@@ -1412,6 +1533,47 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       submitVerifiedReview: '口コミを投稿する',
       postStayEligibilityNote:
         'ご滞在が完了（チェックアウト済）し、お支払いが完了（支払済）すると、このページからご宿泊口コミを投稿いただけます。',
+    },
+    paymentProof: {
+      eyebrow: 'オンラインお支払い確認',
+      title: 'お支払い領収書のアップロード',
+      subtitle:
+        '上記の案内に沿ってGCash・銀行振込・QR Phにてお支払い後、振込控えのスクリーンショットまたはPDFをお送りください。',
+      scheduleLabel: 'お支払い方法の選択',
+      deposit50Title: '50% 予約デポジット',
+      deposit50Desc: 'まず50%をお支払いいただき、残額は後ほどお支払いいただけます。',
+      full100Title: '100% 全額前払い',
+      full100Desc: 'ご宿泊料金の全額を事前にお支払いいただき、チェックイン時のお支払いは不要です。',
+      balanceTitle: '残額のお支払い',
+      balanceDesc: '未払いの残額をお支払いいただきます。',
+      amountToPayLabel: 'お支払い予定金額（公式料金）',
+      methodLabel: '送金方法',
+      methodGCash: 'GCash',
+      methodBankTransfer: '銀行振込',
+      methodQrPh: 'QR Ph',
+      referenceNoLabel: '取引番号・参照番号（任意）',
+      referenceNoPlaceholder: '例：振込受付番号など',
+      notesLabel: '備考（任意）',
+      notesPlaceholder: '振込名義人または送金日時など',
+      receiptFileLabel: '領収書ファイル（JPG / PNG / WebP / PDF · 最大5MB） *',
+      receiptFileHint: 'スタッフによるお支払い確認のみに安全に使用されます。',
+      chooseFileBtn: 'ファイルを選択',
+      changeFileBtn: 'ファイルを変更',
+      selectedFileLabel: (name) => `選択中: ${name}`,
+      submitting: '送信中...',
+      submitBtn: '確認用に領収書を送信する',
+      uploadSuccess:
+        'ありがとうございます。お支払い領収書を受け付けました。スタッフが確認次第ステータスを更新いたします。',
+      fileRequired: '領収書の画像またはPDFファイルを選択してください。',
+      submittedReceiptsTitle: '送信済みのお支払い領収書',
+      statusPending: '確認待ち',
+      statusApproved: '承認済',
+      statusRejected: '差し戻し',
+      rejectionReasonPrefix: '理由：',
+      optionDeposit50Tag: '50% デポジット',
+      optionFull100Tag: '100% 全額',
+      optionBalanceTag: '残額お支払い',
+      allSettledNote: 'ご宿泊料金のお支払いはすべて完了しております。',
     },
     explore: {
       eyebrow: 'アイランドガイド · セブ州カモテス島',
