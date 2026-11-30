@@ -11,6 +11,14 @@ import { isValidCalendarDate, formatPeso } from '#/lib/formatters'
 import { normalizePhoneForStorage, phonesMatch } from '#/lib/phone'
 import { isBase64DataUrl, resolvePublicMediaUrl } from '#/lib/r2'
 import {
+  validateBookingReferenceField,
+  validateEmailField,
+  validateLookupContactField,
+  validatePersonName,
+  validatePhoneField,
+  validateTextField,
+} from '#/lib/validation'
+import {
   calculateNights,
   generateBookingReference,
   getStayOverlapBounds,
@@ -295,6 +303,21 @@ export async function createPublicBookingHandler({
   const phone = normalizePhoneForStorage(data.phone)
   const email = data.email?.trim() || null
 
+  const firstNameErr = validatePersonName(firstName, { label: 'First name' })
+  const lastNameErr = validatePersonName(lastName, { label: 'Last name' })
+  const phoneErr = validatePhoneField(data.phone, { required: true })
+  const emailErr = validateEmailField(email, { required: false })
+  const requestErr = validateTextField(data.specialRequests, {
+    label: 'Special requests',
+    required: false,
+    maxLength: 500,
+  })
+  const firstValidationError =
+    firstNameErr || lastNameErr || phoneErr || emailErr || requestErr
+  if (firstValidationError) {
+    throw new Error(firstValidationError)
+  }
+
   if (!firstName || !lastName || !phone) {
     throw new Error('First name, last name, and phone number are required.')
   }
@@ -309,10 +332,14 @@ export async function createPublicBookingHandler({
   if (
     !Number.isInteger(extraChildren) ||
     extraChildren < 0 ||
+    extraChildren > 15 ||
     !Number.isInteger(extraAdults) ||
-    extraAdults < 0
+    extraAdults < 0 ||
+    extraAdults > 15
   ) {
-    throw new Error('Additional person counts must be non-negative whole numbers.')
+    throw new Error(
+      'Additional person counts must be whole numbers between 0 and 15.',
+    )
   }
 
   const { booking, room, totalAmount } = await prisma.$transaction(
@@ -592,6 +619,11 @@ export async function lookupPublicBookingHandler({
   const contact = data.contact.trim().toLowerCase()
   if (!ref || !contact) {
     throw new Error('Booking reference and phone or email are required.')
+  }
+  const lookupErr =
+    validateBookingReferenceField(ref) || validateLookupContactField(contact)
+  if (lookupErr) {
+    throw new Error(lookupErr)
   }
 
   const booking = await prisma.booking.findFirst({

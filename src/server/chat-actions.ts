@@ -22,6 +22,12 @@ import { formatFullName } from '#/lib/formatters'
 import { normalizePhoneForStorage, phonesMatch } from '#/lib/phone'
 import { prisma } from '#/lib/prisma'
 import { requirePermission } from '#/lib/require-permission'
+import {
+  validateEmailField,
+  validatePersonName,
+  validatePhoneField,
+  validateTextField,
+} from '#/lib/validation'
 import type {
   AdminChatConversationSummary,
   AdminChatInboxResponse,
@@ -414,6 +420,14 @@ export function validateSendVisitorChatMessage(
   if (message.length > 1500) {
     throw new Error('Message must be 1,500 characters or fewer.')
   }
+  const messageErr = validateTextField(message, {
+    label: 'Message',
+    required: true,
+    maxLength: 1500,
+  })
+  if (messageErr) {
+    throw new Error(messageErr)
+  }
   return {
     ...data,
     message,
@@ -467,22 +481,41 @@ export async function sendVisitorChatMessageHandler({
         ? normalizePhoneForStorage(rawVisitorPhone)
         : null
 
-      if (visitorName.length < 2 || visitorName.length > 80) {
-        throw new Error('Please enter your name (2–80 characters).')
+      const visitorNameErr = validatePersonName(visitorName, {
+        label: 'Name',
+        maxLength: 80,
+      })
+      if (visitorNameErr) {
+        throw new Error(visitorNameErr)
       }
       if (!visitorEmail && !rawVisitorPhone) {
         throw new Error(
           'Please provide an email address or phone number so we can follow up.',
         )
       }
-      if (visitorEmail && !isSingleMailboxEmail(visitorEmail)) {
-        throw new Error('Please enter a valid single email address.')
+      if (visitorEmail) {
+        if (!isSingleMailboxEmail(visitorEmail)) {
+          throw new Error('Please enter a valid single email address.')
+        }
+        const visitorEmailErr = validateEmailField(visitorEmail, {
+          required: false,
+        })
+        if (visitorEmailErr) {
+          throw new Error(visitorEmailErr)
+        }
       }
-      if (
-        rawVisitorPhone &&
-        (!visitorPhone || visitorPhone.length < 8 || visitorPhone.length > 16)
-      ) {
-        throw new Error('Please enter a valid phone number.')
+      if (rawVisitorPhone) {
+        const visitorPhoneErr = validatePhoneField(rawVisitorPhone, {
+          required: false,
+        })
+        if (
+          visitorPhoneErr ||
+          !visitorPhone ||
+          visitorPhone.length < 8 ||
+          visitorPhone.length > 16
+        ) {
+          throw new Error(visitorPhoneErr || 'Please enter a valid phone number.')
+        }
       }
 
       if (ipAddress !== 'unknown') {

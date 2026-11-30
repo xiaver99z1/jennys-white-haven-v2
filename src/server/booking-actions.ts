@@ -10,6 +10,10 @@ import {
   DEFAULT_EXTRA_PERSON_FEE,
   isWholeHouseRoom,
 } from '#/lib/constants/rooms'
+import {
+  validateMoneyField,
+  validateTextField,
+} from '#/lib/validation'
 import type { BookingStatus, PaymentStatus } from '#/lib/constants/rooms'
 
 export function calculateNights(
@@ -41,11 +45,28 @@ export function validateBookingNumbers(
   if (!Number.isInteger(guestsCount) || guestsCount < 1) {
     throw new Error('Guests count must be a whole number of at least 1.')
   }
+  if (guestsCount > 30) {
+    throw new Error('Guests count cannot exceed 30.')
+  }
   if (!Number.isFinite(totalAmount) || totalAmount < 0) {
     throw new Error('Total amount must be a non-negative number.')
   }
   if (!Number.isFinite(amountPaid) || amountPaid < 0) {
     throw new Error('Amount paid must be a non-negative number.')
+  }
+  const moneyErr =
+    validateMoneyField(totalAmount, {
+      label: 'Total amount',
+      min: 0,
+      allowZero: true,
+    }) ||
+    validateMoneyField(amountPaid, {
+      label: 'Amount paid',
+      min: 0,
+      allowZero: true,
+    })
+  if (moneyErr) {
+    throw new Error(moneyErr)
   }
 }
 
@@ -380,6 +401,16 @@ export async function createBookingHandler({
       const paymentStatus: PaymentStatus = data.paymentStatus || 'UNPAID'
       const paymentMethod = data.paymentMethod?.trim() || null
       const specialRequests = data.specialRequests?.trim() || null
+      if (specialRequests) {
+        const reqErr = validateTextField(specialRequests, {
+          label: 'Special requests',
+          required: false,
+          maxLength: 500,
+        })
+        if (reqErr) {
+          throw new Error(reqErr)
+        }
+      }
 
       const createdBooking = await tx.booking.create({
         data: {
@@ -548,6 +579,16 @@ export async function updateBookingHandler({
       data.specialRequests !== undefined
         ? data.specialRequests.trim() || null
         : existing.specialRequests
+    if (resolvedSpecialRequests && data.specialRequests !== undefined) {
+      const reqErr = validateTextField(resolvedSpecialRequests, {
+        label: 'Special requests',
+        required: false,
+        maxLength: 500,
+      })
+      if (reqErr) {
+        throw new Error(reqErr)
+      }
+    }
 
     const updated = await tx.booking.update({
       where: { id: data.id },
@@ -851,6 +892,15 @@ export async function createBlockedDateHandler({
   const startDate = bounds.checkInTimestamp
   const endDate = bounds.checkOutTimestamp
   const reason = data.reason.trim() || 'Personal / Family Use'
+  const reasonErr = validateTextField(reason, {
+    label: 'Reason',
+    required: true,
+    minLength: 2,
+    maxLength: 120,
+  })
+  if (reasonErr) {
+    throw new Error(reasonErr)
+  }
   const roomId = data.roomId?.trim() || null
 
   const { created, scopeLabel } = await prisma.$transaction(

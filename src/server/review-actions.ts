@@ -5,6 +5,12 @@ import { logActivity } from '#/lib/logger'
 import { phonesMatch } from '#/lib/phone'
 import { createNotification } from '#/server/notification-actions'
 import { requirePermission } from '#/lib/require-permission'
+import {
+  validateBookingReferenceField,
+  validateLocationField,
+  validateLookupContactField,
+  validateTextField,
+} from '#/lib/validation'
 import type {
   AdminReviewItem,
   PublicReviewItem,
@@ -169,6 +175,24 @@ export const submitPublicReviewHandler = createServerOnlyFn(
     }
     if (comment.length < 10 || comment.length > 1500) {
       throw new Error('Please write a review between 10 and 1,500 characters.')
+    }
+    const reviewFieldErr =
+      validateBookingReferenceField(bookingReference) ||
+      validateLookupContactField(contact) ||
+      validateLocationField(guestLocation) ||
+      validateTextField(title, {
+        label: 'Headline',
+        minLength: 2,
+        maxLength: 120,
+      }) ||
+      validateTextField(comment, {
+        label: 'Your review',
+        required: true,
+        minLength: 10,
+        maxLength: 1500,
+      })
+    if (reviewFieldErr) {
+      throw new Error(reviewFieldErr)
     }
 
     const booking = await prisma.booking.findFirst({

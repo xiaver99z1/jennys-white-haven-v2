@@ -5,6 +5,7 @@ import { authSession } from '#/lib/auth-helpers'
 import { requirePermission } from '#/lib/require-permission'
 import { createNotification } from '#/server/notification-actions'
 import { formatPeso } from '#/lib/formatters'
+import { validateMoneyField, validateTextField } from '#/lib/validation'
 import type { PaymentMethod, PaymentStatus } from '#/types'
 
 export interface RecordPaymentInput {
@@ -72,6 +73,24 @@ export async function recordPaymentHandler({
   const amountCents = Math.round(data.amount * 100)
   if (Math.abs(data.amount * 100 - amountCents) > 1e-6) {
     throw new Error('Payment amount cannot have more than 2 decimal places.')
+  }
+  const extraErr =
+    validateMoneyField(data.amount, {
+      label: 'Payment amount',
+      allowZero: false,
+    }) ||
+    validateTextField(data.referenceNo, {
+      label: 'Reference number',
+      required: false,
+      maxLength: 80,
+    }) ||
+    validateTextField(data.notes, {
+      label: 'Payment notes',
+      required: false,
+      maxLength: 500,
+    })
+  if (extraErr) {
+    throw new Error(extraErr)
   }
 
   const session = await authSession()
