@@ -8,6 +8,8 @@ import {
   PASSWORD_RESET_EXPIRES_MINUTES,
   VERIFICATION_EXPIRES_MINUTES,
 } from '#/lib/constants/auth'
+import { formatPeso, formatShortDate } from '#/lib/formatters'
+import { formatPhoneDisplay } from '#/lib/phone'
 import type {
   ActionEmailTemplate,
   SendVerificationEmailOptions,
@@ -374,6 +376,123 @@ export const sendChatReplyToGuestEmail = createServerOnlyFn(
         replyBody,
         '',
         `Visit our website: ${siteUrl}`,
+      ].join('\n'),
+    })
+  },
+)
+
+export interface SendBookingConfirmationEmailOptions {
+  to: string
+  guestName: string
+  bookingReference: string
+  guestPhone: string
+  roomName: string
+  roomNumber: string
+  checkIn: Date | string
+  checkOut: Date | string
+  nights: number
+  totalAmount: number
+}
+
+export const sendBookingConfirmationEmail = createServerOnlyFn(
+  async ({
+    to,
+    guestName,
+    bookingReference,
+    guestPhone,
+    roomName,
+    roomNumber,
+    checkIn,
+    checkOut,
+    nights,
+    totalAmount,
+  }: SendBookingConfirmationEmailOptions) => {
+    const trimmedTo = to.trim()
+    if (!trimmedTo || !isSingleMailboxEmail(trimmedTo)) return null
+
+    const { transporter, from } = await createSmtpTransport()
+    const statusUrl = `${getAppBaseUrl()}/booking-status`
+    const formattedPhone = formatPhoneDisplay(guestPhone) || guestPhone
+    const checkInLabel = formatShortDate(checkIn)
+    const checkOutLabel = formatShortDate(checkOut)
+    const totalLabel = `${formatPeso(totalAmount)} PHP`
+    const nightLabel = nights === 1 ? '1 night' : `${nights} nights`
+
+    const safeGuestName = escapeHtml(guestName)
+    const safeReference = escapeHtml(bookingReference)
+    const safePhone = escapeHtml(formattedPhone)
+    const safeRoom = escapeHtml(`${roomName} (Room ${roomNumber})`)
+    const safeCheckIn = escapeHtml(checkInLabel)
+    const safeCheckOut = escapeHtml(checkOutLabel)
+    const safeTotal = escapeHtml(totalLabel)
+    const safeStatusUrl = escapeHtml(statusUrl)
+
+    return transporter.sendMail({
+      from,
+      to: trimmedTo,
+      subject: `Reservation Request ${bookingReference} — Jenny's White Haven`,
+      html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; color: #292524; background-color: #fafaf9;">
+        <div style="background-color: #ffffff; border: 1px solid #e7e5e4; border-radius: 16px; padding: 32px;">
+          <p style="font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #92400e; margin: 0 0 8px;">
+            Jenny&#39;s White Haven · Camotes Island
+          </p>
+          <h1 style="font-size: 22px; font-weight: 700; color: #1c1917; margin: 0 0 12px;">
+            Reservation Request Received
+          </h1>
+          <p style="font-size: 14px; line-height: 1.6; color: #57534e; margin: 0 0 20px;">
+            Hello ${safeGuestName},<br /><br />
+            Thank you for choosing Jenny&#39;s White Haven. Keep the details below so you can easily check your booking status or upload a payment receipt anytime:
+          </p>
+          <div style="background-color: #faf8f4; border: 1px solid #e6e0d5; border-radius: 12px; padding: 18px; margin: 0 0 20px;">
+            <p style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #78716c; margin: 0 0 4px;">
+              Booking Reference
+            </p>
+            <p style="font-size: 20px; font-weight: 700; letter-spacing: 0.04em; color: #1c1917; margin: 0 0 14px;">
+              ${safeReference}
+            </p>
+            <p style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #78716c; margin: 0 0 4px;">
+              Mobile Number (for Booking Lookup)
+            </p>
+            <p style="font-size: 15px; font-weight: 600; color: #1c1917; margin: 0;">
+              ${safePhone}
+            </p>
+          </div>
+          <div style="font-size: 13px; line-height: 1.7; color: #44403c; border-top: 1px solid #f5f5f4; padding-top: 16px; margin: 0 0 24px;">
+            <div><strong>Room:</strong> ${safeRoom}</div>
+            <div><strong>Check-in:</strong> ${safeCheckIn}</div>
+            <div><strong>Check-out:</strong> ${safeCheckOut} (${escapeHtml(nightLabel)})</div>
+            <div><strong>Total Stay Rate:</strong> ${safeTotal}</div>
+          </div>
+          <div style="margin: 24px 0; text-align: center;">
+            <a href="${safeStatusUrl}" style="display: inline-block; background-color: #1c1917; color: #faf8f4; text-decoration: none; font-size: 13px; font-weight: 600; padding: 12px 26px; border-radius: 999px;">
+              Check Booking Status &amp; Pay Online
+            </a>
+          </div>
+          <p style="font-size: 12px; line-height: 1.5; color: #78716c; margin: 0 0 12px;">
+            On the Booking Status page, enter your <strong>Booking Reference</strong> (<strong>${safeReference}</strong>) and your <strong>Mobile Number</strong> (<strong>${safePhone}</strong>) or this email address.
+          </p>
+          <p style="font-size: 12px; word-break: break-all; color: #57534e; background-color: #f5f5f4; padding: 10px 12px; border-radius: 8px; margin: 0;">
+            ${safeStatusUrl}
+          </p>
+        </div>
+      </div>
+    `,
+      text: [
+        `Hello ${guestName},`,
+        '',
+        "Thank you for your reservation request at Jenny's White Haven.",
+        '',
+        'Keep these details for your Booking Status lookup:',
+        `Booking Reference: ${bookingReference}`,
+        `Mobile Number: ${formattedPhone}`,
+        '',
+        `Room: ${roomName} (Room ${roomNumber})`,
+        `Check-in: ${checkInLabel}`,
+        `Check-out: ${checkOutLabel} (${nightLabel})`,
+        `Total Stay Rate: ${totalLabel}`,
+        '',
+        `Check status & upload payment receipt: ${statusUrl}`,
       ].join('\n'),
     })
   },

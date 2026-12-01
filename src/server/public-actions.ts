@@ -23,6 +23,7 @@ import {
   generateBookingReference,
   getStayOverlapBounds,
 } from '#/server/booking-actions'
+import { sendBookingConfirmationEmail } from '#/lib/email'
 import { createNotification } from '#/server/notification-actions'
 import type {
   PublicBookingLookupResult,
@@ -588,6 +589,28 @@ export async function createPublicBookingHandler({
     message: `${firstName} ${lastName} requested Room ${room.roomNumber} (${nights}n · ${formatPeso(totalAmount)})`,
     href: '/admin/bookings',
   })
+
+  if (email) {
+    try {
+      await sendBookingConfirmationEmail({
+        to: email,
+        guestName: `${firstName} ${lastName}`,
+        bookingReference: booking.bookingReference,
+        guestPhone: phone,
+        roomName: room.name || `Room ${room.roomNumber}`,
+        roomNumber: room.roomNumber,
+        checkIn: checkInDate,
+        checkOut: checkOutDate,
+        nights,
+        totalAmount,
+      })
+    } catch (sendErr) {
+      console.error(
+        'Failed to send guest booking confirmation email:',
+        sendErr,
+      )
+    }
+  }
 
   return {
     success: true,

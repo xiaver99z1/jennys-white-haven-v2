@@ -18,6 +18,7 @@ const {
   mockBlockedDateFindMany,
   mockTransaction,
   mockCreateNotification,
+  mockSendBookingConfirmationEmail,
 } = vi.hoisted(() => ({
   mockRoomFindMany: vi.fn(),
   mockRoomFindFirst: vi.fn(),
@@ -26,6 +27,7 @@ const {
   mockBlockedDateFindMany: vi.fn().mockResolvedValue([]),
   mockTransaction: vi.fn(),
   mockCreateNotification: vi.fn(),
+  mockSendBookingConfirmationEmail: vi.fn(),
 }))
 
 vi.mock('#/lib/prisma', () => ({
@@ -47,6 +49,10 @@ vi.mock('#/lib/prisma', () => ({
 
 vi.mock('#/server/notification-actions', () => ({
   createNotification: mockCreateNotification,
+}))
+
+vi.mock('#/lib/email', () => ({
+  sendBookingConfirmationEmail: mockSendBookingConfirmationEmail,
 }))
 
 describe('public-actions', () => {
@@ -200,6 +206,22 @@ describe('public-actions', () => {
     expect(mockCreateNotification).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'BOOKING_CREATED' }),
     )
+    expect(mockSendBookingConfirmationEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'maria@example.com',
+        bookingReference: 'JWH-123456',
+        guestPhone: '639171234567',
+      }),
+    )
+
+    // Email failure does not roll back or fail the booking response
+    mockSendBookingConfirmationEmail.mockRejectedValueOnce(
+      new Error('SMTP offline'),
+    )
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const resWhenEmailFails = await createPublicBookingHandler({ data: input })
+    expect(resWhenEmailFails.success).toBe(true)
+    consoleSpy.mockRestore()
   })
 
   it('rejects public booking when dates are invalid or room overlaps', async () => {
