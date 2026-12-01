@@ -10,6 +10,7 @@ import {
 } from '#/lib/constants/auth'
 import { formatPeso, formatShortDate } from '#/lib/formatters'
 import { formatPhoneDisplay } from '#/lib/phone'
+import { validateEmailField } from '#/lib/validation'
 import type {
   ActionEmailTemplate,
   SendVerificationEmailOptions,
@@ -36,16 +37,8 @@ export const generateActivationToken = createServerOnlyFn(
   },
 )
 
-const SINGLE_MAILBOX_REGEX =
-  /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/
-
 export function isSingleMailboxEmail(value: string): boolean {
-  const trimmed = value.trim()
-  return (
-    trimmed.length > 0 &&
-    trimmed.length <= 254 &&
-    SINGLE_MAILBOX_REGEX.test(trimmed)
-  )
+  return validateEmailField(value, { required: true }) === null
 }
 
 export function escapeHtml(value: string): string {
@@ -386,6 +379,7 @@ export interface SendBookingConfirmationEmailOptions {
   guestName: string
   bookingReference: string
   guestPhone: string
+  includeEmailInLookupHint?: boolean
   roomName: string
   roomNumber: string
   checkIn: Date | string
@@ -400,6 +394,7 @@ export const sendBookingConfirmationEmail = createServerOnlyFn(
     guestName,
     bookingReference,
     guestPhone,
+    includeEmailInLookupHint = true,
     roomName,
     roomNumber,
     checkIn,
@@ -426,6 +421,9 @@ export const sendBookingConfirmationEmail = createServerOnlyFn(
     const safeCheckOut = escapeHtml(checkOutLabel)
     const safeTotal = escapeHtml(totalLabel)
     const safeStatusUrl = escapeHtml(statusUrl)
+    const lookupContactHtml = includeEmailInLookupHint
+      ? `your <strong>Mobile Number</strong> (<strong>${safePhone}</strong>) or this email address`
+      : `your <strong>Mobile Number</strong> (<strong>${safePhone}</strong>)`
 
     return transporter.sendMail({
       from,
@@ -470,7 +468,7 @@ export const sendBookingConfirmationEmail = createServerOnlyFn(
             </a>
           </div>
           <p style="font-size: 12px; line-height: 1.5; color: #78716c; margin: 0 0 12px;">
-            On the Booking Status page, enter your <strong>Booking Reference</strong> (<strong>${safeReference}</strong>) and your <strong>Mobile Number</strong> (<strong>${safePhone}</strong>) or this email address.
+            On the Booking Status page, enter your <strong>Booking Reference</strong> (<strong>${safeReference}</strong>) and ${lookupContactHtml}.
           </p>
           <p style="font-size: 12px; word-break: break-all; color: #57534e; background-color: #f5f5f4; padding: 10px 12px; border-radius: 8px; margin: 0;">
             ${safeStatusUrl}

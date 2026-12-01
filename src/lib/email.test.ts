@@ -322,10 +322,34 @@ describe('email helpers (Nodemailer SMTP)', () => {
       expect.objectContaining({
         to: 'maria@example.com',
         subject: "Reservation Request JWH-123456 — Jenny's White Haven",
-        html: expect.stringContaining('+63 9568198715'),
+        html: expect.stringContaining('or this email address'),
         text: expect.stringContaining(
           'https://www.jennyswhitehaven.com/booking-status',
         ),
+      }),
+    )
+
+    // Internationalized domains accepted by validateEmailField are also accepted here
+    expect(isSingleMailboxEmail('maria@例え.jp')).toBe(true)
+    mockSendMail.mockResolvedValueOnce({ messageId: '<booking-confirm-idn>' })
+    await sendBookingConfirmationEmail({
+      to: 'maria@例え.jp',
+      guestName: 'Maria Santos',
+      bookingReference: 'JWH-123456',
+      guestPhone: '639568198715',
+      includeEmailInLookupHint: false,
+      roomName: 'Ocean Suite',
+      roomNumber: '101',
+      checkIn: '2026-06-10T00:00:00.000Z',
+      checkOut: '2026-06-12T00:00:00.000Z',
+      nights: 2,
+      totalAmount: 7000,
+    })
+
+    expect(mockSendMail).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        to: 'maria@例え.jp',
+        html: expect.not.stringContaining('or this email address'),
       }),
     )
   })

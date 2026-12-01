@@ -85,7 +85,11 @@ const PRESET_COUNTRIES_BY_DIAL: readonly PhoneCountryOption[] =
   )
 
 function isSingleMailboxValue(value: string): boolean {
-  return !value.includes(',') && !value.includes(';')
+  return (
+    !value.includes(',') &&
+    !value.includes(';') &&
+    !DISALLOWED_ANGLE_REGEX.test(value)
+  )
 }
 
 function hasControlChars(value: string): boolean {

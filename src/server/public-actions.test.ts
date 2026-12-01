@@ -224,6 +224,69 @@ describe('public-actions', () => {
     consoleSpy.mockRestore()
   })
 
+  it('persists newly supplied email onto a reused guest matched by phone', async () => {
+    const mockGuestUpdate = vi.fn().mockResolvedValue({ id: 'g-reused' })
+    const tx = {
+      room: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'r2',
+          roomNumber: '102',
+          name: 'Garden Room',
+          type: 'Deluxe',
+          capacity: 4,
+          pricePerNight: 3500,
+          deletedAt: null,
+          status: 'AVAILABLE',
+        }),
+      },
+      booking: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({
+          id: 'b2',
+          bookingReference: 'JWH-777777',
+        }),
+      },
+      guest: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            { id: 'g-reused', phone: '639171234567', email: null },
+          ]),
+        update: mockGuestUpdate,
+        create: vi.fn(),
+      },
+    }
+
+    mockTransaction.mockImplementation(async (cb: (t: typeof tx) => unknown) =>
+      cb(tx),
+    )
+
+    await createPublicBookingHandler({
+      data: {
+        roomId: 'r2',
+        checkIn: '2026-06-15',
+        checkOut: '2026-06-16',
+        guestsCount: 2,
+        firstName: 'Maria',
+        lastName: 'Santos',
+        phone: '+639171234567',
+        email: 'maria.new@example.com',
+      },
+    })
+
+    expect(mockGuestUpdate).toHaveBeenCalledWith({
+      where: { id: 'g-reused' },
+      data: { email: 'maria.new@example.com' },
+    })
+    expect(mockSendBookingConfirmationEmail).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        to: 'maria.new@example.com',
+        includeEmailInLookupHint: true,
+      }),
+    )
+  })
+
   it('rejects public booking when dates are invalid or room overlaps', async () => {
     await expect(
       createPublicBookingHandler({
