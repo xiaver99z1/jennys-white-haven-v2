@@ -23,6 +23,7 @@ import {
   generateBookingReference,
   getStayOverlapBounds,
 } from '#/server/booking-actions'
+import { sendBookingConfirmationEmail } from '#/lib/email'
 import { createNotification } from '#/server/notification-actions'
 import type {
   PublicBookingLookupResult,
@@ -342,7 +343,8 @@ export async function createPublicBookingHandler({
     )
   }
 
-  const { booking, room, totalAmount } = await prisma.$transaction(
+  const { booking, room, totalAmount, emailMatchesGuestRecord: hasMatchingGuestEmail } =
+    await prisma.$transaction(
     async (tx) => {
       const targetRoom = await tx.room.findUnique({
         where: { id: data.roomId },
@@ -430,7 +432,8 @@ export async function createPublicBookingHandler({
       }
 
       // Resolve guest safely without attaching to an unrelated guest profile
-      let guest = null as { id: string } | null
+      let guest = null as { id: string; email?: string | null } | null
+      let emailMatchesGuestRecord = Boolean(email)
       if (email) {
         const byEmail = await tx.guest.findFirst({
           where: { email: { equals: email, mode: 'insensitive' } },
@@ -439,6 +442,7 @@ export async function createPublicBookingHandler({
             firstName: true,
             lastName: true,
             phone: true,
+            email: true,
             deletedAt: true,
           },
         })
@@ -453,7 +457,7 @@ export async function createPublicBookingHandler({
               'A guest profile with this email already exists with different details. Please verify your name and phone number, or leave email blank.',
             )
           }
-          guest = { id: byEmail.id }
+          guest = { id: byEmail.id, email: byEmail.email }
         }
       }
 
@@ -468,13 +472,13 @@ export async function createPublicBookingHandler({
               firstName: { equals: firstName, mode: 'insensitive' },
               lastName: { equals: lastName, mode: 'insensitive' },
             },
-            select: { id: true, phone: true },
+            select: { id: true, phone: true, email: true },
           })
           const matchedByPhone = sameNameGuests.find((candidate) =>
             phonesMatch(candidate.phone, phone),
           )
           if (matchedByPhone) {
-            guest = { id: matchedByPhone.id }
+            guest = { id: matchedByPhone.id, email: matchedByPhone.email }
           }
         } else {
           guest = await tx.guest.findFirst({
@@ -484,8 +488,28 @@ export async function createPublicBookingHandler({
               firstName: { equals: firstName, mode: 'insensitive' },
               lastName: { equals: lastName, mode: 'insensitive' },
             },
-            select: { id: true },
+            select: { id: true, email: true },
           })
+        }
+
+        if (guest && email) {
+          if (
+            !guest.email &&
+            typeof (tx.guest as { update?: typeof prisma.guest.update })
+              .update === 'function'
+          ) {
+            await tx.guest.update({
+              where: { id: guest.id },
+              data: { email },
+            })
+            guest.email = email
+            emailMatchesGuestRecord = true
+          } else {
+            emailMatchesGuestRecord = Boolean(
+              guest.email &&
+                guest.email.trim().toLowerCase() === email.toLowerCase(),
+            )
+          }
         }
       }
 
@@ -497,7 +521,7 @@ export async function createPublicBookingHandler({
             phone,
             email,
           },
-          select: { id: true },
+          select: { id: true, email: true },
         })
       }
 
@@ -577,7 +601,12 @@ export async function createPublicBookingHandler({
         },
       })
 
-      return { booking: created, room: targetRoom, totalAmount: computedTotal }
+      return {
+        booking: created,
+        room: targetRoom,
+        totalAmount: computedTotal,
+        emailMatchesGuestRecord,
+      }
     },
     { isolationLevel: 'Serializable' },
   )
@@ -588,6 +617,29 @@ export async function createPublicBookingHandler({
     message: `${firstName} ${lastName} requested Room ${room.roomNumber} (${nights}n · ${formatPeso(totalAmount)})`,
     href: '/admin/bookings',
   })
+
+  if (email) {
+    try {
+      await sendBookingConfirmationEmail({
+        to: email,
+        guestName: `${firstName} ${lastName}`,
+        bookingReference: booking.bookingReference,
+        guestPhone: phone,
+        includeEmailInLookupHint: hasMatchingGuestEmail,
+        roomName: room.name || `Room ${room.roomNumber}`,
+        roomNumber: room.roomNumber,
+        checkIn: checkInDate,
+        checkOut: checkOutDate,
+        nights,
+        totalAmount,
+      })
+    } catch (sendErr) {
+      console.error(
+        'Failed to send guest booking confirmation email:',
+        sendErr,
+      )
+    }
+  }
 
   return {
     success: true,

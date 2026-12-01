@@ -7,6 +7,7 @@ import {
   getAppBaseUrl,
   hashActivationToken,
   isSingleMailboxEmail,
+  sendBookingConfirmationEmail,
   sendChatInquiryAlertEmail,
   sendChatReplyToGuestEmail,
   sendPasswordResetEmail,
@@ -279,6 +280,76 @@ describe('email helpers (Nodemailer SMTP)', () => {
         to: 'maria@example.com',
         subject: "Reply from Jenny's White Haven",
         html: expect.stringContaining('Yes, those dates are open!'),
+      }),
+    )
+  })
+
+  it('sends guest booking confirmation email with booking reference, mobile number, and lookup link', async () => {
+    process.env.SMTP_USER = 'jennyswhitehaven.ph@gmail.com'
+    process.env.SMTP_PASS = 'apppassword123456'
+    process.env.BETTER_AUTH_URL = 'https://www.jennyswhitehaven.com'
+
+    expect(
+      await sendBookingConfirmationEmail({
+        to: '   ',
+        guestName: 'Maria Santos',
+        bookingReference: 'JWH-123456',
+        guestPhone: '639568198715',
+        roomName: 'Ocean Suite',
+        roomNumber: '101',
+        checkIn: '2026-06-10T00:00:00.000Z',
+        checkOut: '2026-06-12T00:00:00.000Z',
+        nights: 2,
+        totalAmount: 7000,
+      }),
+    ).toBeNull()
+
+    mockSendMail.mockResolvedValueOnce({ messageId: '<booking-confirm-1>' })
+    await sendBookingConfirmationEmail({
+      to: 'maria@example.com',
+      guestName: 'Maria Santos',
+      bookingReference: 'JWH-123456',
+      guestPhone: '639568198715',
+      roomName: 'Ocean Suite',
+      roomNumber: '101',
+      checkIn: '2026-06-10T00:00:00.000Z',
+      checkOut: '2026-06-12T00:00:00.000Z',
+      nights: 2,
+      totalAmount: 7000,
+    })
+
+    expect(mockSendMail).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        to: 'maria@example.com',
+        subject: "Reservation Request JWH-123456 — Jenny's White Haven",
+        html: expect.stringContaining('or this email address'),
+        text: expect.stringContaining(
+          'https://www.jennyswhitehaven.com/booking-status',
+        ),
+      }),
+    )
+
+    // Internationalized domains accepted by validateEmailField are also accepted here
+    expect(isSingleMailboxEmail('maria@例え.jp')).toBe(true)
+    mockSendMail.mockResolvedValueOnce({ messageId: '<booking-confirm-idn>' })
+    await sendBookingConfirmationEmail({
+      to: 'maria@例え.jp',
+      guestName: 'Maria Santos',
+      bookingReference: 'JWH-123456',
+      guestPhone: '639568198715',
+      includeEmailInLookupHint: false,
+      roomName: 'Ocean Suite',
+      roomNumber: '101',
+      checkIn: '2026-06-10T00:00:00.000Z',
+      checkOut: '2026-06-12T00:00:00.000Z',
+      nights: 2,
+      totalAmount: 7000,
+    })
+
+    expect(mockSendMail).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        to: 'maria@例え.jp',
+        html: expect.not.stringContaining('or this email address'),
       }),
     )
   })
