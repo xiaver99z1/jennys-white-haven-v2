@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /verify-activation
+Disallow: /reset-password
+
+Sitemap: https://www.jennyswhitehaven.com/sitemap.xml

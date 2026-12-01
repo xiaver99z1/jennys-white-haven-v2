@@ -14,6 +14,7 @@ import {
 } from '#/components/common/FormFieldError'
 import { PhoneNumberInput } from '#/components/common/PhoneNumberInput'
 import { calculateExtraGuestsFee } from '#/lib/constants/rooms'
+import { buildPublicSeoHead } from '#/lib/constants/seo'
 import { useCurrency } from '#/lib/currency'
 import { useI18n } from '#/lib/i18n'
 import {
@@ -63,15 +64,17 @@ export const Route = createFileRoute('/rooms/$id')({
     ])
     return { room, sections }
   },
-  head: ({ loaderData }) => ({
-    meta: [
-      {
-        title: loaderData?.room
-          ? `${loaderData.room.name} | Rooms | Jenny's White Haven`
-          : "Room Details | Jenny's White Haven",
-      },
-    ],
-  }),
+  head: ({ loaderData }) =>
+    buildPublicSeoHead({
+      title: loaderData?.room
+        ? `${loaderData.room.name} | Rooms | Jenny's White Haven`
+        : "Room Details | Jenny's White Haven",
+      description: loaderData?.room?.description?.trim()
+        ? loaderData.room.description.trim().slice(0, 160)
+        : undefined,
+      path: loaderData?.room ? `/rooms/${loaderData.room.id}` : '/rooms',
+      image: loaderData?.room ? loaderData.room.images[0] : null,
+    }),
   component: PublicRoomDetailPage,
 })
 

@@ -105,7 +105,7 @@ describe('AddRoomModal', () => {
     await user.type(descriptionInput, 'Panoramic beachfront view.')
 
     const selects = screen.getAllByRole('combobox')
-    await user.selectOptions(selects[0], 'Suite')
+    await user.selectOptions(selects[0], 'Deluxe')
 
     const numberInputs = screen.getAllByRole('spinbutton')
     fireEvent.change(numberInputs[0], { target: { value: '6' } })
