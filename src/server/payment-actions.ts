@@ -488,7 +488,6 @@ export async function submitPublicPaymentProofHandler({
             bookingId: booking.id,
             mediaId: media.id,
             category: 'RECEIPT',
-            notes: referenceNo || notes || null,
           },
         })
 
