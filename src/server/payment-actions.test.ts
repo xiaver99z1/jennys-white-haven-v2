@@ -330,6 +330,13 @@ describe('payment-actions', () => {
         mimeType: 'image/png',
       }),
     )
+    expect(mockBookingMediaCreate).toHaveBeenCalledWith({
+      data: {
+        bookingId: 'b1',
+        mediaId: 'm1',
+        category: 'RECEIPT',
+      },
+    })
     expect(mockPaymentProofCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
