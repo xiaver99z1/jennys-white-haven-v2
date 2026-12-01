@@ -14,6 +14,7 @@ import {
 import { StatusBadge } from '#/components/common/StatusBadge'
 import { useCurrency } from '#/lib/currency'
 import { useI18n } from '#/lib/i18n'
+import { buildPublicSeoHead } from '#/lib/constants/seo'
 import {
   hasFieldErrors,
   validateBookingReferenceField,
@@ -35,9 +36,13 @@ export const Route = createFileRoute('/booking-status')({
     const sections = await getPublicCmsSections()
     return { sections }
   },
-  head: () => ({
-    meta: [{ title: "Booking Status | Jenny's White Haven" }],
-  }),
+  head: () =>
+    buildPublicSeoHead({
+      title: "Booking Status | Jenny's White Haven",
+      description:
+        "Look up your reservation status, upload bank transfer or GCash payment receipts, and review completed stays at Jenny's White Haven.",
+      path: '/booking-status',
+    }),
   component: BookingStatusPage,
 })
 

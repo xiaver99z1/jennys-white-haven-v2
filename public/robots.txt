@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Allow: /admin/login
+Allow: /admin/setup
+Allow: /api/media/view
+Disallow: /admin/
+Disallow: /api/
+
+Sitemap: https://www.jennyswhitehaven.com/sitemap.xml

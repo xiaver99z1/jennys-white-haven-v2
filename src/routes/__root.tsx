@@ -4,28 +4,30 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 import { NotFoundPage } from '#/components/common/NotFoundPage'
 import { CurrencyProvider } from '#/lib/currency'
 import { I18nProvider } from '#/lib/i18n'
+import { buildPublicSeoHead } from '#/lib/constants/seo'
 
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      {
-        charSet: 'utf-8',
-      },
-      {
-        name: 'viewport',
-        content: 'width=device-width, initial-scale=1',
-      },
-      {
-        title: "Jenny's White Haven | Camotes Island, Cebu",
-      },
-    ],
-    links: [
-      {
-        rel: 'icon',
-        href: '/logo.png',
-      },
+  head: () => {
+    const seo = buildPublicSeoHead()
+    return {
+      meta: [
+        {
+          charSet: 'utf-8',
+        },
+        {
+          name: 'viewport',
+          content: 'width=device-width, initial-scale=1',
+        },
+        ...seo.meta,
+      ],
+      links: [
+        ...seo.links,
+        {
+          rel: 'icon',
+          href: '/logo.png',
+        },
       {
         rel: 'preconnect',
         href: 'https://fonts.googleapis.com',
@@ -44,7 +46,8 @@ export const Route = createRootRoute({
         href: appCss,
       },
     ],
-  }),
+    }
+  },
   notFoundComponent: () => <NotFoundPage variant="public" />,
   shellComponent: RootDocument,
 })

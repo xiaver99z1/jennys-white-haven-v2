@@ -76,6 +76,7 @@ export const Route = createFileRoute('/admin')({
     meta: [
       { title: "Dashboard | Jenny's White Haven" },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      { name: 'robots', content: 'noindex, nofollow' },
     ],
     links: [{ rel: 'icon', href: '/logo.png' }],
   }),

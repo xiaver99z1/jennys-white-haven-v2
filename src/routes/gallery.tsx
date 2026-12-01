@@ -2,22 +2,20 @@ import { createFileRoute } from '@tanstack/react-router'
 import { GalleryPageView } from '#/components/public/GalleryPageView'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { getPublicCmsSections } from '#/server/cms-actions'
+import { buildPublicSeoHead } from '#/lib/constants/seo'
 
 export const Route = createFileRoute('/gallery')({
   loader: async () => {
     const sections = await getPublicCmsSections()
     return { sections }
   },
-  head: () => ({
-    meta: [
-      { title: "Photo Gallery | Jenny's White Haven" },
-      {
-        name: 'description',
-        content:
-          "Explore photos of Jenny's White Haven on Camotes Island, Cebu—our suites, living spaces, and coastal sanctuary.",
-      },
-    ],
-  }),
+  head: () =>
+    buildPublicSeoHead({
+      title: "Photo Gallery | Jenny's White Haven",
+      description:
+        "Explore photos of Jenny's White Haven on Camotes Island, Cebu—our suites, living spaces, and coastal sanctuary.",
+      path: '/gallery',
+    }),
   component: PublicGalleryPage,
 })
 

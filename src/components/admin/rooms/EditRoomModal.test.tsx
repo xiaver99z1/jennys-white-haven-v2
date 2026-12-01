@@ -53,7 +53,7 @@ describe('EditRoomModal', () => {
     id: 'room-1',
     roomNumber: '101',
     name: 'Ocean View Suite',
-    type: 'Suite',
+    type: 'Deluxe',
     capacity: 4,
     pricePerNight: 4500,
     status: 'AVAILABLE',
@@ -147,7 +147,7 @@ describe('EditRoomModal', () => {
     // 4. type change & revert (second select)
     fireEvent.change(typeSelect, { target: { value: 'Standard' } })
     expect(saveBtn).not.toBeDisabled()
-    fireEvent.change(typeSelect, { target: { value: 'Suite' } })
+    fireEvent.change(typeSelect, { target: { value: 'Deluxe' } })
     expect(saveBtn).toBeDisabled()
 
     // 5. description change & revert

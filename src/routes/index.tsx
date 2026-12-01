@@ -8,6 +8,7 @@ import {
   Star,
 } from 'lucide-react'
 import { getFeaturedGalleryPhotos } from '#/lib/constants/cms'
+import { buildPublicSeoHead } from '#/lib/constants/seo'
 import { getPublicCmsSections } from '#/server/cms-actions'
 import { getPublicRooms } from '#/server/public-actions'
 import { getPublicReviews } from '#/server/review-actions'
@@ -26,9 +27,10 @@ export const Route = createFileRoute('/')({
     ])
     return { sections, rooms, reviewsSummary }
   },
-  head: () => ({
-    meta: [{ title: "Jenny's White Haven | Camotes Island, Cebu" }],
-  }),
+  head: () =>
+    buildPublicSeoHead({
+      path: '/',
+    }),
   component: LandingPage,
 })
 

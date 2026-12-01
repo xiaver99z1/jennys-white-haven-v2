@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { useI18n } from '#/lib/i18n'
+import { buildPublicSeoHead } from '#/lib/constants/seo'
 import { getPublicCmsSections } from '#/server/cms-actions'
 
 const DEFAULT_MAP_EMBED_URL =
@@ -57,16 +58,13 @@ export const Route = createFileRoute('/contact')({
     const sections = await getPublicCmsSections()
     return { sections }
   },
-  head: () => ({
-    meta: [
-      { title: "Contact & Map | Jenny's White Haven" },
-      {
-        name: 'description',
-        content:
-          "Find Jenny's White Haven on Camotes Island, Cebu. View our Google Map location, phone, email, check-in hours, and ferry arrival tips.",
-      },
-    ],
-  }),
+  head: () =>
+    buildPublicSeoHead({
+      title: "Contact & Map | Jenny's White Haven",
+      description:
+        "Find Jenny's White Haven on Camotes Island, Cebu. View our Google Map location, phone, email, check-in hours, and ferry arrival tips.",
+      path: '/contact',
+    }),
   component: ContactAndMapPage,
 })
 

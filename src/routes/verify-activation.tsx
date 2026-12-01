@@ -11,6 +11,10 @@ export const Route = createFileRoute('/verify-activation')({
         name: 'referrer',
         content: 'no-referrer',
       },
+      {
+        name: 'robots',
+        content: 'noindex, nofollow',
+      },
     ],
     links: [
       {
