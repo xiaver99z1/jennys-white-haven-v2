@@ -14,27 +14,61 @@ const FLOAT_WIDTH_CLASSES: Record<AboutImageWidth, string> = {
   lg: 'md:w-[54%]',
 }
 
-function normalizeInternalPath(rawHref: string): '/' | '/rooms' | '/explore' | '/gallery' | '/reviews' | '/contact' | '/booking-status' | '/about' | null {
-  switch (rawHref.trim()) {
+type KnownInternalRoute =
+  | '/'
+  | '/rooms'
+  | '/explore'
+  | '/gallery'
+  | '/reviews'
+  | '/contact'
+  | '/booking-status'
+  | '/about'
+
+function resolveCtaTarget(rawHref: string):
+  | { type: 'route'; to: KnownInternalRoute }
+  | { type: 'href'; href: string; external: boolean } {
+  const trimmed = rawHref.trim()
+  switch (trimmed) {
     case '/':
-      return '/'
     case '/rooms':
-      return '/rooms'
     case '/explore':
-      return '/explore'
     case '/gallery':
-      return '/gallery'
     case '/reviews':
-      return '/reviews'
     case '/contact':
-      return '/contact'
     case '/booking-status':
-      return '/booking-status'
     case '/about':
-      return '/about'
-    default:
-      return null
+      return { type: 'route', to: trimmed }
   }
+
+  if (!trimmed) {
+    return { type: 'route', to: '/rooms' }
+  }
+
+  if (
+    (trimmed.startsWith('/') && !trimmed.startsWith('//')) ||
+    trimmed.startsWith('#')
+  ) {
+    return { type: 'href', href: trimmed, external: false }
+  }
+
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    /^mailto:/i.test(trimmed) ||
+    /^tel:/i.test(trimmed)
+  ) {
+    return {
+      type: 'href',
+      href: trimmed,
+      external: /^https?:\/\//i.test(trimmed),
+    }
+  }
+
+  // Reject unsafe protocols like javascript:/data: while allowing relative paths
+  if (!/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)) {
+    return { type: 'href', href: `/${trimmed.replace(/^\/+/, '')}`, external: false }
+  }
+
+  return { type: 'route', to: '/rooms' }
 }
 
 export function AboutPageView({ aboutSection }: AboutPageViewProps) {
@@ -92,10 +126,12 @@ export function AboutPageView({ aboutSection }: AboutPageViewProps) {
     locale === 'en' ? meta.eyebrow || t.about.eyebrow : t.about.eyebrow
   const headingTitle = aboutSection.title || t.about.defaultTitle
   const ctaLabel = aboutSection.ctaLabel || t.about.browseRooms
-  const rawCtaHref = aboutSection.ctaHref || '/rooms'
-  const internalCtaRoute = normalizeInternalPath(rawCtaHref)
-  const isExternalCta =
-    rawCtaHref.startsWith('https://') || rawCtaHref.startsWith('http://')
+  const ctaTarget = resolveCtaTarget(aboutSection.ctaHref || '/rooms')
+  const showBannerPhotoBeforeBody =
+    Boolean(imageUrl) &&
+    (config.placement === 'top' ||
+      ((config.placement === 'left' || config.placement === 'right') &&
+        paragraphs.length === 0))
 
   function renderEditorialPhoto(variant: 'banner' | 'inline') {
     if (!imageUrl) return null
@@ -166,7 +202,7 @@ export function AboutPageView({ aboutSection }: AboutPageViewProps) {
 
       {/* Main Story Body + Draggable Positioned Editorial Photo */}
       <section className="max-w-4xl mx-auto px-6 lg:px-10 pt-12 sm:pt-16 space-y-10">
-        {imageUrl && config.placement === 'top' && renderEditorialPhoto('banner')}
+        {showBannerPhotoBeforeBody && renderEditorialPhoto('banner')}
 
         {paragraphs.length > 0 && (
           <div className="flow-root space-y-6">
@@ -211,32 +247,24 @@ export function AboutPageView({ aboutSection }: AboutPageViewProps) {
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
-            {internalCtaRoute ? (
+            {ctaTarget.type === 'route' ? (
               <Link
-                to={internalCtaRoute}
+                to={ctaTarget.to}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-stone-900 text-[#FAF8F4] hover:bg-amber-900 text-xs uppercase tracking-[0.18em] font-semibold transition"
               >
                 <span>{ctaLabel}</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
-            ) : isExternalCta ? (
+            ) : (
               <a
-                href={rawCtaHref}
-                target="_blank"
-                rel="noreferrer"
+                href={ctaTarget.href}
+                target={ctaTarget.external ? '_blank' : undefined}
+                rel={ctaTarget.external ? 'noreferrer' : undefined}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-stone-900 text-[#FAF8F4] hover:bg-amber-900 text-xs uppercase tracking-[0.18em] font-semibold transition"
               >
                 <span>{ctaLabel}</span>
                 <ArrowRight className="w-4 h-4" />
               </a>
-            ) : (
-              <Link
-                to="/rooms"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-stone-900 text-[#FAF8F4] hover:bg-amber-900 text-xs uppercase tracking-[0.18em] font-semibold transition"
-              >
-                <span>{ctaLabel}</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
             )}
           </div>
         </div>

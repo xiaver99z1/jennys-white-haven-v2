@@ -83,4 +83,52 @@ describe('AboutPageView', () => {
       screen.getByRole('link', { name: /Explore Our Rooms/i }),
     ).toHaveAttribute('href', '/rooms')
   })
+
+  it('keeps editorial photo visible when story body is empty and supports custom/query CTA links safely', () => {
+    const { rerender } = render(
+      <I18nProvider>
+        <AboutPageView
+          aboutSection={{
+            ...defaultAbout,
+            body: '',
+            images: ['https://cdn.example.com/about-haven.webp'],
+            ctaLabel: 'Browse Deluxe Rooms',
+            ctaHref: '/rooms?type=Deluxe',
+            metadata: {
+              ...defaultAbout.metadata,
+              aboutConfigJson: serializeAboutConfig({
+                placement: 'left',
+                paragraphIndex: 0,
+                imageWidth: 'md',
+                imageCaption: 'Empty body fallback banner',
+              }),
+            },
+          }}
+        />
+      </I18nProvider>,
+    )
+
+    expect(screen.getByTestId('about-editorial-photo')).toBeInTheDocument()
+    expect(
+      screen.getByText('Empty body fallback banner'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /Browse Deluxe Rooms/i }),
+    ).toHaveAttribute('href', '/rooms?type=Deluxe')
+
+    rerender(
+      <I18nProvider>
+        <AboutPageView
+          aboutSection={{
+            ...defaultAbout,
+            ctaLabel: 'Unsafe Link',
+            ctaHref: 'javascript:alert(1)',
+          }}
+        />
+      </I18nProvider>,
+    )
+    expect(
+      screen.getByRole('link', { name: /Unsafe Link/i }),
+    ).toHaveAttribute('href', '/rooms')
+  })
 })

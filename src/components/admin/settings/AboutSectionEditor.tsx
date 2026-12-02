@@ -116,8 +116,18 @@ export function AboutSectionEditor({
 }: AboutSectionEditorProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
+  const isMountedRef = useRef(true)
+  const imageMutationVersionRef = useRef(0)
   const [urlInput, setUrlInput] = useState('')
   const [isUploading, setIsUploading] = useState(false)
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+      imageMutationVersionRef.current += 1
+    }
+  }, [])
   const [isDragging, setIsDragging] = useState(false)
   const [hoveredTarget, setHoveredTarget] = useState<DropTarget | null>(null)
   const [pointerCoords, setPointerCoords] = useState<{
@@ -206,6 +216,13 @@ export function AboutSectionEditor({
       setHoveredTarget(next)
     }
 
+    function resetDragState() {
+      hoveredTargetRef.current = null
+      setHoveredTarget(null)
+      setIsDragging(false)
+      setPointerCoords(null)
+    }
+
     function handlePointerUp(e: PointerEvent) {
       const finalTarget =
         findDropTargetAtPoint(e.clientX, e.clientY) ?? hoveredTargetRef.current
@@ -219,19 +236,28 @@ export function AboutSectionEditor({
               : 0,
         }))
       }
-      hoveredTargetRef.current = null
-      setHoveredTarget(null)
-      setIsDragging(false)
-      setPointerCoords(null)
+      resetDragState()
+    }
+
+    function handlePointerCancel() {
+      resetDragState()
+    }
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        resetDragState()
+      }
     }
 
     window.addEventListener('pointermove', handlePointerMove)
     window.addEventListener('pointerup', handlePointerUp)
-    window.addEventListener('pointercancel', handlePointerUp)
+    window.addEventListener('pointercancel', handlePointerCancel)
+    window.addEventListener('keydown', handleKeyDown)
     return () => {
       window.removeEventListener('pointermove', handlePointerMove)
       window.removeEventListener('pointerup', handlePointerUp)
-      window.removeEventListener('pointercancel', handlePointerUp)
+      window.removeEventListener('pointercancel', handlePointerCancel)
+      window.removeEventListener('keydown', handleKeyDown)
     }
   }, [isDragging, onConfigChange])
 
@@ -243,6 +269,7 @@ export function AboutSectionEditor({
       )
       return
     }
+    const uploadVersion = ++imageMutationVersionRef.current
     setIsUploading(true)
     onUploadingChange(true)
     onError(null)
@@ -257,11 +284,23 @@ export function AboutSectionEditor({
       formData.append('file', compressed)
       formData.append('scope', 'cms')
       const uploadedUrl = await uploadAvatar({ data: formData })
-      onImageChange(uploadedUrl)
+      if (
+        isMountedRef.current &&
+        imageMutationVersionRef.current === uploadVersion
+      ) {
+        onImageChange(uploadedUrl)
+      }
     } catch (err) {
-      onError(getErrorMessage(err, `Failed to upload "${file.name}".`))
+      if (
+        isMountedRef.current &&
+        imageMutationVersionRef.current === uploadVersion
+      ) {
+        onError(getErrorMessage(err, `Failed to upload "${file.name}".`))
+      }
     } finally {
-      setIsUploading(false)
+      if (isMountedRef.current) {
+        setIsUploading(false)
+      }
       onUploadingChange(false)
     }
   }
@@ -275,6 +314,7 @@ export function AboutSectionEditor({
       )
       return
     }
+    imageMutationVersionRef.current += 1
     onError(null)
     onImageChange(trimmed)
     setUrlInput('')
@@ -560,7 +600,10 @@ export function AboutSectionEditor({
               <button
                 type="button"
                 disabled={disabled || isUploading}
-                onClick={() => onImageChange(null)}
+                onClick={() => {
+                  imageMutationVersionRef.current += 1
+                  onImageChange(null)
+                }}
                 aria-label="Remove About Us photo"
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 cursor-pointer transition disabled:opacity-50"
               >

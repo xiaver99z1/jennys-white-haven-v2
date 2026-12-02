@@ -52,6 +52,8 @@ function BookingStatusPage() {
   const { t, formatStayDate } = useI18n()
   const contactSection = sections.find((s) => s.key === 'contact')
   const brandingSection = sections.find((s) => s.key === 'branding')
+  const showExploreLink = sections.some((s) => s.key === 'explore')
+  const showAboutLink = sections.some((s) => s.key === 'about')
 
   const [bookingReference, setBookingReference] = useState('')
   const [contact, setContact] = useState('')
@@ -213,6 +215,8 @@ function BookingStatusPage() {
     <PublicLayout
       contactSection={contactSection}
       brandingSection={brandingSection}
+      showExploreLink={showExploreLink}
+      showAboutLink={showAboutLink}
     >
       <section className="max-w-2xl mx-auto px-6 py-16 sm:py-24 space-y-10">
         <div className="text-center space-y-3">

@@ -160,4 +160,85 @@ describe('AboutSectionEditor', () => {
       screen.getByText('Sunrise by the white-sand bay'),
     ).toBeInTheDocument()
   })
+
+  it('does not change layout when a drag is cancelled via pointercancel or Escape', () => {
+    const { container } = render(<StatefulEditorWrapper />)
+
+    const draggablePhoto = screen.getByTestId('about-draggable-photo')
+    fireEvent.pointerDown(draggablePhoto, { clientX: 50, clientY: 50 })
+
+    const targetZone = container.querySelector<HTMLElement>(
+      '[data-about-dropzone="true"][data-drop-placement="left"][data-drop-paragraph="2"]',
+    )!
+    vi.spyOn(targetZone, 'getBoundingClientRect').mockReturnValue({
+      left: 100,
+      top: 200,
+      right: 300,
+      bottom: 260,
+      width: 200,
+      height: 60,
+      x: 100,
+      y: 200,
+      toJSON: () => ({}),
+    })
+
+    fireEvent.pointerMove(window, { clientX: 180, clientY: 230 })
+    fireEvent.pointerCancel(window)
+
+    expect(
+      screen.getByText(/Photo floating right at Paragraph 1/i),
+    ).toBeInTheDocument()
+
+    // Also test Escape cancellation
+    fireEvent.pointerDown(draggablePhoto, { clientX: 50, clientY: 50 })
+    fireEvent.pointerMove(window, { clientX: 180, clientY: 230 })
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    expect(
+      screen.getByText(/Photo floating right at Paragraph 1/i),
+    ).toBeInTheDocument()
+  })
+
+  it('ignores a late upload completion if a newer image URL was set before upload resolved', async () => {
+    let resolveLateUpload!: (url: string) => void
+    mockUploadAvatar.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveLateUpload = resolve
+        }),
+    )
+
+    const { container } = render(<StatefulEditorWrapper />)
+    const fileInput = container.querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    )!
+    const file = new File(['img'], 'slow.jpg', { type: 'image/jpeg' })
+    fireEvent.change(fileInput, { target: { files: [file] } })
+
+    await waitFor(() => {
+      expect(mockUploadAvatar).toHaveBeenCalledTimes(1)
+    })
+
+    fireEvent.change(screen.getByLabelText('About Us image URL'), {
+      target: { value: 'https://cdn.example.com/manual-newer.webp' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Set URL/i }))
+
+    expect(screen.getByRole('img', { name: /Our Story/i })).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/manual-newer.webp',
+    )
+
+    resolveLateUpload('/api/media/view?key=cms/late-upload.webp')
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: /Replace Photo/i }),
+      ).not.toBeDisabled()
+    })
+    expect(screen.getByRole('img', { name: /Our Story/i })).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/manual-newer.webp',
+    )
+  })
 })

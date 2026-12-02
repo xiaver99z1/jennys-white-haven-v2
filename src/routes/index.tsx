@@ -138,8 +138,12 @@ function LandingPage() {
             </Link>
           </div>
 
-          {aboutImage && aboutConfig.placement === 'top' && (
-            <figure className="w-full">
+          {aboutImage &&
+            (aboutConfig.placement === 'top' ||
+              ((aboutConfig.placement === 'left' ||
+                aboutConfig.placement === 'right') &&
+                aboutParagraphs.length === 0)) && (
+              <figure className="w-full">
               <div className="aspect-[16/9] sm:aspect-[21/9] w-full rounded-3xl overflow-hidden bg-stone-200 shadow-lg">
                 <img
                   src={aboutImage}
