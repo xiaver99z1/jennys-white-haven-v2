@@ -192,6 +192,7 @@ function mergeWithDefaults(
 
 export const PUBLIC_CMS_CACHE_TTL_MS = 15_000
 
+let publicCmsCacheGeneration = 0
 let publicCmsCache: {
   sections: CmsSectionData[]
   expiresAt: number
@@ -205,6 +206,7 @@ let publicBrandLogosCache: {
  * Clears the in-memory public CMS cache immediately after admin updates/resets or between tests.
  */
 export function clearPublicCmsCache(): void {
+  publicCmsCacheGeneration += 1
   publicCmsCache = null
   publicBrandLogosCache = null
 }
@@ -215,14 +217,17 @@ export const getPublicCmsSectionsHandler = createServerOnlyFn(
     if (publicCmsCache && now < publicCmsCache.expiresAt) {
       return publicCmsCache.sections
     }
+    const readGeneration = publicCmsCacheGeneration
     try {
       const rows = await prisma.siteSection.findMany({
         orderBy: { sortOrder: 'asc' },
       })
       const published = mergeWithDefaults(rows).filter((s) => s.isPublished)
-      publicCmsCache = {
-        sections: published,
-        expiresAt: now + PUBLIC_CMS_CACHE_TTL_MS,
+      if (publicCmsCacheGeneration === readGeneration) {
+        publicCmsCache = {
+          sections: published,
+          expiresAt: Date.now() + PUBLIC_CMS_CACHE_TTL_MS,
+        }
       }
       return published
     } catch (err) {
@@ -242,6 +247,7 @@ export const getPublicBrandLogosHandler = createServerOnlyFn(
     if (publicBrandLogosCache && now < publicBrandLogosCache.expiresAt) {
       return publicBrandLogosCache.logos
     }
+    const readGeneration = publicCmsCacheGeneration
     try {
       const row = await prisma.siteSection.findUnique({
         where: { key: 'branding' },
@@ -252,9 +258,11 @@ export const getPublicBrandLogosHandler = createServerOnlyFn(
             metadata: resolveBrandingMetadata(toStringRecord(row.metadata)),
           })
         : resolveBrandLogos(null)
-      publicBrandLogosCache = {
-        logos,
-        expiresAt: now + PUBLIC_CMS_CACHE_TTL_MS,
+      if (publicCmsCacheGeneration === readGeneration) {
+        publicBrandLogosCache = {
+          logos,
+          expiresAt: Date.now() + PUBLIC_CMS_CACHE_TTL_MS,
+        }
       }
       return logos
     } catch {
@@ -525,8 +533,8 @@ export const upsertCmsSectionHandler = createServerOnlyFn(
       return upserted
     })
 
-    await purgeReplacedR2Objects(previousImages, allMediaKeys)
     clearPublicCmsCache()
+    await purgeReplacedR2Objects(previousImages, allMediaKeys)
 
     await logActivity({
       userId: admin.id,

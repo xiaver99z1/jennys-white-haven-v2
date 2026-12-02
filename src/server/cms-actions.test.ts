@@ -568,4 +568,59 @@ describe('cms-actions', () => {
     await getPublicCmsSectionsHandler()
     expect(mockFindMany).toHaveBeenCalledTimes(2)
   })
+
+  it('does not populate cache from an in-flight read after a save, and clears cache even if media purge fails', async () => {
+    let resolveInFlightRead!: (rows: unknown[]) => void
+    mockFindMany.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveInFlightRead = resolve
+        }),
+    )
+
+    const staleReadPromise = getPublicCmsSectionsHandler()
+
+    const uploadModule = await import('#/server/upload')
+    const purgeSpy = vi
+      .spyOn(uploadModule, 'purgeReplacedR2Objects')
+      .mockRejectedValueOnce(new Error('R2 purge error'))
+
+    mockUpsert.mockResolvedValueOnce({
+      id: 'sec-about',
+      key: 'about',
+      title: 'Saved Title',
+      subtitle: null,
+      body: null,
+      ctaLabel: null,
+      ctaHref: null,
+      images: [],
+      metadata: {},
+      isPublished: true,
+      sortOrder: 6,
+      updatedAt: new Date('2026-03-05T00:00:00Z'),
+      updatedBy: { name: 'Jenny Owner' },
+    })
+
+    await expect(
+      upsertCmsSectionHandler({
+        data: {
+          key: 'about',
+          title: 'Saved Title',
+          images: [],
+          metadata: {},
+          isPublished: true,
+        },
+      }),
+    ).rejects.toThrow('R2 purge error')
+
+    purgeSpy.mockRestore()
+
+    // Old in-flight read resolves after save -> must NOT seed the cache
+    resolveInFlightRead([])
+    await staleReadPromise
+
+    mockFindMany.mockResolvedValueOnce([])
+    await getPublicCmsSectionsHandler()
+    expect(mockFindMany).toHaveBeenCalledTimes(2)
+  })
 })
