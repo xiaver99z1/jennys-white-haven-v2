@@ -77,15 +77,20 @@ describe('PublicLayout', () => {
     expect(screen.queryByLabelText('Select language')).not.toBeInTheDocument()
   })
 
-  it('hides Explore links when showExploreLink is false', () => {
+  it('hides Explore and About links when showExploreLink / showAboutLink are false', () => {
     render(
-      <PublicLayout contactSection={contactSection} showExploreLink={false}>
+      <PublicLayout
+        contactSection={contactSection}
+        showExploreLink={false}
+        showAboutLink={false}
+      >
         <div>Body</div>
       </PublicLayout>,
     )
 
     expect(screen.queryByText('Explore Camotes')).not.toBeInTheDocument()
     expect(screen.queryByText('Camotes Island Guide')).not.toBeInTheDocument()
+    expect(screen.queryByText('About Us')).not.toBeInTheDocument()
   })
 
   it('opens More dropdown on mouse hover and closes after mouse leave', () => {
@@ -105,6 +110,7 @@ describe('PublicLayout', () => {
       fireEvent.mouseEnter(moreTrigger.parentElement!)
       const moreMenu = screen.getByRole('menu', { name: /More pages/i })
       expect(moreMenu).toBeInTheDocument()
+      expect(within(moreMenu).getByText('About Us')).toBeInTheDocument()
       expect(within(moreMenu).getByText('Photo Gallery')).toBeInTheDocument()
 
       fireEvent.mouseLeave(moreTrigger.parentElement!)

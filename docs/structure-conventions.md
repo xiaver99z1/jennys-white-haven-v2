@@ -2,7 +2,7 @@
 
 - `src/routes/` — file-based routes (TanStack Router)
   - `__root.tsx` → Root HTML shell, global styles, `I18nProvider`, and `CurrencyProvider`
-  - `index.tsx`, `rooms/index.tsx`, `rooms/$id.tsx`, `explore.tsx`, `gallery.tsx`, `reviews.tsx`, `contact.tsx`, `booking-status.tsx` → Public visitor site (homepage, rooms & availability search, room reservation form, Camotes Island tourist spots guide, photo gallery, verified guest reviews, contact & Google Map, booking status & post-stay review submission)
+  - `index.tsx`, `rooms/index.tsx`, `rooms/$id.tsx`, `explore.tsx`, `about.tsx`, `gallery.tsx`, `reviews.tsx`, `contact.tsx`, `booking-status.tsx` → Public visitor site (homepage, rooms & availability search, room reservation form, Camotes Island tourist spots guide, about us editorial page, photo gallery, verified guest reviews, contact & Google Map, booking status & post-stay review submission)
   - `verify-activation.tsx`, `reset-password.tsx` → Staff email activation and password reset pages
   - `api/auth/$.ts`, `api/media/$.ts` → Better Auth handler and media proxy/signed-access endpoint
 - `src/routes/admin/` — Admin section
@@ -36,7 +36,7 @@
   - `rooms.ts` — room/booking/payment/amenity presets, blocked-date reason presets, extra-guest fee calculators/parsers, and `buildOccupiedBookedRanges()`
   - `seo.ts` — canonical domain URLs (`https://www.jennyswhitehaven.com`), Open Graph / Twitter metadata builder (`buildPublicSeoHead`)
 - `src/components/common/` — reusable UI components (`AdminDataTable`, `AdminNavbar`, `AdminSidebar`, `ConfirmModal`, `EmptyState`, `ExtraGuestsCounterField`, `NotFoundPage`, `Panel`, `PasswordChallengeModal`, `PasswordInput`, `PhoneNumberInput`, `StatCard`, `StatusBadge`)
-- `src/components/public/` — public visitor components (`PublicLayout`, `HeroCarouselSection`, `HeroRichTextContent`, `StayDateRangePicker`, `LanguageSelector`, `CurrencySelector`, `PublicChatWidget`, `PaymentProofUploadCard`, `ExploreGuideView`, `GalleryPageView`, `ReviewsPageView`, `SectionPhotoGalleryModal`, `CookieConsentCenter`, `AnalyticsTracker`)
+- `src/components/public/` — public visitor components (`PublicLayout`, `HeroCarouselSection`, `HeroRichTextContent`, `StayDateRangePicker`, `LanguageSelector`, `CurrencySelector`, `PublicChatWidget`, `PaymentProofUploadCard`, `ExploreGuideView`, `AboutPageView`, `GalleryPageView`, `ReviewsPageView`, `SectionPhotoGalleryModal`, `CookieConsentCenter`, `AnalyticsTracker`)
 - `src/components/admin/` — admin feature components (`auth`, `bookings`, `chat`, `dashboard`, `guests`, `notifications`, `profile`, `reports`, `reviews`, `rooms`, `settings`, `users`)
 - `src/server/` — server functions and handlers (`*-actions.ts`, `upload.ts`)
 - `src/test/setup.ts` — Vitest DOM setup

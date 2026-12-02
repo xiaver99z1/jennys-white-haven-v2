@@ -1,4 +1,7 @@
 import type {
+  AboutImagePlacement,
+  AboutImageWidth,
+  AboutLayoutConfig,
   BrandLogosConfig,
   CmsSectionData,
   CmsSectionKey,
@@ -543,6 +546,88 @@ export function parseTouristSpots(
   }
 }
 
+export const ABOUT_IMAGE_PLACEMENTS: readonly AboutImagePlacement[] = [
+  'left',
+  'right',
+  'top',
+  'bottom',
+]
+
+export const ABOUT_IMAGE_WIDTHS: readonly AboutImageWidth[] = ['sm', 'md', 'lg']
+
+export const DEFAULT_ABOUT_CONFIG: AboutLayoutConfig = {
+  placement: 'right',
+  paragraphIndex: 0,
+  imageWidth: 'md',
+  imageCaption: '',
+}
+
+export function splitAboutParagraphs(body: string): string[] {
+  return body
+    .replace(/\r\n/g, '\n')
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean)
+}
+
+export function serializeAboutConfig(config: AboutLayoutConfig): string {
+  return JSON.stringify(config)
+}
+
+export function parseAboutConfig(
+  rawJson?: string | null,
+  options?: { totalParagraphs?: number; preserveDrafts?: boolean },
+): AboutLayoutConfig {
+  if (!rawJson || !rawJson.trim()) {
+    return { ...DEFAULT_ABOUT_CONFIG }
+  }
+  try {
+    const parsed = JSON.parse(rawJson)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ...DEFAULT_ABOUT_CONFIG }
+    }
+    const obj = parsed as Record<string, unknown>
+    const placement = ABOUT_IMAGE_PLACEMENTS.includes(
+      obj.placement as AboutImagePlacement,
+    )
+      ? (obj.placement as AboutImagePlacement)
+      : DEFAULT_ABOUT_CONFIG.placement
+    const imageWidth = ABOUT_IMAGE_WIDTHS.includes(
+      obj.imageWidth as AboutImageWidth,
+    )
+      ? (obj.imageWidth as AboutImageWidth)
+      : DEFAULT_ABOUT_CONFIG.imageWidth
+
+    const rawIndex =
+      typeof obj.paragraphIndex === 'number' &&
+      Number.isFinite(obj.paragraphIndex)
+        ? Math.max(0, Math.floor(obj.paragraphIndex))
+        : DEFAULT_ABOUT_CONFIG.paragraphIndex
+    const maxIndex =
+      typeof options?.totalParagraphs === 'number' &&
+      options.totalParagraphs > 0
+        ? options.totalParagraphs - 1
+        : undefined
+    const paragraphIndex =
+      maxIndex !== undefined ? Math.min(rawIndex, maxIndex) : rawIndex
+
+    const rawCaption =
+      typeof obj.imageCaption === 'string' ? obj.imageCaption : ''
+    const imageCaption = (
+      options?.preserveDrafts ? rawCaption : rawCaption.trim()
+    ).slice(0, 140)
+
+    return {
+      placement,
+      paragraphIndex,
+      imageWidth,
+      imageCaption,
+    }
+  } catch {
+    return { ...DEFAULT_ABOUT_CONFIG }
+  }
+}
+
 export const CMS_SECTION_META: Record<
   CmsSectionKey,
   {
@@ -663,6 +748,17 @@ export const CMS_SECTION_META: Record<
           'Ask our front desk to arrange private multicab tours or motorbike rentals right from the resort.',
       },
     ],
+  },
+  about: {
+    label: 'About Us',
+    description:
+      'Story, hospitality philosophy, multi-paragraph editorial prose, and draggable photo placement for /about and the home preview.',
+    showTitle: true,
+    showSubtitle: true,
+    showBody: true,
+    showCta: true,
+    showImages: true,
+    metadataFields: [],
   },
   contact: {
     label: 'Contact, Location & Policies',
@@ -814,6 +910,28 @@ export const DEFAULT_CMS_SECTIONS: CmsSectionData[] = [
     sortOrder: 5,
   },
   {
+    key: 'about',
+    title: 'A quiet island sanctuary shaped by Filipino warmth.',
+    subtitle:
+      "Born on the peaceful shores of Camotes Island, Jenny's White Haven was created as a tranquil retreat where unhurried coastal living meets thoughtful comfort.",
+    body: [
+      "What began as a family dream along the white sands of Santiago Bay grew into an intimate, rooms-only haven designed for travelers seeking genuine rest away from crowded tourist strips. Every pathway, shaded terrace, and sunlit room reflects our belief that great hospitality feels effortless and unhurried.",
+      'Thoughtfully proportioned suites feature natural woven accents, crisp linens, quiet air-conditioning, and dependable fiber Wi-Fi—offering modern ease without losing the gentle rhythm of island mornings. From fresh coffee overlooking calm palms to quiet evenings beneath clear coastal skies, every detail invites you to slow down.',
+      'Guided by our local Camotes hospitality team, guests enjoy personal assistance from Consuelo or Poro port transfers to curated recommendations for secluded coves, limestone caves, and favorite neighborhood kitchens across the island.',
+    ].join('\n\n'),
+    ctaLabel: 'Explore Our Rooms',
+    ctaHref: '/rooms',
+    images: [],
+    metadata: {
+      eyebrow: 'About Us',
+      quote:
+        'True rest comes from quiet spaces, warm welcomes, and time moving at the pace of the tide.',
+      aboutConfigJson: serializeAboutConfig(DEFAULT_ABOUT_CONFIG),
+    },
+    isPublished: true,
+    sortOrder: 6,
+  },
+  {
     key: 'contact',
     title: 'Plan your visit to Camotes Island.',
     subtitle:
@@ -836,7 +954,7 @@ export const DEFAULT_CMS_SECTIONS: CmsSectionData[] = [
         'https://www.google.com/maps/search/?api=1&query=Santiago+Bay+San+Francisco+Camotes+Island+Cebu',
     },
     isPublished: true,
-    sortOrder: 6,
+    sortOrder: 7,
   },
   {
     key: 'branding',
@@ -852,6 +970,6 @@ export const DEFAULT_CMS_SECTIONS: CmsSectionData[] = [
       publicBrandLogo: '',
     },
     isPublished: true,
-    sortOrder: 7,
+    sortOrder: 8,
   },
 ]

@@ -467,4 +467,64 @@ describe('cms-actions', () => {
     )
     expect(saved.section.metadata.adminAuthLogo).toBe('')
   })
+
+  it('normalizes aboutConfigJson and keeps a single R2 image key for the About Us section', async () => {
+    mockUpsert.mockResolvedValueOnce({
+      id: 'sec-about',
+      key: 'about',
+      title: 'About Our Haven',
+      subtitle: 'Camotes shores',
+      body: 'Para one.\n\nPara two.',
+      ctaLabel: 'Explore Rooms',
+      ctaHref: '/rooms',
+      images: ['cms/about-photo.webp'],
+      metadata: {
+        eyebrow: 'About Us',
+        aboutConfigJson:
+          '{"placement":"left","paragraphIndex":1,"imageWidth":"md","imageCaption":"Shoreline"}',
+      },
+      isPublished: true,
+      sortOrder: 6,
+      updatedAt: new Date('2026-03-04T00:00:00Z'),
+      updatedBy: { name: 'Jenny Owner' },
+    })
+
+    const saved = await upsertCmsSectionHandler({
+      data: {
+        key: 'about',
+        title: 'About Our Haven',
+        subtitle: 'Camotes shores',
+        body: 'Para one.\n\nPara two.',
+        ctaLabel: 'Explore Rooms',
+        ctaHref: '/rooms',
+        images: [
+          '/api/media/view?key=cms%2Fabout-photo.webp',
+          '/api/media/view?key=cms%2Fignored-second.webp',
+        ],
+        metadata: {
+          eyebrow: 'About Us',
+          aboutConfigJson: JSON.stringify({
+            placement: 'left',
+            paragraphIndex: 99,
+            imageWidth: 'md',
+            imageCaption: '  Shoreline  ',
+          }),
+        },
+        isPublished: true,
+      },
+    })
+
+    expect(mockUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          images: ['cms/about-photo.webp'],
+          metadata: expect.objectContaining({
+            aboutConfigJson:
+              '{"placement":"left","paragraphIndex":1,"imageWidth":"md","imageCaption":"Shoreline"}',
+          }),
+        }),
+      }),
+    )
+    expect(saved.section.images).toEqual(['/uploads/cms/about-photo.webp'])
+  })
 })

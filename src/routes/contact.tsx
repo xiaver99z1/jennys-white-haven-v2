@@ -74,6 +74,7 @@ function ContactAndMapPage() {
   const contactSection = sections.find((s) => s.key === 'contact')
   const brandingSection = sections.find((s) => s.key === 'branding')
   const showExploreLink = sections.some((s) => s.key === 'explore')
+  const showAboutLink = sections.some((s) => s.key === 'about')
   const meta = contactSection?.metadata ?? {}
 
   const address =
@@ -95,6 +96,7 @@ function ContactAndMapPage() {
       contactSection={contactSection}
       brandingSection={brandingSection}
       showExploreLink={showExploreLink}
+      showAboutLink={showAboutLink}
     >
       {/* Editorial Header */}
       <section className="max-w-7xl mx-auto px-6 lg:px-10 pt-12 pb-10 sm:pt-16 sm:pb-12">

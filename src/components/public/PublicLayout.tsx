@@ -1,7 +1,16 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, Images, MapPin, Menu, Phone, Star, X } from 'lucide-react'
+import {
+  BookOpen,
+  ChevronDown,
+  Images,
+  MapPin,
+  Menu,
+  Phone,
+  Star,
+  X,
+} from 'lucide-react'
 import { resolveBrandLogos } from '#/lib/constants/cms'
 import { CurrencyContext, CurrencyProvider } from '#/lib/currency'
 import { I18nContext, I18nProvider, useI18n } from '#/lib/i18n'
@@ -17,6 +26,7 @@ interface PublicLayoutProps {
   contactSection?: CmsSectionData
   brandingSection?: CmsSectionData
   showExploreLink?: boolean
+  showAboutLink?: boolean
 }
 
 function PublicLayoutInner({
@@ -24,6 +34,7 @@ function PublicLayoutInner({
   contactSection,
   brandingSection,
   showExploreLink = true,
+  showAboutLink = true,
 }: PublicLayoutProps) {
   const { t } = useI18n()
   const brandLogos = resolveBrandLogos(brandingSection)
@@ -94,7 +105,7 @@ function PublicLayoutInner({
       openMoreAndFocus(0)
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      openMoreAndFocus(3)
+      openMoreAndFocus(-1)
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       if (moreOpen) {
@@ -297,9 +308,33 @@ function PublicLayoutInner({
                     onKeyDown={handleMoreMenuKeyDown}
                     className="w-64 rounded-2xl bg-[#FAF8F4] border border-stone-200/80 shadow-xl py-2 normal-case tracking-normal"
                   >
+                    {showAboutLink && (
+                      <Link
+                        ref={(el) => {
+                          moreItemRefs.current[0] = el
+                        }}
+                        to="/about"
+                        role="menuitem"
+                        onClick={() => {
+                          clearMoreCloseTimer()
+                          setMoreOpen(false)
+                        }}
+                        className="flex items-start gap-3 px-4 py-3 hover:bg-[#F3EFE7] focus:bg-[#F3EFE7] focus:outline-none transition group"
+                      >
+                        <BookOpen className="w-4 h-4 text-amber-700 mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-900 group-hover:text-amber-900">
+                            {t.nav.aboutUs}
+                          </p>
+                          <p className="text-[11px] text-stone-500 mt-0.5">
+                            {t.nav.aboutUsDesc}
+                          </p>
+                        </div>
+                      </Link>
+                    )}
                     <Link
                       ref={(el) => {
-                        moreItemRefs.current[0] = el
+                        moreItemRefs.current[1] = el
                       }}
                       to="/gallery"
                       role="menuitem"
@@ -321,7 +356,7 @@ function PublicLayoutInner({
                     </Link>
                     <Link
                       ref={(el) => {
-                        moreItemRefs.current[1] = el
+                        moreItemRefs.current[2] = el
                       }}
                       to="/reviews"
                       role="menuitem"
@@ -343,7 +378,7 @@ function PublicLayoutInner({
                     </Link>
                     <Link
                       ref={(el) => {
-                        moreItemRefs.current[2] = el
+                        moreItemRefs.current[3] = el
                       }}
                       to="/contact"
                       hash="map"
@@ -366,7 +401,7 @@ function PublicLayoutInner({
                     </Link>
                     <Link
                       ref={(el) => {
-                        moreItemRefs.current[3] = el
+                        moreItemRefs.current[4] = el
                       }}
                       to="/contact"
                       role="menuitem"
@@ -445,6 +480,15 @@ function PublicLayoutInner({
               <p className="text-[10px] tracking-[0.24em] text-stone-400">
                 {t.nav.more}
               </p>
+              {showAboutLink && (
+                <Link
+                  to="/about"
+                  className="block py-1 hover:text-stone-950"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {t.nav.aboutUs}
+                </Link>
+              )}
               <Link
                 to="/gallery"
                 className="block py-1 hover:text-stone-950"
@@ -528,6 +572,11 @@ function PublicLayoutInner({
               <Link to="/rooms" className="hover:text-stone-950 transition">
                 {t.footer.browseRoomsAndRates}
               </Link>
+              {showAboutLink && (
+                <Link to="/about" className="hover:text-stone-950 transition">
+                  {t.footer.aboutUs}
+                </Link>
+              )}
               {showExploreLink && (
                 <Link to="/explore" className="hover:text-stone-950 transition">
                   {t.footer.camotesIslandGuide}

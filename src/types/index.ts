@@ -632,7 +632,19 @@ export type CmsSectionKey =
   | 'amenities'
   | 'gallery'
   | 'explore'
+  | 'about'
   | 'contact'
+
+export type AboutImagePlacement = 'left' | 'right' | 'top' | 'bottom'
+
+export type AboutImageWidth = 'sm' | 'md' | 'lg'
+
+export interface AboutLayoutConfig {
+  placement: AboutImagePlacement
+  paragraphIndex: number
+  imageWidth: AboutImageWidth
+  imageCaption: string
+}
 
 export interface BrandLogosConfig {
   adminIconLogo: string

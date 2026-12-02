@@ -1,15 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import {
   CMS_SECTION_META,
+  DEFAULT_ABOUT_CONFIG,
   DEFAULT_CMS_SECTIONS,
   DEFAULT_HERO_CONFIG,
   DEFAULT_TOURIST_SPOTS,
   TOURIST_SPOT_CATEGORIES,
   getSpotImages,
+  parseAboutConfig,
   parseHeroConfig,
   parseTouristSpots,
+  serializeAboutConfig,
   serializeHeroConfig,
   serializeTouristSpots,
+  splitAboutParagraphs,
 } from './cms'
 
 describe('CMS constants and tourist spot helpers', () => {
@@ -170,5 +174,46 @@ describe('CMS constants and tourist spot helpers', () => {
     expect(parseHeroConfig('invalid-json').slides.length).toBeGreaterThanOrEqual(
       1,
     )
+  })
+
+  it('defines About Us placeholder content and parses/clamps about layout config safely', () => {
+    const aboutDefault = DEFAULT_CMS_SECTIONS.find((s) => s.key === 'about')
+    expect(CMS_SECTION_META.about.label).toBe('About Us')
+    expect(aboutDefault).toBeDefined()
+    expect(splitAboutParagraphs(aboutDefault!.body).length).toBeGreaterThanOrEqual(
+      3,
+    )
+
+    expect(parseAboutConfig(undefined)).toEqual(DEFAULT_ABOUT_CONFIG)
+    expect(parseAboutConfig('invalid-json')).toEqual(DEFAULT_ABOUT_CONFIG)
+
+    const serialized = serializeAboutConfig({
+      placement: 'left',
+      paragraphIndex: 4,
+      imageWidth: 'lg',
+      imageCaption: '  Courtyard view  ',
+    })
+    expect(parseAboutConfig(serialized, { totalParagraphs: 3 })).toEqual({
+      placement: 'left',
+      paragraphIndex: 2,
+      imageWidth: 'lg',
+      imageCaption: 'Courtyard view',
+    })
+    expect(
+      parseAboutConfig(serialized, {
+        totalParagraphs: 3,
+        preserveDrafts: true,
+      }).imageCaption,
+    ).toBe('  Courtyard view  ')
+
+    expect(
+      parseAboutConfig(
+        JSON.stringify({
+          placement: 'floating-center',
+          paragraphIndex: -5,
+          imageWidth: 'huge',
+        }),
+      ),
+    ).toEqual(DEFAULT_ABOUT_CONFIG)
   })
 })
