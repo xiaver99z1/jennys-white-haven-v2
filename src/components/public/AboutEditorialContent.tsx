@@ -1,0 +1,121 @@
+import {
+  ABOUT_FLOAT_WIDTH_CLASSES,
+  parseAboutConfig,
+  splitAboutParagraphs,
+} from '#/lib/constants/cms'
+import type { CmsSectionData } from '#/types'
+
+interface AboutEditorialContentProps {
+  aboutSection: CmsSectionData
+  fallbackTitle: string
+  imageLoading?: 'eager' | 'lazy'
+  bannerSizes?: string
+  inlineSizes?: string
+  figureTestId?: string
+  proseClassName?: string
+  paragraphSpacingClassName?: string
+}
+
+/**
+ * Shared editorial prose + paragraph-anchored photo renderer used by both the landing page
+ * preview band and the dedicated `/about` page.
+ */
+export function AboutEditorialContent({
+  aboutSection,
+  fallbackTitle,
+  imageLoading = 'lazy',
+  bannerSizes = '(min-width: 1024px) 1024px, 100vw',
+  inlineSizes = '(min-width: 768px) 44vw, 100vw',
+  figureTestId,
+  proseClassName = 'text-base text-stone-700 leading-[1.8] whitespace-pre-line',
+  paragraphSpacingClassName = 'space-y-5',
+}: AboutEditorialContentProps) {
+  const paragraphs = splitAboutParagraphs(aboutSection.body)
+  const config = parseAboutConfig(aboutSection.metadata.aboutConfigJson, {
+    totalParagraphs: paragraphs.length,
+  })
+  const imageUrl = aboutSection.images[0] ?? ''
+  const headingTitle = aboutSection.title || fallbackTitle
+  const safeParagraphIndex =
+    paragraphs.length > 0
+      ? Math.min(Math.max(0, config.paragraphIndex), paragraphs.length - 1)
+      : 0
+
+  const showBannerPhotoBeforeBody =
+    Boolean(imageUrl) &&
+    (config.placement === 'top' ||
+      ((config.placement === 'left' || config.placement === 'right') &&
+        paragraphs.length === 0))
+
+  function renderEditorialPhoto(variant: 'banner' | 'inline') {
+    if (!imageUrl) return null
+    const isBanner = variant === 'banner'
+    const floatClasses =
+      config.placement === 'left'
+        ? 'md:float-left md:mr-9 md:mb-5'
+        : config.placement === 'right'
+          ? 'md:float-right md:ml-9 md:mb-5'
+          : ''
+
+    return (
+      <figure
+        data-testid={figureTestId}
+        data-placement={config.placement}
+        data-paragraph-index={safeParagraphIndex}
+        className={
+          isBanner
+            ? 'w-full mb-8 sm:mb-10'
+            : `w-full ${ABOUT_FLOAT_WIDTH_CLASSES[config.imageWidth]} mb-6 ${floatClasses}`
+        }
+      >
+        <div
+          className={`w-full overflow-hidden rounded-3xl bg-stone-200 shadow-lg ${
+            isBanner ? 'aspect-[16/9] sm:aspect-[21/9]' : 'aspect-[4/3]'
+          }`}
+        >
+          <img
+            src={imageUrl}
+            alt={config.imageCaption || headingTitle}
+            loading={imageLoading}
+            decoding="async"
+            sizes={isBanner ? bannerSizes : inlineSizes}
+            className="w-full h-full object-cover"
+          />
+        </div>
+        {config.imageCaption && (
+          <figcaption className="mt-2.5 text-xs italic text-stone-500">
+            {config.imageCaption}
+          </figcaption>
+        )}
+      </figure>
+    )
+  }
+
+  return (
+    <>
+      {showBannerPhotoBeforeBody && renderEditorialPhoto('banner')}
+
+      {paragraphs.length > 0 && (
+        <div className={`flow-root ${paragraphSpacingClassName}`}>
+          {paragraphs.map((paragraph, idx) => {
+            const showAnchoredPhotoHere =
+              Boolean(imageUrl) &&
+              (config.placement === 'left' || config.placement === 'right') &&
+              safeParagraphIndex === idx
+
+            return (
+              <div key={idx} className="flow-root">
+                {showAnchoredPhotoHere && renderEditorialPhoto('inline')}
+                <p className={proseClassName}>{paragraph}</p>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {imageUrl &&
+        config.placement === 'bottom' &&
+        renderEditorialPhoto('banner')}
+    </>
+  )
+}

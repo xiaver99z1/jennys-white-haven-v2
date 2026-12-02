@@ -33,13 +33,10 @@ import {
   serializeTouristSpots,
   splitAboutParagraphs,
 } from '#/lib/constants/cms'
+import { uploadCompressedCmsImage } from '#/lib/cms-upload'
 import { formatShortDate, getErrorMessage } from '#/lib/formatters'
-import {
-  compressImageForUpload,
-  getCmsUploadPreset,
-} from '#/lib/image-compress'
+import { getCmsUploadPreset } from '#/lib/image-compress'
 import { resetCmsSection, upsertCmsSection } from '#/server/cms-actions'
-import { uploadAvatar } from '#/server/upload'
 import { ConfirmModal } from '#/components/common/ConfirmModal'
 import { AboutSectionEditor } from '#/components/admin/settings/AboutSectionEditor'
 import { BrandLogosEditor } from '#/components/admin/settings/BrandLogosEditor'
@@ -146,16 +143,10 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
       const oldImageUrl =
         targetIndex !== undefined ? images.at(targetIndex) : undefined
 
-      const preset = getCmsUploadPreset(current.key)
-      const compressedFile = await compressImageForUpload(
+      const url = await uploadCompressedCmsImage(
         file,
-        preset.maxDimension,
-        preset.quality,
+        getCmsUploadPreset(current.key),
       )
-      const formData = new FormData()
-      formData.append('file', compressedFile)
-      formData.append('scope', 'cms')
-      const url = await uploadAvatar({ data: formData })
       if (!isMultiImageSection) {
         setImages([url])
       } else if (targetIndex !== undefined) {

@@ -37,6 +37,13 @@ const CALENDAR_MONTH_DAY_FORMATTER = new Intl.DateTimeFormat('en-US', {
 })
 
 /**
+ * Formats a numeric amount using the shared `Intl.NumberFormat('en-US')` formatter.
+ */
+export function formatInteger(value: number): string {
+  return PESO_NUMBER_FORMATTER.format(value)
+}
+
+/**
  * Formats a numeric or string amount in Philippine Pesos (e.g. "₱2,500").
  */
 export function formatPeso(amount: number | string): string {

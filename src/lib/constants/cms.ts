@@ -555,6 +555,14 @@ export const ABOUT_IMAGE_PLACEMENTS: readonly AboutImagePlacement[] = [
 
 export const ABOUT_IMAGE_WIDTHS: readonly AboutImageWidth[] = ['sm', 'md', 'lg']
 
+export const ABOUT_FLOAT_WIDTH_CLASSES: Readonly<
+  Record<AboutImageWidth, string>
+> = {
+  sm: 'md:w-[34%]',
+  md: 'md:w-[44%]',
+  lg: 'md:w-[54%]',
+}
+
 export const DEFAULT_ABOUT_CONFIG: AboutLayoutConfig = {
   placement: 'right',
   paragraphIndex: 0,

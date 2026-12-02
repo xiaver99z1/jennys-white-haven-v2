@@ -15,46 +15,22 @@ import {
 } from '#/lib/r2'
 import type { MediaScope } from '#/lib/r2'
 
+import {
+  ALLOWED_PUBLIC_IMAGE_MIME_TYPES,
+  ALLOWED_RECEIPT_MIME_TYPES,
+  normalizeMediaMimeType,
+} from '#/lib/constants/media'
+
 export function validateUploadAvatar(formData: FormData) {
   return formData
 }
-
-const ALLOWED_PUBLIC_IMAGE_MIME_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/avif',
-  'image/gif',
-])
 
 export function normalizeImageMimeType(
   rawMime: string,
   filename?: string,
 ): string {
-  const lower = rawMime.trim().toLowerCase()
-  if (
-    lower === 'image/jpg' ||
-    lower === 'image/jfif' ||
-    lower === 'image/pjpeg'
-  ) {
-    return 'image/jpeg'
-  }
-  if (lower) return lower
-  const trimmedName = filename?.trim().toLowerCase() ?? ''
-  const dotIdx = trimmedName.lastIndexOf('.')
-  const ext = dotIdx !== -1 ? trimmedName.slice(dotIdx + 1) : ''
-  if (ext === 'jpg' || ext === 'jpeg' || ext === 'jfif') return 'image/jpeg'
-  if (ext === 'png') return 'image/png'
-  if (ext === 'gif') return 'image/gif'
-  if (ext === 'avif') return 'image/avif'
-  if (ext === 'webp') return 'image/webp'
-  return ''
+  return normalizeMediaMimeType(rawMime, filename, { allowPdf: false })
 }
-
-const ALLOWED_PRIVATE_MIME_TYPES = new Set([
-  ...ALLOWED_PUBLIC_IMAGE_MIME_TYPES,
-  'application/pdf',
-])
 
 export interface PresignedUploadInput {
   filename: string
@@ -82,7 +58,7 @@ export async function getPresignedUploadUrlHandler({
   const isPrivate = scope === 'bookings'
   const mimeType = normalizeImageMimeType(data.mimeType, filename)
   const allowedMimes = isPrivate
-    ? ALLOWED_PRIVATE_MIME_TYPES
+    ? ALLOWED_RECEIPT_MIME_TYPES
     : ALLOWED_PUBLIC_IMAGE_MIME_TYPES
   if (!allowedMimes.has(mimeType)) {
     throw new Error(`Unsupported file MIME type: ${mimeType}`)
@@ -434,7 +410,7 @@ export async function uploadAvatarHandler({ data }: { data: FormData }) {
   const isPrivate = scope === 'bookings'
   const mimeType = normalizeImageMimeType(file.type, file.name)
   const allowedMimes = isPrivate
-    ? ALLOWED_PRIVATE_MIME_TYPES
+    ? ALLOWED_RECEIPT_MIME_TYPES
     : ALLOWED_PUBLIC_IMAGE_MIME_TYPES
   if (!allowedMimes.has(mimeType)) {
     throw new Error(`Unsupported file MIME type: ${mimeType}`)

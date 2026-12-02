@@ -12,31 +12,33 @@
   - `index.tsx` → Dashboard
   - `bookings.tsx`, `rooms.tsx`, `guests.tsx`, `chat.tsx`, `reviews.tsx`, `notifications.tsx`, `users.tsx`, `settings.tsx`, `profile.tsx` → Admin feature modules
   - `reports/` (`index.tsx`, `revenue.tsx`, `occupancy.tsx`, `bookings.tsx`, `guests.tsx`, `analytics.tsx`) → Financial, operational, and traffic reports
-- `src/types/index.ts` — centralized shared TypeScript types (`RoomItem`, `GuestItem`, `BookingItem`, `BlockedDateItem`, `AdminReviewItem`, `PublicChatConversation`, `AdminChatConversationSummary`, `CmsSectionData`, `DashboardStats`, `User`, `AdminRouter`, domain unions)
+- `src/router.tsx` — TanStack Router configuration (`getRouter()`, `defaultPreload: 'intent'`, `defaultPreloadStaleTime: 30_000`)
+- `src/types/index.ts` — centralized shared TypeScript types (`RoomItem`, `GuestItem`, `BookingItem`, `BlockedDateItem`, `AdminReviewItem`, `PublicChatConversation`, `AdminChatConversationSummary`, `CmsSectionData`, `AboutLayoutConfig`, `DashboardStats`, `User`, `AdminRouter`, domain unions)
 - `src/lib/` — shared core modules & utilities
   - `auth.ts`, `auth-client.ts`, `auth-helpers.ts`, `server-auth.server.ts`, `password.ts` — Better Auth server/client instances, server session helpers, and password hashing utilities
   - `permissions.ts`, `require-permission.ts` — RBAC `ROLES`, `hasPermission()`, and shared server `requirePermission()` guard
   - `prisma.ts` — Prisma client singleton
-  - `r2.ts`, `image-compress.ts` — Cloudflare R2 object-key/presigned-URL helpers and client WebP upload compression
-  - `email.ts` — Nodemailer SMTP helper (verification, password-reset, live-chat inquiry alerts, and guest reply emails) and SHA-256 token utilities
+  - `r2.ts`, `image-compress.ts`, `cms-upload.ts` — Cloudflare R2 object-key/presigned-URL helpers, client WebP upload compression, and shared `uploadCompressedCmsImage()` CMS uploader
+  - `email.ts` — Nodemailer SMTP helper (verification, password-reset, booking confirmations, live-chat inquiry alerts, and guest reply emails) and SHA-256 token utilities
   - `currency.tsx` — `CurrencyProvider` and `useCurrency()` hook for `Intl.NumberFormat` multi-currency display conversion from PHP
   - `i18n.tsx` — `I18nProvider` and `useI18n()` hook for multi-language guest UI (`en`, `ko`, `ja`), `<html lang>` synchronization, and localized `Intl.DateTimeFormat` stay dates
   - `phone.ts` — international phone composition, parsing, display formatting, cross-format matching (`phonesMatch`), and digits-only storage normalization (`normalizePhoneForStorage`, e.g., `639568198715`)
-  - `formatters.ts` — memoized `Intl` formatters (`formatPeso`, `formatDate`, `formatDateInput`, `formatLocalDate`, `parseLocalIsoDate`, `computeStayNights`, `formatShortDate`, `formatLocalDateOnly`, `formatLocalDateTime`, `formatChatTime`, `formatUtcTimestamp`, `formatCalendarDayHeader`, `formatFullName`, `formatRoleLabel`, `getErrorMessage`) and status/role badge lookups
-  - `validation.ts` — shared field validators (`validatePersonName`, `validatePersonNameLive`, `validateEmailField`, `validatePhoneField`, `validateNationalityField`, `validateGovernmentIdFields`, `validateBookingReferenceField`, `validateLookupContactField`, `validateTextField`, `validateLocationField`, `validateRoomNumberField`, `validateRoomDisplayNameField`, `validateIntegerField`, `validateMoneyField`, `validateStayDatesRange`, `hasFieldErrors`) supporting localized messages (`en`, `ko`, `ja`)
+  - `formatters.ts` — memoized `Intl` formatters (`formatInteger`, `formatPeso`, `formatDate`, `formatDateInput`, `formatLocalDate`, `parseLocalIsoDate`, `computeStayNights`, `formatShortDate`, `formatLocalDateOnly`, `formatLocalDateTime`, `formatChatTime`, `formatUtcTimestamp`, `formatCalendarDayHeader`, `formatFullName`, `formatRoleLabel`, `getErrorMessage`) and status/role badge lookups
+  - `validation.ts` — shared field validators (`validatePersonName`, `validatePersonNameLive`, `validateEmailField`, `validatePhoneField`, `validateNationalityField`, `validateGovernmentIdFields`, `validateBookingReferenceField`, `validateLookupContactField`, `validateTextField`, `validateLocationField`, `validateRoomNumberField`, `validateRoomDisplayNameField`, `validateIntegerField`, `validateMoneyField`, `validateStayDatesRange`, `validateReceiptFile`, `resolveReceiptMimeType`, `hasFieldErrors`) supporting localized messages (`en`, `ko`, `ja`)
   - `cookie-consent.ts`, `csv.ts`, `hero-rich-text.ts`, `logger.ts`, `parse-user-agent.ts` — cookie consent state, CSV export builder, sanitized hero rich text, audit logging, and device/browser UA parsing
 - `src/lib/constants/` — centralized domain constants, presets, and validators
   - `auth.ts` — auth, token TTL, rate-limit, password complexity, and staff role constants & validators
   - `chat.ts` — live-chat presence windows, alert cooldowns, message page sizes, rate limits, polling intervals, and quick-reply presets
-  - `cms.ts` — default CMS sections, brand logos, hero carousel config, gallery captions/featured flags, and Camotes tourist spot serializers
+  - `cms.ts` — default CMS sections, brand logos, hero carousel config, About Us layout config (`ABOUT_FLOAT_WIDTH_CLASSES`, `parseAboutConfig`, `serializeAboutConfig`, `splitAboutParagraphs`), gallery captions/featured flags, and Camotes tourist spot serializers
   - `currencies.ts` — supported currencies (`PHP`, `USD`, `EUR`, `GBP`, `AUD`, `CAD`, `SGD`, `JPY`, `KRW`), fallback PHP rates, cache keys, and TTL
   - `labels.ts` — centralized UI labels (`ADMIN_LABELS`), review rating labels, and booking/payment/room/review/chat/role badge metadata
   - `locales.ts` — supported guest locales (`en`, `ko`, `ja`) and typed `TRANSLATIONS` dictionary
+  - `media.ts` — shared public image & booking receipt MIME sets (`PUBLIC_IMAGE_MIME_TYPES`, `ALLOWED_PUBLIC_IMAGE_MIME_TYPES`, `ALLOWED_RECEIPT_MIME_TYPES`), `MAX_RECEIPT_FILE_BYTES`, and `normalizeMediaMimeType()`
   - `phone-countries.ts` — country calling codes (`PH +63`, `KR +82`, `JP +81`, `GB +44`, `US +1`, etc.), trunk-zero stripping rules, and national length bounds
   - `rooms.ts` — room/booking/payment/amenity presets, blocked-date reason presets, extra-guest fee calculators/parsers, and `buildOccupiedBookedRanges()`
   - `seo.ts` — canonical domain URLs (`https://www.jennyswhitehaven.com`), Open Graph / Twitter metadata builder (`buildPublicSeoHead`)
-- `src/components/common/` — reusable UI components (`AdminDataTable`, `AdminNavbar`, `AdminSidebar`, `ConfirmModal`, `EmptyState`, `ExtraGuestsCounterField`, `NotFoundPage`, `Panel`, `PasswordChallengeModal`, `PasswordInput`, `PhoneNumberInput`, `StatCard`, `StatusBadge`)
-- `src/components/public/` — public visitor components (`PublicLayout`, `HeroCarouselSection`, `HeroRichTextContent`, `StayDateRangePicker`, `LanguageSelector`, `CurrencySelector`, `PublicChatWidget`, `PaymentProofUploadCard`, `ExploreGuideView`, `AboutPageView`, `GalleryPageView`, `ReviewsPageView`, `SectionPhotoGalleryModal`, `CookieConsentCenter`, `AnalyticsTracker`)
+- `src/components/common/` — reusable UI components (`AdminDataTable`, `AdminNavbar`, `AdminSidebar`, `ConfirmModal`, `EmptyState`, `ExtraGuestsCounterField`, `FormFieldError`, `NotFoundPage`, `Panel`, `PasswordChallengeModal`, `PasswordInput`, `PhoneNumberInput`, `StatCard`, `StatusBadge`)
+- `src/components/public/` — public visitor components (`PublicLayout`, `HeroCarouselSection`, `HeroRichTextContent`, `StayDateRangePicker`, `LanguageSelector`, `CurrencySelector`, `PublicChatWidget`, `PaymentProofUploadCard`, `ExploreGuideView`, `AboutPageView`, `AboutEditorialContent`, `CmsUnavailableSection`, `GalleryPageView`, `ReviewsPageView`, `SectionPhotoGalleryModal`, `CookieConsentCenter`, `AnalyticsTracker`)
 - `src/components/admin/` — admin feature components (`auth`, `bookings`, `chat`, `dashboard`, `guests`, `notifications`, `profile`, `reports`, `reviews`, `rooms`, `settings`, `users`)
 - `src/server/` — server functions and handlers (`*-actions.ts`, `upload.ts`)
 - `src/test/setup.ts` — Vitest DOM setup

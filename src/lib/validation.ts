@@ -1,5 +1,10 @@
 import { EMAIL_REGEX, FULL_NAME_MAX_LENGTH, FULL_NAME_MIN_LENGTH } from '#/lib/constants/auth'
-import { isValidCalendarDate } from '#/lib/formatters'
+import {
+  ALLOWED_RECEIPT_MIME_TYPES,
+  MAX_RECEIPT_FILE_BYTES,
+  normalizeMediaMimeType,
+} from '#/lib/constants/media'
+import { formatInteger, isValidCalendarDate } from '#/lib/formatters'
 import {
   DEFAULT_PHONE_COUNTRY,
   PHONE_COUNTRIES,
@@ -497,7 +502,7 @@ export function validateMoneyField(
     return `${label} must be greater than 0.`
   }
   if (value < min || value > max) {
-    return `${label} must be between ${min} and ${max.toLocaleString('en-US')}.`
+    return `${label} must be between ${min} and ${formatInteger(max)}.`
   }
   const roundedCents = Math.round(value * 100)
   if (Math.abs(value * 100 - roundedCents) > 1e-6) {
@@ -527,38 +532,13 @@ export function hasFieldErrors(
   return Object.values(errors).some((msg) => Boolean(msg))
 }
 
-export const MAX_RECEIPT_FILE_BYTES = 5 * 1024 * 1024
-
-export const ALLOWED_RECEIPT_MIME_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/avif',
-  'image/gif',
-  'application/pdf',
-])
+export { MAX_RECEIPT_FILE_BYTES, ALLOWED_RECEIPT_MIME_TYPES }
 
 export function resolveReceiptMimeType(file: {
   type: string
   name: string
 }): string {
-  const lowerType = file.type.trim().toLowerCase()
-  const ext = file.name.trim().toLowerCase().split('.').pop() ?? ''
-  if (
-    lowerType === 'image/jpg' ||
-    lowerType === 'image/jfif' ||
-    lowerType === 'image/pjpeg'
-  ) {
-    return 'image/jpeg'
-  }
-  if (lowerType) return lowerType
-  if (ext === 'pdf') return 'application/pdf'
-  if (ext === 'jpg' || ext === 'jpeg' || ext === 'jfif') return 'image/jpeg'
-  if (ext === 'png') return 'image/png'
-  if (ext === 'webp') return 'image/webp'
-  if (ext === 'avif') return 'image/avif'
-  if (ext === 'gif') return 'image/gif'
-  return ''
+  return normalizeMediaMimeType(file.type, file.name, { allowPdf: true })
 }
 
 export function validateReceiptFile(file: {
