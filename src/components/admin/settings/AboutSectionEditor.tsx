@@ -16,13 +16,12 @@ import {
   ABOUT_IMAGE_WIDTHS,
   splitAboutParagraphs,
 } from '#/lib/constants/cms'
+import { uploadCompressedCmsImage } from '#/lib/cms-upload'
 import { getErrorMessage } from '#/lib/formatters'
 import {
-  compressImageForUpload,
   getCmsUploadPreset,
   isSupportedImageFile,
 } from '#/lib/image-compress'
-import { uploadAvatar } from '#/server/upload'
 import type {
   AboutImagePlacement,
   AboutImageWidth,
@@ -274,16 +273,10 @@ export function AboutSectionEditor({
     onUploadingChange(true)
     onError(null)
     try {
-      const preset = getCmsUploadPreset('about')
-      const compressed = await compressImageForUpload(
+      const uploadedUrl = await uploadCompressedCmsImage(
         file,
-        preset.maxDimension,
-        preset.quality,
+        getCmsUploadPreset('about'),
       )
-      const formData = new FormData()
-      formData.append('file', compressed)
-      formData.append('scope', 'cms')
-      const uploadedUrl = await uploadAvatar({ data: formData })
       if (
         isMountedRef.current &&
         imageMutationVersionRef.current === uploadVersion

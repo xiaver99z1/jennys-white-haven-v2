@@ -14,15 +14,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import { uploadCompressedCmsImage } from '#/lib/cms-upload'
 import { getSpotImages, TOURIST_SPOT_CATEGORIES } from '#/lib/constants/cms'
 import { getErrorMessage } from '#/lib/formatters'
 import {
-  compressImageForUpload,
   IMAGE_UPLOAD_PRESETS,
   isSupportedImageFile,
 } from '#/lib/image-compress'
 import { isBase64DataUrl, isR2ManagedObjectKey } from '#/lib/r2'
-import { uploadAvatar } from '#/server/upload'
 import type { TouristSpotCategory, TouristSpotItem } from '#/types'
 
 export type TouristSpotsUpdater = (
@@ -278,15 +277,10 @@ export function TouristSpotsEditor({
 
     try {
       for (const file of validFiles) {
-        const compressed = await compressImageForUpload(
+        const url = await uploadCompressedCmsImage(
           file,
-          IMAGE_UPLOAD_PRESETS.editorial.maxDimension,
-          IMAGE_UPLOAD_PRESETS.editorial.quality,
+          IMAGE_UPLOAD_PRESETS.editorial,
         )
-        const formData = new FormData()
-        formData.append('file', compressed)
-        formData.append('scope', 'cms')
-        const url = await uploadAvatar({ data: formData })
         if (url) {
           handleSetSpotImages(spotId, (prevImages) => [...prevImages, url])
         }

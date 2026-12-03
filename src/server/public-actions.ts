@@ -36,6 +36,7 @@ export interface PublicRoomsSearchInput {
   checkOut?: string
   guests?: number
   type?: string
+  limit?: number
 }
 
 export function validatePublicRoomsSearch(data?: PublicRoomsSearchInput) {
@@ -84,6 +85,12 @@ export async function getPublicRoomsHandler({
       ? data.guests
       : undefined
   const type = data?.type && data.type !== 'ALL' ? data.type : undefined
+  const limit =
+    typeof data?.limit === 'number' &&
+    Number.isInteger(data.limit) &&
+    data.limit > 0
+      ? Math.min(data.limit, 50)
+      : undefined
 
   const hasValidDates =
     isValidCalendarDate(data?.checkIn) &&
@@ -151,15 +158,18 @@ export async function getPublicRoomsHandler({
       ...(type ? { type: { equals: type, mode: 'insensitive' } } : {}),
     },
     orderBy: { pricePerNight: 'asc' },
+    ...(!hasValidDates && limit ? { take: limit } : {}),
   })
 
-  return rooms
+  const filtered = rooms
     .filter(
       (r) =>
         !unavailableRoomIds.has(r.id) &&
         !(anyRoomBooked && isWholeHouseRoom(r)),
     )
     .map(serializeRoom)
+
+  return limit ? filtered.slice(0, limit) : filtered
 }
 
 export const getPublicRooms = createServerFn({ method: 'GET' })

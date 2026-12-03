@@ -470,4 +470,16 @@ describe('public-actions', () => {
       }),
     })
   })
+
+  it('passes take: limit to Prisma when querying featured rooms without dates', async () => {
+    mockRoomFindMany.mockResolvedValueOnce([])
+
+    await getPublicRoomsHandler({ data: { limit: 3 } })
+
+    expect(mockRoomFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        take: 3,
+      }),
+    )
+  })
 })

@@ -190,13 +190,46 @@ function mergeWithDefaults(
   }).sort((a, b) => a.sortOrder - b.sortOrder)
 }
 
+export const PUBLIC_CMS_CACHE_TTL_MS = 15_000
+
+let publicCmsCacheGeneration = 0
+let publicCmsCache: {
+  sections: CmsSectionData[]
+  expiresAt: number
+} | null = null
+let publicBrandLogosCache: {
+  logos: BrandLogosConfig
+  expiresAt: number
+} | null = null
+
+/**
+ * Clears the in-memory public CMS cache immediately after admin updates/resets or between tests.
+ */
+export function clearPublicCmsCache(): void {
+  publicCmsCacheGeneration += 1
+  publicCmsCache = null
+  publicBrandLogosCache = null
+}
+
 export const getPublicCmsSectionsHandler = createServerOnlyFn(
   async (): Promise<CmsSectionData[]> => {
+    const now = Date.now()
+    if (publicCmsCache && now < publicCmsCache.expiresAt) {
+      return publicCmsCache.sections
+    }
+    const readGeneration = publicCmsCacheGeneration
     try {
       const rows = await prisma.siteSection.findMany({
         orderBy: { sortOrder: 'asc' },
       })
-      return mergeWithDefaults(rows).filter((s) => s.isPublished)
+      const published = mergeWithDefaults(rows).filter((s) => s.isPublished)
+      if (publicCmsCacheGeneration === readGeneration) {
+        publicCmsCache = {
+          sections: published,
+          expiresAt: Date.now() + PUBLIC_CMS_CACHE_TTL_MS,
+        }
+      }
+      return published
     } catch (err) {
       console.warn('Failed to load public CMS sections, using defaults:', err)
       return DEFAULT_CMS_SECTIONS.filter((s) => s.isPublished)
@@ -210,14 +243,28 @@ export const getPublicCmsSections = createServerFn({ method: 'GET' }).handler(
 
 export const getPublicBrandLogosHandler = createServerOnlyFn(
   async (): Promise<BrandLogosConfig> => {
+    const now = Date.now()
+    if (publicBrandLogosCache && now < publicBrandLogosCache.expiresAt) {
+      return publicBrandLogosCache.logos
+    }
+    const readGeneration = publicCmsCacheGeneration
     try {
       const row = await prisma.siteSection.findUnique({
         where: { key: 'branding' },
         select: { metadata: true },
       })
-      if (!row) return resolveBrandLogos(null)
-      const resolvedMeta = resolveBrandingMetadata(toStringRecord(row.metadata))
-      return resolveBrandLogos({ metadata: resolvedMeta })
+      const logos = row
+        ? resolveBrandLogos({
+            metadata: resolveBrandingMetadata(toStringRecord(row.metadata)),
+          })
+        : resolveBrandLogos(null)
+      if (publicCmsCacheGeneration === readGeneration) {
+        publicBrandLogosCache = {
+          logos,
+          expiresAt: Date.now() + PUBLIC_CMS_CACHE_TTL_MS,
+        }
+      }
+      return logos
     } catch {
       return resolveBrandLogos(null)
     }
@@ -486,6 +533,7 @@ export const upsertCmsSectionHandler = createServerOnlyFn(
       return upserted
     })
 
+    clearPublicCmsCache()
     await purgeReplacedR2Objects(previousImages, allMediaKeys)
 
     await logActivity({
@@ -566,6 +614,7 @@ export const resetCmsSectionHandler = createServerOnlyFn(
     )
 
     await prisma.siteSection.deleteMany({ where: { key: data.key } })
+    clearPublicCmsCache()
     await purgeReplacedR2Objects(previousImages, [])
 
     await logActivity({

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
+  clearPublicCmsCache,
   getPublicCmsSectionsHandler,
   getAdminCmsSectionsHandler,
   upsertCmsSectionHandler,
@@ -69,6 +70,7 @@ vi.mock('#/lib/prisma', () => {
 describe('cms-actions', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    clearPublicCmsCache()
     mockRequirePermission.mockResolvedValue({ id: 'admin-1', role: 'owner' })
     mockAuthSession.mockResolvedValue({
       session: { ipAddress: '127.0.0.1', userAgent: 'vitest' },
@@ -526,5 +528,99 @@ describe('cms-actions', () => {
       }),
     )
     expect(saved.section.images).toEqual(['/uploads/cms/about-photo.webp'])
+  })
+
+  it('caches public CMS sections briefly and invalidates immediately when updated', async () => {
+    mockFindMany.mockResolvedValueOnce([])
+    const first = await getPublicCmsSectionsHandler()
+    const second = await getPublicCmsSectionsHandler()
+
+    expect(mockFindMany).toHaveBeenCalledTimes(1)
+    expect(second).toBe(first)
+
+    mockUpsert.mockResolvedValueOnce({
+      id: 'sec-about',
+      key: 'about',
+      title: 'Freshly Saved Title',
+      subtitle: null,
+      body: null,
+      ctaLabel: null,
+      ctaHref: null,
+      images: [],
+      metadata: {},
+      isPublished: true,
+      sortOrder: 6,
+      updatedAt: new Date('2026-03-05T00:00:00Z'),
+      updatedBy: { name: 'Jenny Owner' },
+    })
+
+    await upsertCmsSectionHandler({
+      data: {
+        key: 'about',
+        title: 'Freshly Saved Title',
+        images: [],
+        metadata: {},
+        isPublished: true,
+      },
+    })
+
+    mockFindMany.mockResolvedValueOnce([])
+    await getPublicCmsSectionsHandler()
+    expect(mockFindMany).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not populate cache from an in-flight read after a save, and clears cache even if media purge fails', async () => {
+    let resolveInFlightRead!: (rows: unknown[]) => void
+    mockFindMany.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveInFlightRead = resolve
+        }),
+    )
+
+    const staleReadPromise = getPublicCmsSectionsHandler()
+
+    const uploadModule = await import('#/server/upload')
+    const purgeSpy = vi
+      .spyOn(uploadModule, 'purgeReplacedR2Objects')
+      .mockRejectedValueOnce(new Error('R2 purge error'))
+
+    mockUpsert.mockResolvedValueOnce({
+      id: 'sec-about',
+      key: 'about',
+      title: 'Saved Title',
+      subtitle: null,
+      body: null,
+      ctaLabel: null,
+      ctaHref: null,
+      images: [],
+      metadata: {},
+      isPublished: true,
+      sortOrder: 6,
+      updatedAt: new Date('2026-03-05T00:00:00Z'),
+      updatedBy: { name: 'Jenny Owner' },
+    })
+
+    await expect(
+      upsertCmsSectionHandler({
+        data: {
+          key: 'about',
+          title: 'Saved Title',
+          images: [],
+          metadata: {},
+          isPublished: true,
+        },
+      }),
+    ).rejects.toThrow('R2 purge error')
+
+    purgeSpy.mockRestore()
+
+    // Old in-flight read resolves after save -> must NOT seed the cache
+    resolveInFlightRead([])
+    await staleReadPromise
+
+    mockFindMany.mockResolvedValueOnce([])
+    await getPublicCmsSectionsHandler()
+    expect(mockFindMany).toHaveBeenCalledTimes(2)
   })
 })

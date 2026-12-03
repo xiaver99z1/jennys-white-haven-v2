@@ -17,6 +17,7 @@ vi.mock('#/server/upload', () => ({
 
 vi.mock('#/lib/image-compress', () => ({
   compressImageForUpload: mockCompressImage,
+  isSupportedImageFile: (file: File) => file.type.startsWith('image/'),
   IMAGE_UPLOAD_PRESETS: {
     hero: { maxDimension: 2560, quality: 0.88 },
   },

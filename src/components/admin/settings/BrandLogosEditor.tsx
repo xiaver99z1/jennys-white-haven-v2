@@ -5,12 +5,9 @@ import {
   DEFAULT_ADMIN_ICON_LOGO,
   DEFAULT_PUBLIC_BRAND_LOGO,
 } from '#/lib/constants/cms'
+import { uploadCompressedCmsImage } from '#/lib/cms-upload'
 import { getErrorMessage } from '#/lib/formatters'
-import {
-  IMAGE_UPLOAD_PRESETS,
-  compressImageForUpload,
-} from '#/lib/image-compress'
-import { uploadAvatar } from '#/server/upload'
+import { IMAGE_UPLOAD_PRESETS } from '#/lib/image-compress'
 
 type LogoFieldKey = 'adminIconLogo' | 'adminAuthLogo' | 'publicBrandLogo'
 
@@ -109,15 +106,7 @@ export function BrandLogosEditor({
     onUploadingChange(true)
     onError(null)
     try {
-      const optimized = await compressImageForUpload(
-        file,
-        slot.preset.maxDimension,
-        slot.preset.quality,
-      )
-      const formData = new FormData()
-      formData.append('file', optimized)
-      formData.append('scope', 'cms')
-      const uploadedUrl = await uploadAvatar({ data: formData })
+      const uploadedUrl = await uploadCompressedCmsImage(file, slot.preset)
       onChange((prev) => ({
         ...prev,
         [slot.key]: uploadedUrl,

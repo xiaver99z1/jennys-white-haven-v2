@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { ALLOWED_PUBLIC_IMAGE_MIME_TYPES } from '#/lib/constants/media'
 import { extractObjectKey, getR2Object, isR2ManagedObjectKey } from '#/lib/r2'
 
 export const Route = createFileRoute('/api/media/$')({
@@ -30,13 +31,9 @@ export const Route = createFileRoute('/api/media/$')({
             return new Response('Not Found', { status: 404 })
           }
 
-          const safeContentType = [
-            'image/jpeg',
-            'image/png',
-            'image/webp',
-            'image/avif',
-            'image/gif',
-          ].includes(r2Obj.contentType.toLowerCase())
+          const safeContentType = ALLOWED_PUBLIC_IMAGE_MIME_TYPES.has(
+            r2Obj.contentType.toLowerCase(),
+          )
             ? r2Obj.contentType
             : 'image/jpeg'
 

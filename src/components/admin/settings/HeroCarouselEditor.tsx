@@ -36,13 +36,13 @@ import {
   MAX_HERO_TEXT_WIDTH,
   MIN_HERO_TEXT_WIDTH,
 } from '#/lib/constants/cms'
+import { uploadCompressedCmsImage } from '#/lib/cms-upload'
 import { getErrorMessage } from '#/lib/formatters'
 import { hasVisibleRichText } from '#/lib/hero-rich-text'
 import {
-  compressImageForUpload,
   IMAGE_UPLOAD_PRESETS,
+  isSupportedImageFile,
 } from '#/lib/image-compress'
-import { uploadAvatar } from '#/server/upload'
 import { HeroRichTextContent } from '#/components/public/HeroRichTextContent'
 import { HeroRichTextEditor } from '#/components/admin/settings/HeroRichTextEditor'
 import type {
@@ -259,7 +259,7 @@ export function HeroCarouselEditor({
 
   async function handleUploadSlideImage(slideId: string, file?: File) {
     if (!file) return
-    if (!file.type.startsWith('image/')) {
+    if (!isSupportedImageFile(file)) {
       onError('Please select a valid image file (JPG, PNG, WEBP, GIF).')
       return
     }
@@ -272,15 +272,10 @@ export function HeroCarouselEditor({
     onUploadingChange?.(true)
     onError(null)
     try {
-      const compressed = await compressImageForUpload(
+      const url = await uploadCompressedCmsImage(
         file,
-        IMAGE_UPLOAD_PRESETS.hero.maxDimension,
-        IMAGE_UPLOAD_PRESETS.hero.quality,
+        IMAGE_UPLOAD_PRESETS.hero,
       )
-      const formData = new FormData()
-      formData.append('file', compressed)
-      formData.append('scope', 'cms')
-      const url = await uploadAvatar({ data: formData })
       if (imageVersionRef.current.get(slideId) === uploadVersion) {
         updateSlide(slideId, { image: url })
       }

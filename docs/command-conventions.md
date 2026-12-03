@@ -25,7 +25,7 @@
 ## Prisma & Database
 
 - `pnpm db:generate` (`pnpm exec prisma generate`) — generate Prisma client
-- `pnpm db:push` (`pnpm exec prisma db push`) — push schema changes to the database. **Important rollout step:** because `pnpm build` only runs `pnpm db:generate`, always run `pnpm db:push` against existing databases to apply new models and columns (such as `Room.extraPersonFee`, `Room.extraChildFee`, `BlockedDate`, `Review`, `PageView`, `ChatConversation`, `ChatMessage`, and `User.chatAvailable` / `User.lastSeenAt`) before starting or serving requests with the new build.
+- `pnpm db:push` (`pnpm exec prisma db push`) — push schema changes to the database. **Important rollout step:** because `pnpm build` only runs `pnpm db:generate`, always run `pnpm db:push` against existing databases to apply new models and columns (such as `Room.extraPersonFee`, `Room.extraChildFee`, `BlockedDate`, `PaymentProof`, `SiteSection`, `Review`, `PageView`, `ActivityLog`, `ChatConversation`, `ChatMessage`, and `User.chatAvailable` / `User.lastSeenAt`) before starting or serving requests with the new build.
 - `pnpm exec prisma migrate dev` — create and apply migration
 - `pnpm db:studio` (`pnpm exec prisma studio --port 5555`) — open Prisma Studio on port 5555
 

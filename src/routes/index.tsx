@@ -7,33 +7,23 @@ import {
   Sparkles,
   Star,
 } from 'lucide-react'
-import {
-  getFeaturedGalleryPhotos,
-  parseAboutConfig,
-  splitAboutParagraphs,
-} from '#/lib/constants/cms'
+import { getFeaturedGalleryPhotos } from '#/lib/constants/cms'
 import { buildPublicSeoHead } from '#/lib/constants/seo'
 import { getPublicCmsSections } from '#/server/cms-actions'
 import { getPublicRooms } from '#/server/public-actions'
 import { getPublicReviews } from '#/server/review-actions'
+import { AboutEditorialContent } from '#/components/public/AboutEditorialContent'
 import { HeroCarouselSection } from '#/components/public/HeroCarouselSection'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { SectionPhotoGalleryModal } from '#/components/public/SectionPhotoGalleryModal'
 import { useCurrency } from '#/lib/currency'
 import { useI18n } from '#/lib/i18n'
-import type { AboutImageWidth } from '#/types'
-
-const ABOUT_FLOAT_WIDTH_CLASSES: Record<AboutImageWidth, string> = {
-  sm: 'md:w-[32%]',
-  md: 'md:w-[42%]',
-  lg: 'md:w-[52%]',
-}
 
 export const Route = createFileRoute('/')({
   loader: async () => {
     const [sections, rooms, reviewsSummary] = await Promise.all([
       getPublicCmsSections(),
-      getPublicRooms({ data: {} }),
+      getPublicRooms({ data: { limit: 3 } }),
       getPublicReviews(),
     ])
     return { sections, rooms, reviewsSummary }
@@ -77,21 +67,6 @@ function LandingPage() {
     6,
   )
 
-  const aboutParagraphs = about ? splitAboutParagraphs(about.body) : []
-  const aboutConfig = about
-    ? parseAboutConfig(about.metadata.aboutConfigJson, {
-        totalParagraphs: aboutParagraphs.length,
-      })
-    : null
-  const aboutImage = about?.images[0] ?? ''
-  const aboutSafeParagraphIndex =
-    aboutConfig && aboutParagraphs.length > 0
-      ? Math.min(
-          Math.max(0, aboutConfig.paragraphIndex),
-          aboutParagraphs.length - 1,
-        )
-      : 0
-
   return (
     <PublicLayout
       contactSection={contact}
@@ -110,7 +85,7 @@ function LandingPage() {
       )}
 
       {/* About Us Editorial Section */}
-      {about && aboutConfig && (
+      {about && (
         <section className="max-w-7xl mx-auto px-6 lg:px-10 py-12 sm:py-16 lg:py-20 space-y-8 border-b border-stone-200/70">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 sm:gap-6">
             <div className="space-y-2.5 max-w-2xl">
@@ -138,98 +113,13 @@ function LandingPage() {
             </Link>
           </div>
 
-          {aboutImage &&
-            (aboutConfig.placement === 'top' ||
-              ((aboutConfig.placement === 'left' ||
-                aboutConfig.placement === 'right') &&
-                aboutParagraphs.length === 0)) && (
-              <figure className="w-full">
-              <div className="aspect-[16/9] sm:aspect-[21/9] w-full rounded-3xl overflow-hidden bg-stone-200 shadow-lg">
-                <img
-                  src={aboutImage}
-                  alt={aboutConfig.imageCaption || about.title || 'About Us'}
-                  loading="lazy"
-                  decoding="async"
-                  sizes="(min-width: 1024px) 1200px, 100vw"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              {aboutConfig.imageCaption && (
-                <figcaption className="mt-2.5 text-xs italic text-stone-500">
-                  {aboutConfig.imageCaption}
-                </figcaption>
-              )}
-            </figure>
-          )}
-
-          {aboutParagraphs.length > 0 && (
-            <div className="flow-root space-y-5">
-              {aboutParagraphs.map((paragraph, idx) => {
-                const showInlinePhoto =
-                  Boolean(aboutImage) &&
-                  (aboutConfig.placement === 'left' ||
-                    aboutConfig.placement === 'right') &&
-                  aboutSafeParagraphIndex === idx
-
-                return (
-                  <div key={idx} className="flow-root">
-                    {showInlinePhoto && (
-                      <figure
-                        className={`w-full ${ABOUT_FLOAT_WIDTH_CLASSES[aboutConfig.imageWidth]} mb-5 ${
-                          aboutConfig.placement === 'left'
-                            ? 'md:float-left md:mr-8 md:mb-4'
-                            : 'md:float-right md:ml-8 md:mb-4'
-                        }`}
-                      >
-                        <div className="aspect-[4/3] w-full rounded-3xl overflow-hidden bg-stone-200 shadow-lg">
-                          <img
-                            src={aboutImage}
-                            alt={
-                              aboutConfig.imageCaption ||
-                              about.title ||
-                              'About Us'
-                            }
-                            loading="lazy"
-                            decoding="async"
-                            sizes="(min-width: 768px) 42vw, 100vw"
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        {aboutConfig.imageCaption && (
-                          <figcaption className="mt-2.5 text-xs italic text-stone-500">
-                            {aboutConfig.imageCaption}
-                          </figcaption>
-                        )}
-                      </figure>
-                    )}
-                    <p className="text-base text-stone-700 leading-[1.8] whitespace-pre-line">
-                      {paragraph}
-                    </p>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-          {aboutImage && aboutConfig.placement === 'bottom' && (
-            <figure className="w-full">
-              <div className="aspect-[16/9] sm:aspect-[21/9] w-full rounded-3xl overflow-hidden bg-stone-200 shadow-lg">
-                <img
-                  src={aboutImage}
-                  alt={aboutConfig.imageCaption || about.title || 'About Us'}
-                  loading="lazy"
-                  decoding="async"
-                  sizes="(min-width: 1024px) 1200px, 100vw"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              {aboutConfig.imageCaption && (
-                <figcaption className="mt-2.5 text-xs italic text-stone-500">
-                  {aboutConfig.imageCaption}
-                </figcaption>
-              )}
-            </figure>
-          )}
+          <AboutEditorialContent
+            aboutSection={about}
+            fallbackTitle={t.about.defaultTitle}
+            imageLoading="lazy"
+            bannerSizes="(min-width: 1024px) 1200px, 100vw"
+            inlineSizes="(min-width: 768px) 42vw, 100vw"
+          />
         </section>
       )}
 
