@@ -71,6 +71,7 @@ export function AddRoomModal({
   const [pendingUploads, setPendingUploads] = useState(0)
   const draftEpochRef = useRef(0)
   const wasOpenRef = useRef(isOpen)
+  const hasEditedAmenitiesRef = useRef(false)
   const [hasSavedAmenitiesPreset, setHasSavedAmenitiesPreset] = useState(() =>
     hasSavedRoomAmenities(),
   )
@@ -104,7 +105,10 @@ export function AddRoomModal({
     const savedFlag = hasSavedRoomAmenities()
     setHasSavedAmenitiesPreset(savedFlag)
     setFormData((prev) =>
-      prev.roomNumber === '' && prev.name === '' && prev.images.length === 0
+      !hasEditedAmenitiesRef.current &&
+      prev.roomNumber === '' &&
+      prev.name === '' &&
+      prev.images.length === 0
         ? { ...prev, amenities: loadLastSavedRoomAmenities() }
         : prev,
     )
@@ -215,6 +219,7 @@ export function AddRoomModal({
       })
 
       saveLastRoomAmenities(savedAmenities)
+      hasEditedAmenitiesRef.current = false
       setHasSavedAmenitiesPreset(true)
       draftEpochRef.current += 1
       setPendingUploads(0)
@@ -242,6 +247,7 @@ export function AddRoomModal({
   }
 
   const handleSaveAmenities = (newAmenities: string[]) => {
+    hasEditedAmenitiesRef.current = true
     setFormData((prev) => ({
       ...prev,
       amenities: normalizeAmenitiesList(newAmenities),

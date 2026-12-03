@@ -426,4 +426,25 @@ describe('AddRoomModal', () => {
     expect(screen.getByText('Hair dryer')).toBeInTheDocument()
     expect(screen.getByText('Electric kettle')).toBeInTheDocument()
   })
+
+  it('preserves unsaved amenity edits across modal close and reopen before room number or name is entered', async () => {
+    window.localStorage.setItem(
+      'jwh_last_room_amenities',
+      JSON.stringify(['Wi-Fi', 'Hair dryer']),
+    )
+    const user = userEvent.setup({ delay: null })
+    const { rerender } = render(<AddRoomModal {...defaultProps} />)
+
+    await user.click(screen.getByRole('button', { name: /manage amenities/i }))
+    await user.click(screen.getByRole('button', { name: 'Save Amenities' }))
+    expect(screen.getByText('Smart TV')).toBeInTheDocument()
+
+    // Close and reopen while roomNumber and name are still empty
+    rerender(<AddRoomModal {...defaultProps} isOpen={false} />)
+    rerender(<AddRoomModal {...defaultProps} isOpen={true} />)
+
+    expect(screen.getByText('Wi-Fi')).toBeInTheDocument()
+    expect(screen.getByText('Smart TV')).toBeInTheDocument()
+    expect(screen.queryByText('Hair dryer')).not.toBeInTheDocument()
+  })
 })

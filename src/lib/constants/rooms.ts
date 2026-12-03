@@ -392,32 +392,51 @@ export const DEFAULT_ROOM_AMENITIES: readonly string[] = [
   'Towels (bath, hand, face)',
 ] as const
 
-const AMENITY_LEGACY_ALIASES: Readonly<Record<string, string>> = {
-  'rice cooker': 'Rice cooker',
-  'area rugs': 'Area rug',
-  'extra bed pillows': 'Extra pillows',
-  'basic cleaning supplies': 'Cleaning supplies',
-  'wooden sofa / wooden seating': 'Wooden sofa / seating',
-  'dining table and chairs': 'Dining table and chairs',
-  'flat screen tv': 'Flat-screen TV',
-  'trash / recycling bins': 'Outdoor trash & recycling bins',
-  'bbq grill (if applicable)': 'BBQ grill',
-  table: 'Outdoor dining table',
-  'shoes off mat': 'Shoes-off mat',
+const AMENITY_LEGACY_ALIASES: ReadonlyMap<string, string> = new Map([
+  ['rice cooker', 'Rice cooker'],
+  ['area rugs', 'Area rug'],
+  ['extra bed pillows', 'Extra pillows'],
+  ['basic cleaning supplies', 'Cleaning supplies'],
+  ['wooden sofa / wooden seating', 'Wooden sofa / seating'],
+  ['dining table and chairs', 'Dining table and chairs'],
+  ['flat screen tv', 'Flat-screen TV'],
+  ['trash / recycling bins', 'Outdoor trash & recycling bins'],
+  ['bbq grill (if applicable)', 'BBQ grill'],
+  ['table', 'Outdoor dining table'],
+  ['shoes off mat', 'Shoes-off mat'],
+  ['air conditioning', 'Air conditioning / heating'],
+  ['free wi-fi', 'Wi-Fi'],
+])
+
+let canonicalAmenityByLowerCache: ReadonlyMap<string, string> | null = null
+
+function getCanonicalAmenityByLower(): ReadonlyMap<string, string> {
+  if (!canonicalAmenityByLowerCache) {
+    canonicalAmenityByLowerCache = new Map(
+      RESORT_AMENITY_CATEGORIES.flatMap((group) =>
+        group.items.map((item) => [item.toLowerCase(), item] as const),
+      ),
+    )
+  }
+  return canonicalAmenityByLowerCache
 }
 
 /**
- * Normalizes legacy amenity aliases and removes exact/case-insensitive duplicates
- * while preserving order.
+ * Normalizes legacy amenity aliases, resolves canonical category casing, and
+ * removes exact/case-insensitive duplicates while preserving order.
  */
 export function normalizeAmenitiesList(items: readonly string[]): string[] {
+  const canonicalByLower = getCanonicalAmenityByLower()
   const seen = new Set<string>()
   const result: string[] = []
   for (const raw of items) {
     const trimmed = raw.trim()
     if (!trimmed) continue
+    const lower = trimmed.toLowerCase()
     const canonical =
-      AMENITY_LEGACY_ALIASES[trimmed.toLowerCase()] ?? trimmed
+      AMENITY_LEGACY_ALIASES.get(lower) ??
+      canonicalByLower.get(lower) ??
+      trimmed
     const dedupeKey = canonical.toLowerCase()
     if (seen.has(dedupeKey)) continue
     seen.add(dedupeKey)

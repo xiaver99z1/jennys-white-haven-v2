@@ -41,7 +41,23 @@ describe('normalizeAmenitiesList', () => {
       'Cleaning supplies',
       'Area rug',
       'Extra pillows',
-      'wi-fi',
+      'Wi-Fi',
+    ])
+  })
+
+  it('canonicalizes legacy preset names and lowercase variants to exact category labels', () => {
+    expect(
+      normalizeAmenitiesList([
+        'free wi-fi',
+        'Air Conditioning',
+        'HAIR DRYER',
+        'dining table and chairs',
+      ]),
+    ).toEqual([
+      'Wi-Fi',
+      'Air conditioning / heating',
+      'Hair dryer',
+      'Dining table and chairs',
     ])
   })
 })
