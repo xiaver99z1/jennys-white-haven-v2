@@ -3,6 +3,7 @@ import {
   CMS_SECTION_META,
   DEFAULT_ABOUT_CONFIG,
   DEFAULT_CMS_SECTIONS,
+  DEFAULT_FACEBOOK_URL,
   DEFAULT_HERO_CONFIG,
   DEFAULT_TOURIST_SPOTS,
   TOURIST_SPOT_CATEGORIES,
@@ -10,6 +11,7 @@ import {
   parseAboutConfig,
   parseHeroConfig,
   parseTouristSpots,
+  resolveSafeFacebookUrl,
   serializeAboutConfig,
   serializeHeroConfig,
   serializeTouristSpots,
@@ -215,5 +217,20 @@ describe('CMS constants and tourist spot helpers', () => {
         }),
       ),
     ).toEqual(DEFAULT_ABOUT_CONFIG)
+  })
+
+  it('validates and resolves Facebook URLs safely while allowing explicit blanking', () => {
+    expect(resolveSafeFacebookUrl(undefined)).toBe(DEFAULT_FACEBOOK_URL)
+    expect(resolveSafeFacebookUrl('')).toBeNull()
+    expect(resolveSafeFacebookUrl('   ')).toBeNull()
+    expect(
+      resolveSafeFacebookUrl('https://www.facebook.com/jennyswhitehaven'),
+    ).toBe('https://www.facebook.com/jennyswhitehaven')
+    expect(
+      resolveSafeFacebookUrl('https://fb.me/jennyswhitehaven'),
+    ).toBe('https://fb.me/jennyswhitehaven')
+    expect(resolveSafeFacebookUrl('http://www.facebook.com/page')).toBeNull()
+    expect(resolveSafeFacebookUrl('javascript:alert(1)')).toBeNull()
+    expect(resolveSafeFacebookUrl('https://evil.example.com/phish')).toBeNull()
   })
 })

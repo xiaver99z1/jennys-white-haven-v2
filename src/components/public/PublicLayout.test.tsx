@@ -2,7 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { PublicLayout } from './PublicLayout'
-import { DEFAULT_CMS_SECTIONS } from '#/lib/constants/cms'
+import {
+  DEFAULT_CMS_SECTIONS,
+  DEFAULT_FACEBOOK_URL,
+} from '#/lib/constants/cms'
 import { useCurrency } from '#/lib/currency'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -175,5 +178,33 @@ describe('PublicLayout', () => {
 
     expect(screen.getByText('客室案内')).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('ja')
+  })
+
+  it('renders the Facebook social link in the footer and hides it when cleared or invalid', () => {
+    const { rerender } = render(
+      <PublicLayout contactSection={contactSection}>
+        <div>Body</div>
+      </PublicLayout>,
+    )
+
+    const fbLink = screen.getByRole('link', { name: /Follow us on Facebook/i })
+    expect(fbLink).toHaveAttribute('href', DEFAULT_FACEBOOK_URL)
+    expect(fbLink).toHaveAttribute('target', '_blank')
+
+    const clearedContactSection = contactSection
+      ? {
+          ...contactSection,
+          metadata: { ...contactSection.metadata, facebookUrl: '' },
+        }
+      : undefined
+    rerender(
+      <PublicLayout contactSection={clearedContactSection}>
+        <div>Body</div>
+      </PublicLayout>,
+    )
+
+    expect(
+      screen.queryByRole('link', { name: /Follow us on Facebook/i }),
+    ).not.toBeInTheDocument()
   })
 })

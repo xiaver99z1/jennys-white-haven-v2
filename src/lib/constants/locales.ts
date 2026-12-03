@@ -81,6 +81,7 @@ export interface TranslationDictionary {
     guestReviews: string
     googleMapAndDirections: string
     contactUs: string
+    followUsOnFacebook: string
     cookiePreferences: string
     staffPortal: string
   }
@@ -338,6 +339,10 @@ export interface TranslationDictionary {
     ferryDetailNote: string
     reservationPaymentTitle: string
     browseRooms: string
+    facebookLabel: string
+    facebookTitle: string
+    facebookNote: string
+    visitFacebook: string
   }
   chat: {
     onlineStatus: string
@@ -446,6 +451,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       guestReviews: 'Guest Reviews',
       googleMapAndDirections: 'Google Map & Directions',
       contactUs: 'Contact Us',
+      followUsOnFacebook: 'Follow us on Facebook',
       cookiePreferences: 'Cookie Preferences',
       staffPortal: 'Staff Portal',
     },
@@ -757,6 +763,11 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         'Arriving via Danao Port (Jomalia Shipping) or Cebu Pier 1 (OceanJet)? Share your ferry time when booking so we can help arrange a local multicab or motorbike transfer directly to the haven.',
       reservationPaymentTitle: 'Reservation & Payment Details',
       browseRooms: 'Browse Rooms',
+      facebookLabel: 'Facebook',
+      facebookTitle: "Jenny's White Haven on Facebook",
+      facebookNote:
+        'Message us directly, follow island updates, and browse guest photos.',
+      visitFacebook: 'Visit Facebook Page',
     },
     chat: {
       onlineStatus: "We're Online · Replies in a few minutes",
@@ -927,6 +938,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       guestReviews: '투숙객 후기',
       googleMapAndDirections: '구글 지도 및 오시는 길',
       contactUs: '문의하기',
+      followUsOnFacebook: 'Facebook 페이지 방문',
       cookiePreferences: '쿠키 설정',
       staffPortal: '직원 전용 포털',
     },
@@ -1235,6 +1247,11 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         '다나오 항구(Jomalia Shipping) 또는 세부 피어 1(OceanJet)을 이용하시나요? 예약 시 페리 도착 시간을 알려주시면 콘수엘로/포로 항구 픽업 차량 연결을 도와드립니다.',
       reservationPaymentTitle: '예약 및 결제 안내',
       browseRooms: '객실 둘러보기',
+      facebookLabel: 'Facebook',
+      facebookTitle: "Jenny's White Haven 공식 Facebook",
+      facebookNote:
+        '실시간 문의, 리조트 소식 및 최신 사진을 Facebook에서 확인하세요.',
+      visitFacebook: 'Facebook 방문하기',
     },
     chat: {
       onlineStatus: '상담 가능 · 몇 분 내 빠른 답변',
@@ -1406,6 +1423,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       guestReviews: '宿泊者の口コミ',
       googleMapAndDirections: 'Google マップ・アクセス',
       contactUs: 'お問い合わせ',
+      followUsOnFacebook: 'Facebook ページを見る',
       cookiePreferences: 'Cookie設定',
       staffPortal: 'スタッフポータル',
     },
@@ -1715,6 +1733,11 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         'ダナオ港（Jomalia Shipping）またはセブ第1埠頭（OceanJet）からお越しですか？ご予約時にフェリーの到着時刻をお知らせいただければ、コンスエロ港・ポロ港からの送迎手配をお手伝いいたします。',
       reservationPaymentTitle: 'ご予約・お支払いについて',
       browseRooms: '客室を見る',
+      facebookLabel: 'Facebook',
+      facebookTitle: "Jenny's White Haven 公式 Facebook",
+      facebookNote:
+        '最新のお知らせや写真、ダイレクトメッセージは Facebook ページからどうぞ。',
+      visitFacebook: 'Facebook を見る',
     },
     chat: {
       onlineStatus: 'オンライン · 数分以内に返信いたします',
