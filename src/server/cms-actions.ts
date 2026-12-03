@@ -6,15 +6,18 @@ import { requirePermission } from '#/lib/require-permission'
 import {
   DEFAULT_CMS_SECTIONS,
   getSpotImages,
+  parseAboutConfig,
   parseFeaturedGalleryFlags,
   parseHeroConfig,
   parseImageCaptions,
   parseTouristSpots,
   resolveBrandLogos,
+  serializeAboutConfig,
   serializeFeaturedGalleryFlags,
   serializeHeroConfig,
   serializeImageCaptions,
   serializeTouristSpots,
+  splitAboutParagraphs,
 } from '#/lib/constants/cms'
 import {
   extractObjectKey,
@@ -374,6 +377,16 @@ export const upsertCmsSectionHandler = createServerOnlyFn(
         }
       })
       cleanMeta.spotsJson = serializeTouristSpots(normalizedSpots)
+    }
+
+    if (data.key === 'about') {
+      const paragraphs = splitAboutParagraphs(data.body ?? '')
+      cleanMeta.aboutConfigJson = serializeAboutConfig(
+        parseAboutConfig(cleanMeta.aboutConfigJson, {
+          totalParagraphs: paragraphs.length,
+        }),
+      )
+      cleanImages = cleanImages.slice(0, 1)
     }
 
     if (data.key === 'branding') {

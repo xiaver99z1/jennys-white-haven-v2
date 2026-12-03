@@ -69,6 +69,8 @@ function PublicRoomsPage() {
   const contact = sections.find((s) => s.key === 'contact')
   const branding = sections.find((s) => s.key === 'branding')
   const roomsSection = sections.find((s) => s.key === 'rooms')
+  const showExploreLink = sections.some((s) => s.key === 'explore')
+  const showAboutLink = sections.some((s) => s.key === 'about')
 
   const [checkIn, setCheckIn] = useState(search.checkIn ?? '')
   const [checkOut, setCheckOut] = useState(search.checkOut ?? '')
@@ -105,7 +107,12 @@ function PublicRoomsPage() {
   }
 
   return (
-    <PublicLayout contactSection={contact} brandingSection={branding}>
+    <PublicLayout
+      contactSection={contact}
+      brandingSection={branding}
+      showExploreLink={showExploreLink}
+      showAboutLink={showAboutLink}
+    >
       <section className="max-w-7xl mx-auto px-6 lg:px-10 py-16 space-y-10">
         {/* Heading */}
         <div className="max-w-2xl space-y-3">

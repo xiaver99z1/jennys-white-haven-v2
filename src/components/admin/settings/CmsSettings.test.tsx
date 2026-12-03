@@ -280,4 +280,41 @@ describe('CmsSettings', () => {
       )
     })
   })
+
+  it('renders AboutSectionEditor with draggable layout preview and /about link', async () => {
+    const aboutDefault = DEFAULT_CMS_SECTIONS.find((s) => s.key === 'about')!
+    mockUpsertCmsSection.mockResolvedValue({
+      success: true,
+      section: aboutDefault,
+    })
+
+    render(<CmsSettings initialSections={DEFAULT_CMS_SECTIONS} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /About Us/i }))
+
+    expect(
+      screen.getByRole('link', { name: /Preview About Page/i }),
+    ).toHaveAttribute('href', '/about')
+    expect(
+      screen.getByRole('region', {
+        name: /Interactive About Us layout preview/i,
+      }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Left of Text' }))
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }))
+
+    await waitFor(() => {
+      expect(mockUpsertCmsSection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            key: 'about',
+            metadata: expect.objectContaining({
+              aboutConfigJson: expect.stringContaining('"placement":"left"'),
+            }),
+          }),
+        }),
+      )
+    })
+  })
 })

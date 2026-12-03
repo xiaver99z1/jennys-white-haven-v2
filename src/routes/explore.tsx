@@ -22,6 +22,7 @@ export const Route = createFileRoute('/explore')({
 function ExploreCamotesPage() {
   const { sections } = Route.useLoaderData()
   const exploreSection = sections.find((s) => s.key === 'explore')
+  const aboutSection = sections.find((s) => s.key === 'about')
   const contactSection = sections.find((s) => s.key === 'contact')
   const brandingSection = sections.find((s) => s.key === 'branding')
 
@@ -30,6 +31,7 @@ function ExploreCamotesPage() {
       contactSection={contactSection}
       brandingSection={brandingSection}
       showExploreLink={Boolean(exploreSection)}
+      showAboutLink={Boolean(aboutSection)}
     >
       <ExploreGuideView exploreSection={exploreSection} />
     </PublicLayout>

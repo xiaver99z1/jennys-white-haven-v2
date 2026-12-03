@@ -28,12 +28,14 @@ function PublicReviewsPage() {
   const contactSection = sections.find((s) => s.key === 'contact')
   const brandingSection = sections.find((s) => s.key === 'branding')
   const showExploreLink = sections.some((s) => s.key === 'explore')
+  const showAboutLink = sections.some((s) => s.key === 'about')
 
   return (
     <PublicLayout
       contactSection={contactSection}
       brandingSection={brandingSection}
       showExploreLink={showExploreLink}
+      showAboutLink={showAboutLink}
     >
       <ReviewsPageView summary={summary} />
     </PublicLayout>

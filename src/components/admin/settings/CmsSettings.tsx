@@ -21,14 +21,17 @@ import {
 import {
   CMS_SECTION_META,
   MAX_HOME_FEATURED_GALLERY_PHOTOS,
+  parseAboutConfig,
   parseFeaturedGalleryFlags,
   parseHeroConfig,
   parseImageCaptions,
   parseTouristSpots,
+  serializeAboutConfig,
   serializeFeaturedGalleryFlags,
   serializeHeroConfig,
   serializeImageCaptions,
   serializeTouristSpots,
+  splitAboutParagraphs,
 } from '#/lib/constants/cms'
 import { formatShortDate, getErrorMessage } from '#/lib/formatters'
 import {
@@ -38,6 +41,7 @@ import {
 import { resetCmsSection, upsertCmsSection } from '#/server/cms-actions'
 import { uploadAvatar } from '#/server/upload'
 import { ConfirmModal } from '#/components/common/ConfirmModal'
+import { AboutSectionEditor } from '#/components/admin/settings/AboutSectionEditor'
 import { BrandLogosEditor } from '#/components/admin/settings/BrandLogosEditor'
 import { HeroCarouselEditor } from '#/components/admin/settings/HeroCarouselEditor'
 import { TouristSpotsEditor } from '#/components/admin/settings/TouristSpotsEditor'
@@ -77,8 +81,12 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
   const [sectionUploadCount, setSectionUploadCount] = useState(0)
   const [isSpotUploading, setIsSpotUploading] = useState(false)
   const [isHeroUploading, setIsHeroUploading] = useState(false)
+  const [isAboutUploading, setIsAboutUploading] = useState(false)
   const isUploading =
-    sectionUploadCount > 0 || isSpotUploading || isHeroUploading
+    sectionUploadCount > 0 ||
+    isSpotUploading ||
+    isHeroUploading ||
+    isAboutUploading
   const [isSaving, setIsSaving] = useState(false)
   const [isResetting, setIsResetting] = useState(false)
   const [confirmResetOpen, setConfirmResetOpen] = useState(false)
@@ -423,7 +431,9 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
                 ? '/explore'
                 : current.key === 'gallery'
                   ? '/gallery'
-                  : '/'
+                  : current.key === 'about'
+                    ? '/about'
+                    : '/'
             }
             target="_blank"
             rel="noreferrer"
@@ -434,7 +444,9 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
               ? 'Preview Explore Page'
               : current.key === 'gallery'
                 ? 'Preview Gallery Page'
-                : 'Preview Public Site'}
+                : current.key === 'about'
+                  ? 'Preview About Page'
+                  : 'Preview Public Site'}
           </a>
         </div>
       </div>
@@ -573,7 +585,7 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
               </div>
             )}
 
-            {/* Brand Logos Editor or Hero Carousel Visual Editor */}
+            {/* Brand Logos Editor, Hero Carousel Visual Editor, or About Us Layout Editor */}
             {current.key === 'branding' ? (
               <BrandLogosEditor
                 metadata={metadata}
@@ -581,6 +593,54 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
                 onChange={setMetadata}
                 onError={setError}
                 onUploadingChange={setIsHeroUploading}
+              />
+            ) : current.key === 'about' ? (
+              <AboutSectionEditor
+                title={title}
+                subtitle={subtitle}
+                body={body}
+                ctaLabel={ctaLabel}
+                ctaHref={ctaHref}
+                imageUrl={images[0] ?? ''}
+                eyebrow={metadata.eyebrow || ''}
+                quote={metadata.quote || ''}
+                config={parseAboutConfig(metadata.aboutConfigJson, {
+                  totalParagraphs: splitAboutParagraphs(body).length,
+                  preserveDrafts: true,
+                })}
+                disabled={isSaving || isResetting}
+                onTitleChange={setTitle}
+                onSubtitleChange={setSubtitle}
+                onBodyChange={setBody}
+                onCtaLabelChange={setCtaLabel}
+                onCtaHrefChange={setCtaHref}
+                onImageChange={(url) => setImages(url ? [url] : [])}
+                onEyebrowChange={(val) =>
+                  setMetadata((prev) => ({ ...prev, eyebrow: val }))
+                }
+                onQuoteChange={(val) =>
+                  setMetadata((prev) => ({ ...prev, quote: val }))
+                }
+                onConfigChange={(updater) =>
+                  setMetadata((prev) => {
+                    const total = splitAboutParagraphs(body).length
+                    const currentConfig = parseAboutConfig(
+                      prev.aboutConfigJson,
+                      {
+                        totalParagraphs: total,
+                        preserveDrafts: true,
+                      },
+                    )
+                    return {
+                      ...prev,
+                      aboutConfigJson: serializeAboutConfig(
+                        updater(currentConfig),
+                      ),
+                    }
+                  })
+                }
+                onError={setError}
+                onUploadingChange={setIsAboutUploading}
               />
             ) : current.key === 'hero' ? (
               <HeroCarouselEditor

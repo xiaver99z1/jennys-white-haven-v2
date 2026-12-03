@@ -30,6 +30,7 @@ export function getCmsUploadPreset(
     case 'story':
     case 'amenities':
     case 'explore':
+    case 'about':
       return IMAGE_UPLOAD_PRESETS.editorial
     case 'gallery':
     case 'rooms':

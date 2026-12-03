@@ -49,6 +49,8 @@ export interface TranslationDictionary {
     bookingStatus: string
     more: string
     morePagesLabel: string
+    aboutUs: string
+    aboutUsDesc: string
     photoGallery: string
     photoGalleryDesc: string
     guestReviews: string
@@ -71,6 +73,7 @@ export interface TranslationDictionary {
     checkIn: string
     checkOut: string
     guestServices: string
+    aboutUs: string
     browseRoomsAndRates: string
     camotesIslandGuide: string
     checkBookingStatus: string
@@ -140,6 +143,7 @@ export interface TranslationDictionary {
     pauseSlideshow: string
     heroSlidesLabel: string
     goToSlide: (slideNumber: number) => string
+    readOurStory: string
   }
   roomsPage: {
     eyebrow: string
@@ -275,6 +279,17 @@ export interface TranslationDictionary {
     returnToQuiet: string
     bookDirectDesc: string
   }
+  about: {
+    eyebrow: string
+    unavailableTitle: string
+    unavailableDesc: string
+    returnToSanctuary: string
+    defaultTitle: string
+    hospitalityHeading: string
+    hospitalityDesc: string
+    browseRooms: string
+    checkAvailability: string
+  }
   gallery: {
     eyebrow: string
     unavailableTitle: string
@@ -397,6 +412,8 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       bookingStatus: 'Booking Status',
       more: 'More',
       morePagesLabel: 'More pages',
+      aboutUs: 'About Us',
+      aboutUsDesc: 'Our story, island ethos & hospitality',
       photoGallery: 'Photo Gallery',
       photoGalleryDesc: 'Spaces & daily life at the haven',
       guestReviews: 'Guest Reviews',
@@ -421,6 +438,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       checkIn: 'Check-in',
       checkOut: 'Check-out',
       guestServices: 'Guest Services',
+      aboutUs: 'About Us',
       browseRoomsAndRates: 'Browse Rooms & Rates',
       camotesIslandGuide: 'Camotes Island Guide',
       checkBookingStatus: 'Check Booking Status',
@@ -517,6 +535,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       pauseSlideshow: 'Pause hero slideshow',
       heroSlidesLabel: 'Hero slides',
       goToSlide: (n) => `Go to slide ${n}`,
+      readOurStory: 'Read Our Story',
     },
     roomsPage: {
       eyebrow: 'Accommodations',
@@ -667,6 +686,19 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       returnToQuiet: 'Return to coastal quiet after your island adventure.',
       bookDirectDesc:
         'Book your room directly with us and let our local team help plan your Camotes Island itinerary.',
+    },
+    about: {
+      eyebrow: 'About Us · Camotes Island',
+      unavailableTitle: 'About Us Page Unavailable',
+      unavailableDesc:
+        'Our story page is currently hidden while we update details about our island sanctuary. Explore our rooms or reach out to our team anytime.',
+      returnToSanctuary: 'Return to Sanctuary',
+      defaultTitle: 'A quiet island sanctuary shaped by Filipino warmth.',
+      hospitalityHeading: "Unhurried Hospitality on Camotes Island",
+      hospitalityDesc:
+        'Rooms-only tranquility designed around natural light, honest comforts, and personal island guidance from arrival to departure.',
+      browseRooms: 'Explore Our Rooms',
+      checkAvailability: 'Check Availability',
     },
     gallery: {
       eyebrow: 'Atmosphere',
@@ -861,6 +893,8 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       bookingStatus: '예약 조회',
       more: '더보기',
       morePagesLabel: '추가 메뉴',
+      aboutUs: '소개 (About Us)',
+      aboutUsDesc: '우리의 이야기, 철학 및 호스피탈리티',
       photoGallery: '포토 갤러리',
       photoGalleryDesc: '리조트 공간과 섬의 일상 풍경',
       guestReviews: '투숙객 후기',
@@ -885,6 +919,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       checkIn: '체크인',
       checkOut: '체크아웃',
       guestServices: '게스트 서비스',
+      aboutUs: '소개 (About Us)',
       browseRoomsAndRates: '객실 및 요금 보기',
       camotesIslandGuide: '카모테스 섬 가이드',
       checkBookingStatus: '예약 상태 확인',
@@ -979,6 +1014,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       pauseSlideshow: '슬라이드쇼 일시정지',
       heroSlidesLabel: '메인 슬라이드 목록',
       goToSlide: (n) => `${n}번 슬라이드로 이동`,
+      readOurStory: '브랜드 스토리 보기',
     },
     roomsPage: {
       eyebrow: '객실 안내',
@@ -1128,6 +1164,19 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       returnToQuiet: '섬 투어 후 고요한 해변 안식처에서 휴식하세요.',
       bookDirectDesc:
         '공식 웹사이트에서 직접 객실을 예약하시면 현지 팀이 카모테스 섬 여행 일정을 친절히 도와드립니다.',
+    },
+    about: {
+      eyebrow: '소개 · 카모테스 섬',
+      unavailableTitle: '소개 페이지 준비 중',
+      unavailableDesc:
+        '더 나은 브랜드 이야기를 전해드리기 위해 소개 페이지를 업데이트하고 있습니다. 객실 페이지를 둘러보시거나 언제든 문의해 주세요.',
+      returnToSanctuary: '홈으로 돌아가기',
+      defaultTitle: '필리핀의 따뜻한 환대가 깃든 고요한 섬의 안식처.',
+      hospitalityHeading: '카모테스 섬의 여유로운 호스피탈리티',
+      hospitalityDesc:
+        '자연광과 정갈한 편안함, 도착부터 출발까지 함께하는 현지 팀의 세심한 안내가 어우러진 프라이빗 스테이케이션 공간입니다.',
+      browseRooms: '객실 둘러보기',
+      checkAvailability: '객실 조회',
     },
     gallery: {
       eyebrow: '리조트 무드',
@@ -1323,6 +1372,8 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       bookingStatus: '予約確認',
       more: 'その他',
       morePagesLabel: 'その他のページ',
+      aboutUs: '私たちについて',
+      aboutUsDesc: '宿の物語、島への想いとホスピタリティ',
       photoGallery: 'フォトギャラリー',
       photoGalleryDesc: 'リゾートの空間と島の穏やかな日常',
       guestReviews: '宿泊者の口コミ',
@@ -1347,6 +1398,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       checkIn: 'チェックイン',
       checkOut: 'チェックアウト',
       guestServices: 'ゲストサービス',
+      aboutUs: '私たちについて',
       browseRoomsAndRates: '客室・料金一覧',
       camotesIslandGuide: 'カモテス島観光ガイド',
       checkBookingStatus: '予約状況の確認',
@@ -1442,6 +1494,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       pauseSlideshow: 'スライドショーを一時停止',
       heroSlidesLabel: 'ヒーロースライド一覧',
       goToSlide: (n) => `スライド${n}へ移動`,
+      readOurStory: 'ストーリーを読む',
     },
     roomsPage: {
       eyebrow: 'ご宿泊・客室',
@@ -1591,6 +1644,19 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       returnToQuiet: '島めぐりの後は、海辺の静かな隠れ家でひと休みを。',
       bookDirectDesc:
         '公式サイトから直接ご予約いただくと、現地スタッフがカモテス島での観光プラン作りをお手伝いいたします。',
+    },
+    about: {
+      eyebrow: '私たちについて · カモテス島',
+      unavailableTitle: '紹介ページは現在準備中です',
+      unavailableDesc:
+        '当宿のストーリーやコンセプトを充実させるため、ページを更新しております。客室一覧をご覧いただくか、お気軽にお問い合わせください。',
+      returnToSanctuary: 'トップページへ戻る',
+      defaultTitle: 'フィリピンの温かなおもてなしが息づく、静かな島の隠れ家。',
+      hospitalityHeading: 'カモテス島での穏やかなホスピタリティ',
+      hospitalityDesc:
+        '柔らかな自然光と心地よい快適さ、ご到着からご出発まで寄り添う現地チームのきめ細やかなご案内でお迎えします。',
+      browseRooms: '客室を見る',
+      checkAvailability: '空室を検索',
     },
     gallery: {
       eyebrow: 'ギャラリー',
