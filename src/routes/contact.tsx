@@ -10,6 +10,8 @@ import {
   Ship,
 } from 'lucide-react'
 import { PublicLayout } from '#/components/public/PublicLayout'
+import { FacebookIcon } from '#/components/common/SocialIcons'
+import { resolveSafeFacebookUrl } from '#/lib/constants/cms'
 import { useI18n } from '#/lib/i18n'
 import { buildPublicSeoHead } from '#/lib/constants/seo'
 import { getPublicCmsSections } from '#/server/cms-actions'
@@ -90,6 +92,7 @@ function ContactAndMapPage() {
   const mapDirectionsUrl = resolveSafeGoogleMapsDirectionsUrl(
     meta.mapDirectionsUrl,
   )
+  const facebookUrl = resolveSafeFacebookUrl(meta.facebookUrl)
 
   return (
     <PublicLayout
@@ -191,6 +194,37 @@ function ContactAndMapPage() {
             </div>
           </div>
         </div>
+
+        {facebookUrl && (
+          <div className="mt-5 bg-white rounded-3xl border border-stone-200/80 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+            <div className="flex items-start sm:items-center gap-4">
+              <div className="w-10 h-10 rounded-2xl bg-[#F3EFE7] text-[#1877F2] flex items-center justify-center shrink-0">
+                <FacebookIcon className="w-5 h-5" />
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[11px] uppercase tracking-[0.22em] text-stone-500 font-semibold">
+                  {t.contactPage.facebookLabel}
+                </p>
+                <p className="text-sm font-medium text-stone-900">
+                  {t.contactPage.facebookTitle}
+                </p>
+                <p className="text-xs text-stone-500">
+                  {t.contactPage.facebookNote}
+                </p>
+              </div>
+            </div>
+            <a
+              href={facebookUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-stone-900 text-[#FAF8F4] text-xs uppercase tracking-[0.16em] font-semibold hover:bg-amber-900 transition self-start sm:self-auto shrink-0"
+            >
+              <FacebookIcon className="w-3.5 h-3.5" />
+              {t.contactPage.visitFacebook}
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        )}
       </section>
 
       {/* Google Map Section */}

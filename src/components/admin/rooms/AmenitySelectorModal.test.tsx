@@ -100,4 +100,24 @@ describe('AmenitySelectorModal', () => {
     expect(defaultProps.onClose).toHaveBeenCalledTimes(1)
     expect(defaultProps.onSave).not.toHaveBeenCalled()
   })
+
+  it('deduplicates legacy alias amenities on open and apply, and clears all selections with Clear All', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(
+      <AmenitySelectorModal
+        {...defaultProps}
+        selectedAmenities={['Area rugs', 'Area rug', 'Extra bed pillows', 'Wi-Fi']}
+        onSave={onSave}
+      />,
+    )
+
+    expect(screen.getByText(/3 selected/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /apply amenities/i }))
+    expect(onSave).toHaveBeenCalledWith(['Area rug', 'Extra pillows', 'Wi-Fi'])
+
+    await user.click(screen.getByRole('button', { name: /clear all/i }))
+    expect(screen.getByText(/0 selected/i)).toBeInTheDocument()
+  })
 })

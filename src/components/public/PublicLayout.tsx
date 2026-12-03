@@ -11,9 +11,13 @@ import {
   Star,
   X,
 } from 'lucide-react'
-import { resolveBrandLogos } from '#/lib/constants/cms'
+import {
+  resolveBrandLogos,
+  resolveSafeFacebookUrl,
+} from '#/lib/constants/cms'
 import { CurrencyContext, CurrencyProvider } from '#/lib/currency'
 import { I18nContext, I18nProvider, useI18n } from '#/lib/i18n'
+import { FacebookIcon } from '#/components/common/SocialIcons'
 import { AnalyticsTracker } from '#/components/public/AnalyticsTracker'
 import { CookieConsentCenter } from '#/components/public/CookieConsentCenter'
 import { CurrencySelector } from '#/components/public/CurrencySelector'
@@ -48,6 +52,7 @@ function PublicLayoutInner({
   const cookieTriggerRef = useRef<HTMLElement | null>(null)
   const footerCookieBtnRef = useRef<HTMLButtonElement>(null)
   const meta = contactSection?.metadata ?? {}
+  const facebookUrl = resolveSafeFacebookUrl(meta.facebookUrl)
 
   function clearMoreCloseTimer() {
     if (moreCloseTimerRef.current !== null) {
@@ -561,6 +566,21 @@ function PublicLayoutInner({
                 {t.footer.checkIn} {meta.checkInTime || '2:00 PM'} ·{' '}
                 {t.footer.checkOut} {meta.checkOutTime || '12:00 PM'}
               </p>
+            )}
+            {facebookUrl && (
+              <div className="pt-1.5">
+                <a
+                  href={facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 hover:text-amber-900 transition group"
+                >
+                  <span className="w-7 h-7 rounded-full border border-stone-300/80 bg-[#FAF8F4] flex items-center justify-center text-[#1877F2] group-hover:border-amber-800/40 group-hover:bg-white transition">
+                    <FacebookIcon className="w-3.5 h-3.5" />
+                  </span>
+                  <span>{t.footer.followUsOnFacebook}</span>
+                </a>
+              </div>
             )}
           </div>
 

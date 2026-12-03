@@ -20,6 +20,35 @@ import {
 export const DEFAULT_ADMIN_ICON_LOGO = '/logo.png'
 export const DEFAULT_ADMIN_AUTH_LOGO = '/admin-login-logo.png'
 export const DEFAULT_PUBLIC_BRAND_LOGO = '/brand-logo.png'
+export const DEFAULT_FACEBOOK_URL =
+  'https://www.facebook.com/profile.php?id=61573592771682'
+
+const ALLOWED_FACEBOOK_HOSTS = new Set([
+  'facebook.com',
+  'www.facebook.com',
+  'm.facebook.com',
+  'fb.com',
+  'www.fb.com',
+  'fb.me',
+])
+
+/**
+ * Validates a CMS-configured Facebook URL (`https:` on official Facebook domains).
+ * Returns `DEFAULT_FACEBOOK_URL` when unset (`undefined`), or `null` when explicitly cleared or invalid.
+ */
+export function resolveSafeFacebookUrl(raw?: string): string | null {
+  if (raw === undefined) return DEFAULT_FACEBOOK_URL
+  const candidate = raw.trim()
+  if (!candidate) return null
+  try {
+    const parsed = new URL(candidate)
+    if (parsed.protocol !== 'https:') return null
+    const host = parsed.hostname.toLowerCase()
+    return ALLOWED_FACEBOOK_HOSTS.has(host) ? parsed.toString() : null
+  } catch {
+    return null
+  }
+}
 
 export function resolveBrandLogos(
   brandingSection?: Pick<CmsSectionData, 'metadata'> | null,
@@ -794,6 +823,11 @@ export const CMS_SECTION_META: Record<
         placeholder: 'stay@jennyswhitehaven.com',
       },
       {
+        key: 'facebookUrl',
+        label: 'Facebook Page URL',
+        placeholder: DEFAULT_FACEBOOK_URL,
+      },
+      {
         key: 'checkInTime',
         label: 'Check-In Time',
         placeholder: '2:00 PM',
@@ -952,6 +986,7 @@ export const DEFAULT_CMS_SECTIONS: CmsSectionData[] = [
       address: 'Santiago Bay, San Francisco, Camotes Island, Cebu',
       phone: '+63 917 000 0000',
       email: 'stay@jennyswhitehaven.com',
+      facebookUrl: DEFAULT_FACEBOOK_URL,
       checkInTime: '2:00 PM',
       checkOutTime: '12:00 PM',
       paymentInfo:

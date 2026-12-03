@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react' // 👈 1. Import useEffect
+import { useState, useEffect } from 'react'
 import { X, Check, Search, Sparkles } from 'lucide-react'
-import { RESORT_AMENITY_CATEGORIES } from '#/lib/constants/rooms'
+import {
+  RESORT_AMENITY_CATEGORIES,
+  normalizeAmenitiesList,
+} from '#/lib/constants/rooms'
 
 interface AmenitySelectorModalProps {
   isOpen: boolean
@@ -15,13 +18,14 @@ export function AmenitySelectorModal({
   selectedAmenities,
   onSave,
 }: AmenitySelectorModalProps) {
-  const [tempSelected, setTempSelected] = useState<string[]>(selectedAmenities)
+  const [tempSelected, setTempSelected] = useState<string[]>(() =>
+    normalizeAmenitiesList(selectedAmenities),
+  )
   const [searchQuery, setSearchQuery] = useState('')
 
-  // 👈 2. Add this useEffect to sync selected amenities whenever the modal opens
   useEffect(() => {
     if (isOpen) {
-      setTempSelected(selectedAmenities)
+      setTempSelected(normalizeAmenitiesList(selectedAmenities))
       setSearchQuery('')
     }
   }, [isOpen, selectedAmenities])
@@ -46,7 +50,7 @@ export function AmenitySelectorModal({
   }
 
   const handleApply = () => {
-    onSave(tempSelected)
+    onSave(normalizeAmenitiesList(tempSelected))
     onClose()
   }
 
@@ -162,13 +166,24 @@ export function AmenitySelectorModal({
         </div>
 
         {/* Sticky Footer */}
-        <div className="flex items-center justify-between p-4 border-t border-stone-100 bg-stone-50/50 shrink-0">
-          <div className="text-xs text-stone-600 font-medium">
-            Total Selected:{' '}
-            <span className="font-bold text-amber-900">
-              {tempSelected.length}
-            </span>{' '}
-            amenities
+        <div className="flex flex-wrap items-center justify-between gap-2 p-4 border-t border-stone-100 bg-stone-50/50 shrink-0">
+          <div className="flex items-center gap-3 text-xs text-stone-600 font-medium">
+            <span>
+              Total Selected:{' '}
+              <span className="font-bold text-amber-900">
+                {tempSelected.length}
+              </span>{' '}
+              amenities
+            </span>
+            {tempSelected.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setTempSelected([])}
+                className="text-[11px] font-semibold text-stone-500 hover:text-rose-700 underline underline-offset-2 cursor-pointer transition"
+              >
+                Clear All
+              </button>
+            )}
           </div>
           <div className="flex gap-2">
             <button

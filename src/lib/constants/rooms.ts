@@ -384,6 +384,116 @@ export function resolveAvailablePaymentOptions(
   return ['BALANCE']
 }
 
+export const LAST_SAVED_ROOM_AMENITIES_STORAGE_KEY = 'jwh_last_room_amenities'
+
+export const DEFAULT_ROOM_AMENITIES: readonly string[] = [
+  'Wi-Fi',
+  'Air conditioning / heating',
+  'Towels (bath, hand, face)',
+] as const
+
+const AMENITY_LEGACY_ALIASES: ReadonlyMap<string, string> = new Map([
+  ['rice cooker', 'Rice cooker'],
+  ['area rugs', 'Area rug'],
+  ['extra bed pillows', 'Extra pillows'],
+  ['basic cleaning supplies', 'Cleaning supplies'],
+  ['wooden sofa / wooden seating', 'Wooden sofa / seating'],
+  ['dining table and chairs', 'Dining table and chairs'],
+  ['flat screen tv', 'Flat-screen TV'],
+  ['trash / recycling bins', 'Outdoor trash & recycling bins'],
+  ['bbq grill (if applicable)', 'BBQ grill'],
+  ['table', 'Outdoor dining table'],
+  ['shoes off mat', 'Shoes-off mat'],
+  ['air conditioning', 'Air conditioning / heating'],
+  ['free wi-fi', 'Wi-Fi'],
+])
+
+let canonicalAmenityByLowerCache: ReadonlyMap<string, string> | null = null
+
+function getCanonicalAmenityByLower(): ReadonlyMap<string, string> {
+  if (!canonicalAmenityByLowerCache) {
+    canonicalAmenityByLowerCache = new Map(
+      RESORT_AMENITY_CATEGORIES.flatMap((group) =>
+        group.items.map((item) => [item.toLowerCase(), item] as const),
+      ),
+    )
+  }
+  return canonicalAmenityByLowerCache
+}
+
+/**
+ * Normalizes legacy amenity aliases, resolves canonical category casing, and
+ * removes exact/case-insensitive duplicates while preserving order.
+ */
+export function normalizeAmenitiesList(items: readonly string[]): string[] {
+  const canonicalByLower = getCanonicalAmenityByLower()
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const raw of items) {
+    const trimmed = raw.trim()
+    if (!trimmed) continue
+    const lower = trimmed.toLowerCase()
+    const canonical =
+      AMENITY_LEGACY_ALIASES.get(lower) ??
+      canonicalByLower.get(lower) ??
+      trimmed
+    const dedupeKey = canonical.toLowerCase()
+    if (seen.has(dedupeKey)) continue
+    seen.add(dedupeKey)
+    result.push(canonical)
+  }
+  return result
+}
+
+export function hasSavedRoomAmenities(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    const raw = window.localStorage.getItem(
+      LAST_SAVED_ROOM_AMENITIES_STORAGE_KEY,
+    )
+    if (raw === null) return false
+    return Array.isArray(JSON.parse(raw))
+  } catch {
+    return false
+  }
+}
+
+export function loadLastSavedRoomAmenities(): string[] {
+  if (typeof window === 'undefined') {
+    return [...DEFAULT_ROOM_AMENITIES]
+  }
+  try {
+    const raw = window.localStorage.getItem(
+      LAST_SAVED_ROOM_AMENITIES_STORAGE_KEY,
+    )
+    if (raw === null) {
+      return [...DEFAULT_ROOM_AMENITIES]
+    }
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) {
+      return [...DEFAULT_ROOM_AMENITIES]
+    }
+    return normalizeAmenitiesList(
+      parsed.filter((item): item is string => typeof item === 'string'),
+    )
+  } catch {
+    return [...DEFAULT_ROOM_AMENITIES]
+  }
+}
+
+export function saveLastRoomAmenities(amenities: readonly string[]): void {
+  if (typeof window === 'undefined') return
+  try {
+    const cleaned = normalizeAmenitiesList(amenities)
+    window.localStorage.setItem(
+      LAST_SAVED_ROOM_AMENITIES_STORAGE_KEY,
+      JSON.stringify(cleaned),
+    )
+  } catch {
+    // Ignore storage quota or private-mode access errors
+  }
+}
+
 export const RESORT_AMENITY_PRESETS: readonly string[] = [
   'Queen Bed',
   'King Bed',
@@ -410,27 +520,29 @@ export const INITIAL_ROOM_FORM_STATE = {
   pricePerNight: 3500,
   status: 'AVAILABLE' as RoomStatus,
   amenityInput: '',
-  amenities: ['Wi-Fi', 'Air Conditioning', 'Hot Shower'] as string[],
+  amenities: [...DEFAULT_ROOM_AMENITIES] as string[],
 }
 
 export const RESORT_AMENITY_CATEGORIES: readonly AmenityCategory[] = [
   {
-    category: 'Bathroom',
-    headerBg: 'bg-teal-700 text-white',
-    borderColor: 'border-teal-200',
+    category: 'Essentials',
+    headerBg: 'bg-amber-700 text-white',
+    borderColor: 'border-amber-200',
     items: [
-      'Towels (bath, hand, face)',
-      'Washcloths',
-      'Hand soap',
-      'Body wash / soap',
-      'Shampoo',
-      'Conditioner',
-      'Toilet paper',
-      'Toilet brush',
-      'Hair dryer',
-      'Bath mat',
+      'Wi-Fi',
+      'Air conditioning / heating',
+      'Lockbox or smart lock',
       'Trash can',
+      'Trash bags',
       'Cleaning supplies',
+      'Laundry detergent',
+      'First aid kit',
+      'Fire extinguisher',
+      'Smoke detector',
+      'Carbon monoxide detector',
+      'Flashlight',
+      'Extra batteries',
+      'House rules guide',
     ],
   },
   {
@@ -439,18 +551,34 @@ export const RESORT_AMENITY_CATEGORIES: readonly AmenityCategory[] = [
     borderColor: 'border-rose-200',
     items: [
       'Bed with mattress',
-      'Pillows',
       'Bed sheets',
       'Blankets / duvet',
       'Extra blankets',
+      'Pillows',
+      'Extra pillows',
       'Nightstands',
       'Lamps',
-      'Hangers',
       'Closet or wardrobe',
+      'Hangers',
       'Iron',
-      'Area rug',
       'Ironing board',
-      'Extra bed pillows',
+    ],
+  },
+  {
+    category: 'Bathroom',
+    headerBg: 'bg-teal-700 text-white',
+    borderColor: 'border-teal-200',
+    items: [
+      'Towels (bath, hand, face)',
+      'Washcloths',
+      'Bath mat',
+      'Hand soap',
+      'Body wash / soap',
+      'Shampoo',
+      'Conditioner',
+      'Toilet paper',
+      'Toilet brush',
+      'Hair dryer',
     ],
   },
   {
@@ -462,17 +590,16 @@ export const RESORT_AMENITY_CATEGORIES: readonly AmenityCategory[] = [
       'Stove / cooktop',
       'Microwave',
       'Oven',
-      'Rice Cooker',
-      'Blender',
-      'Coffee maker',
+      'Rice cooker',
       'Electric kettle',
+      'Coffee maker',
       'Toaster',
+      'Blender',
       'Pots and pans',
       'Dishes and bowls',
       'Glasses and mugs',
       'Utensils and cutlery',
       'Basic cooking essentials (oil, salt, pepper)',
-      'Trash can',
     ],
   },
   {
@@ -480,40 +607,20 @@ export const RESORT_AMENITY_CATEGORIES: readonly AmenityCategory[] = [
     headerBg: 'bg-indigo-700 text-white',
     borderColor: 'border-indigo-200',
     items: [
-      'Wooden Sofa / Wooden Seating',
+      'Wooden sofa / seating',
       'Coffee table',
-      'Dining table and Chairs',
-      'Ceiling fan',
-      'Flat Screen TV',
-      'Audio mixer',
-      'Area rugs',
-      'Speaker cabinets',
-      'Karaoke',
-      'Extension cords',
-      'TV remote',
+      'Dining table and chairs',
+      'Area rug',
       'Throw blankets',
+      'Ceiling fan',
+      'Flat-screen TV',
+      'TV remote',
+      'Karaoke',
+      'Speaker cabinets',
+      'Audio mixer',
+      'Extension cords',
       'Books / games',
       'Decor',
-      'Extra pillows',
-    ],
-  },
-  {
-    category: 'Essentials',
-    headerBg: 'bg-amber-700 text-white',
-    borderColor: 'border-amber-200',
-    items: [
-      'Wi-Fi',
-      'Air conditioning / heating',
-      'First aid kit',
-      'Fire extinguisher',
-      'Smoke detector',
-      'Carbon monoxide detector',
-      'Flashlight',
-      'Extra batteries',
-      'Basic cleaning supplies',
-      'Laundry detergent',
-      'Trash bags',
-      'House rules guide',
     ],
   },
   {
@@ -522,16 +629,15 @@ export const RESORT_AMENITY_CATEGORIES: readonly AmenityCategory[] = [
     borderColor: 'border-emerald-200',
     items: [
       'Outdoor seating',
-      'Table',
+      'Outdoor dining table',
       'Outdoor lighting',
-      'BBQ grill (if applicable)',
-      'Trash / recycling bins',
-      'Welcome guide / manual',
-      'Lockbox or smart lock',
-      'Parking information',
-      'Local recommendations',
       'Umbrella',
-      'Shoes off mat',
+      'BBQ grill',
+      'Outdoor trash & recycling bins',
+      'Shoes-off mat',
+      'Parking information',
+      'Welcome guide / manual',
+      'Local recommendations',
     ],
   },
 ] as const
