@@ -75,6 +75,7 @@ describe('EditRoomModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    window.localStorage.clear()
     // Silence expected console.error logs during error-handling tests
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
   })
@@ -456,5 +457,31 @@ describe('EditRoomModal', () => {
     expect(
       screen.getByRole('button', { name: /save changes/i }),
     ).toBeDisabled()
+  })
+
+  it('persists normalized amenities to localStorage when edits are saved', async () => {
+    vi.mocked(updateRoom).mockResolvedValueOnce({ success: true } as any)
+
+    render(<EditRoomModal {...defaultProps} />)
+
+    // Trigger a change via amenity selection (from mock AmenitySelectorModal)
+    fireEvent.click(screen.getByRole('button', { name: /manage amenities/i }))
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Save Same Length Different Amenities',
+      }),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, Save Changes' }))
+
+    await waitFor(() => {
+      expect(updateRoom).toHaveBeenCalledTimes(1)
+    })
+
+    const saved = JSON.parse(
+      window.localStorage.getItem('jwh_last_room_amenities') || '[]',
+    )
+    expect(saved.length).toBeGreaterThan(0)
   })
 })

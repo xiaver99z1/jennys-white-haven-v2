@@ -29,15 +29,15 @@
 - `src/lib/constants/` — centralized domain constants, presets, and validators
   - `auth.ts` — auth, token TTL, rate-limit, password complexity, and staff role constants & validators
   - `chat.ts` — live-chat presence windows, alert cooldowns, message page sizes, rate limits, polling intervals, and quick-reply presets
-  - `cms.ts` — default CMS sections, brand logos, hero carousel config, About Us layout config (`ABOUT_FLOAT_WIDTH_CLASSES`, `parseAboutConfig`, `serializeAboutConfig`, `splitAboutParagraphs`), gallery captions/featured flags, and Camotes tourist spot serializers
+  - `cms.ts` — default CMS sections, brand logos, social links (`DEFAULT_FACEBOOK_URL`, `resolveSafeFacebookUrl`), hero carousel config, About Us layout config (`ABOUT_FLOAT_WIDTH_CLASSES`, `parseAboutConfig`, `serializeAboutConfig`, `splitAboutParagraphs`), gallery captions/featured flags, and Camotes tourist spot serializers
   - `currencies.ts` — supported currencies (`PHP`, `USD`, `EUR`, `GBP`, `AUD`, `CAD`, `SGD`, `JPY`, `KRW`), fallback PHP rates, cache keys, and TTL
   - `labels.ts` — centralized UI labels (`ADMIN_LABELS`), review rating labels, and booking/payment/room/review/chat/role badge metadata
   - `locales.ts` — supported guest locales (`en`, `ko`, `ja`) and typed `TRANSLATIONS` dictionary
   - `media.ts` — shared public image & booking receipt MIME sets (`PUBLIC_IMAGE_MIME_TYPES`, `ALLOWED_PUBLIC_IMAGE_MIME_TYPES`, `ALLOWED_RECEIPT_MIME_TYPES`), `MAX_RECEIPT_FILE_BYTES`, and `normalizeMediaMimeType()`
   - `phone-countries.ts` — country calling codes (`PH +63`, `KR +82`, `JP +81`, `GB +44`, `US +1`, etc.), trunk-zero stripping rules, and national length bounds
-  - `rooms.ts` — room/booking/payment/amenity presets, blocked-date reason presets, extra-guest fee calculators/parsers, and `buildOccupiedBookedRanges()`
+  - `rooms.ts` — room/booking/payment/amenity presets (`RESORT_AMENITY_CATEGORIES`, `DEFAULT_ROOM_AMENITIES`, `normalizeAmenitiesList()`), `localStorage` saved-amenities persistence (`loadLastSavedRoomAmenities()`, `saveLastRoomAmenities()`, `hasSavedRoomAmenities()`), blocked-date reason presets, extra-guest fee calculators/parsers, and `buildOccupiedBookedRanges()`
   - `seo.ts` — canonical domain URLs (`https://www.jennyswhitehaven.com`), Open Graph / Twitter metadata builder (`buildPublicSeoHead`)
-- `src/components/common/` — reusable UI components (`AdminDataTable`, `AdminNavbar`, `AdminSidebar`, `ConfirmModal`, `EmptyState`, `ExtraGuestsCounterField`, `FormFieldError`, `NotFoundPage`, `Panel`, `PasswordChallengeModal`, `PasswordInput`, `PhoneNumberInput`, `StatCard`, `StatusBadge`)
+- `src/components/common/` — reusable UI components (`AdminDataTable`, `AdminNavbar`, `AdminSidebar`, `ConfirmModal`, `EmptyState`, `ExtraGuestsCounterField`, `FormFieldError`, `NotFoundPage`, `Panel`, `PasswordChallengeModal`, `PasswordInput`, `PhoneNumberInput`, `SocialIcons`, `StatCard`, `StatusBadge`)
 - `src/components/public/` — public visitor components (`PublicLayout`, `HeroCarouselSection`, `HeroRichTextContent`, `StayDateRangePicker`, `LanguageSelector`, `CurrencySelector`, `PublicChatWidget`, `PaymentProofUploadCard`, `ExploreGuideView`, `AboutPageView`, `AboutEditorialContent`, `CmsUnavailableSection`, `GalleryPageView`, `ReviewsPageView`, `SectionPhotoGalleryModal`, `CookieConsentCenter`, `AnalyticsTracker`)
 - `src/components/admin/` — admin feature components (`auth`, `bookings`, `chat`, `dashboard`, `guests`, `notifications`, `profile`, `reports`, `reviews`, `rooms`, `settings`, `users`)
 - `src/server/` — server functions and handlers (`*-actions.ts`, `upload.ts`)

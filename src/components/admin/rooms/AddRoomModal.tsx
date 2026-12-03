@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoom } from '#/server/room-actions'
 import { X, Bed, Upload, Maximize2, Sparkles, Check } from 'lucide-react'
 import { FieldError, getFieldValidationClass } from '#/components/common/FormFieldError'
@@ -7,6 +7,10 @@ import {
   DEFAULT_EXTRA_PERSON_FEE,
   DEFAULT_WHOLE_HOUSE_PRICE,
   ROOM_TYPES,
+  hasSavedRoomAmenities,
+  loadLastSavedRoomAmenities,
+  normalizeAmenitiesList,
+  saveLastRoomAmenities,
 } from '#/lib/constants/rooms'
 import type { RoomType } from '#/lib/constants/rooms'
 import { AmenitySelectorModal } from './AmenitySelectorModal'
@@ -42,6 +46,19 @@ type RoomFieldErrors = Partial<
   >
 >
 
+interface AddRoomFormData {
+  roomNumber: string
+  name: string
+  type: RoomType
+  description: string
+  capacity: number
+  pricePerNight: number
+  extraPersonFee: number
+  extraChildFee: number
+  amenities: string[]
+  images: string[]
+}
+
 const ROOM_INPUT_CLASS =
   'w-full px-3 py-2 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 text-stone-800'
 
@@ -53,6 +70,10 @@ export function AddRoomModal({
   const [loading, setLoading] = useState(false)
   const [pendingUploads, setPendingUploads] = useState(0)
   const draftEpochRef = useRef(0)
+  const wasOpenRef = useRef(isOpen)
+  const [hasSavedAmenitiesPreset, setHasSavedAmenitiesPreset] = useState(() =>
+    hasSavedRoomAmenities(),
+  )
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<RoomFieldErrors>({})
   const [selectedImagePreview, setSelectedImagePreview] = useState<
@@ -62,22 +83,32 @@ export function AddRoomModal({
   // Controls state for the new separate Amenity Modal
   const [isAmenityModalOpen, setIsAmenityModalOpen] = useState(false)
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<AddRoomFormData>(() => ({
     roomNumber: '',
     name: '',
-    type: 'Standard' as RoomType,
+    type: 'Standard',
     description: '',
     capacity: 2,
     pricePerNight: 2500,
     extraPersonFee: DEFAULT_EXTRA_PERSON_FEE,
     extraChildFee: DEFAULT_EXTRA_CHILD_FEE,
-    amenities: [
-      'Wi-Fi',
-      'Air conditioning / heating',
-      'Towels (bath, hand, face)',
-    ] as string[],
-    images: [] as string[],
-  })
+    amenities: loadLastSavedRoomAmenities(),
+    images: [],
+  }))
+
+  useEffect(() => {
+    const justOpened = isOpen && !wasOpenRef.current
+    wasOpenRef.current = isOpen
+    if (!justOpened) return
+
+    const savedFlag = hasSavedRoomAmenities()
+    setHasSavedAmenitiesPreset(savedFlag)
+    setFormData((prev) =>
+      prev.roomNumber === '' && prev.name === '' && prev.images.length === 0
+        ? { ...prev, amenities: loadLastSavedRoomAmenities() }
+        : prev,
+    )
+  }, [isOpen])
 
   if (!isOpen) return null
 
@@ -167,6 +198,7 @@ export function AddRoomModal({
     setLoading(true)
 
     try {
+      const savedAmenities = normalizeAmenitiesList(formData.amenities)
       await createRoom({
         data: {
           roomNumber: formData.roomNumber.trim(),
@@ -177,11 +209,13 @@ export function AddRoomModal({
           pricePerNight: Number(formData.pricePerNight),
           extraPersonFee: Number(formData.extraPersonFee),
           extraChildFee: Number(formData.extraChildFee),
-          amenities: formData.amenities,
+          amenities: savedAmenities,
           images: formData.images,
         },
       })
 
+      saveLastRoomAmenities(savedAmenities)
+      setHasSavedAmenitiesPreset(true)
       draftEpochRef.current += 1
       setPendingUploads(0)
       setFieldErrors({})
@@ -194,11 +228,7 @@ export function AddRoomModal({
         pricePerNight: 2500,
         extraPersonFee: DEFAULT_EXTRA_PERSON_FEE,
         extraChildFee: DEFAULT_EXTRA_CHILD_FEE,
-        amenities: [
-          'Wi-Fi',
-          'Air conditioning / heating',
-          'Towels (bath, hand, face)',
-        ],
+        amenities: savedAmenities,
         images: [],
       })
 
@@ -212,7 +242,10 @@ export function AddRoomModal({
   }
 
   const handleSaveAmenities = (newAmenities: string[]) => {
-    setFormData((prev) => ({ ...prev, amenities: newAmenities }))
+    setFormData((prev) => ({
+      ...prev,
+      amenities: normalizeAmenitiesList(newAmenities),
+    }))
   }
 
   const handlePreview = (url: string) => {
@@ -679,9 +712,16 @@ export function AddRoomModal({
               {/* Clean Amenities Summary Card with Trigger Button */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block font-semibold text-stone-700">
-                    Resort Amenities ({formData.amenities.length})
-                  </label>
+                  <div className="flex items-center gap-2">
+                    <label className="block font-semibold text-stone-700">
+                      Resort Amenities ({formData.amenities.length})
+                    </label>
+                    {hasSavedAmenitiesPreset && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-[10px] font-medium text-amber-800">
+                        Remembered from last room
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => setIsAmenityModalOpen(true)}

@@ -60,6 +60,7 @@ describe('AddRoomModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    window.localStorage.clear()
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
@@ -382,5 +383,47 @@ describe('AddRoomModal', () => {
       ),
     ).toBeInTheDocument()
     expect(createRoom).not.toHaveBeenCalled()
+  })
+
+  it('persists amenities to localStorage on room creation and pre-selects them for the next room', async () => {
+    vi.mocked(createRoom).mockResolvedValueOnce({ success: true } as any)
+    const user = userEvent.setup({ delay: null })
+
+    const { rerender } = render(<AddRoomModal {...defaultProps} />)
+
+    expect(
+      screen.queryByText('Remembered from last room'),
+    ).not.toBeInTheDocument()
+
+    await user.type(screen.getByPlaceholderText(/e\.g\. 101/i), '201')
+    await user.type(
+      screen.getByPlaceholderText(/e\.g\. deluxe ocean view suite/i),
+      'Garden Villa',
+    )
+    await user.click(screen.getByRole('button', { name: /create room/i }))
+
+    await waitFor(() => {
+      expect(createRoom).toHaveBeenCalledTimes(1)
+    })
+
+    expect(
+      JSON.parse(window.localStorage.getItem('jwh_last_room_amenities') || '[]'),
+    ).toEqual([
+      'Wi-Fi',
+      'Air conditioning / heating',
+      'Towels (bath, hand, face)',
+    ])
+
+    // Simulate closing and opening for a second room with updated saved amenities
+    window.localStorage.setItem(
+      'jwh_last_room_amenities',
+      JSON.stringify(['Wi-Fi', 'Hair dryer', 'Electric kettle']),
+    )
+    rerender(<AddRoomModal {...defaultProps} isOpen={false} />)
+    rerender(<AddRoomModal {...defaultProps} isOpen={true} />)
+
+    expect(screen.getByText('Remembered from last room')).toBeInTheDocument()
+    expect(screen.getByText('Hair dryer')).toBeInTheDocument()
+    expect(screen.getByText('Electric kettle')).toBeInTheDocument()
   })
 })

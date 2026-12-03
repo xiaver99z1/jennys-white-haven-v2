@@ -15,6 +15,8 @@ import {
   DEFAULT_WHOLE_HOUSE_PRICE,
   ROOM_TYPES,
   ROOM_STATUSES,
+  normalizeAmenitiesList,
+  saveLastRoomAmenities,
 } from '#/lib/constants/rooms'
 import type { RoomStatus, RoomType } from '#/lib/constants/rooms'
 import { AmenitySelectorModal } from '#/components/admin/rooms/AmenitySelectorModal'
@@ -258,6 +260,7 @@ export function EditRoomModal({
     onClose()
 
     try {
+      const normalizedAmenities = normalizeAmenitiesList(formData.amenities)
       await updateRoom({
         data: {
           id: room.id,
@@ -270,10 +273,11 @@ export function EditRoomModal({
           extraPersonFee: Number(formData.extraPersonFee),
           extraChildFee: Number(formData.extraChildFee),
           status: formData.status,
-          amenities: formData.amenities,
+          amenities: normalizedAmenities,
           images: formData.images,
         },
       })
+      saveLastRoomAmenities(normalizedAmenities)
       await onSuccess()
     } catch (err: any) {
       console.error('Failed to update room:', err)
@@ -890,7 +894,10 @@ export function EditRoomModal({
         onClose={() => setIsAmenityModalOpen(false)}
         selectedAmenities={formData.amenities}
         onSave={(newAmenities) =>
-          setFormData((prev) => ({ ...prev, amenities: newAmenities }))
+          setFormData((prev) => ({
+            ...prev,
+            amenities: normalizeAmenitiesList(newAmenities),
+          }))
         }
       />
 
