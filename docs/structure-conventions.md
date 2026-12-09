@@ -35,12 +35,13 @@
   - `locales.ts` — supported guest locales (`en`, `ko`, `ja`) and typed `TRANSLATIONS` dictionary
   - `media.ts` — shared public image & booking receipt MIME sets (`PUBLIC_IMAGE_MIME_TYPES`, `ALLOWED_PUBLIC_IMAGE_MIME_TYPES`, `ALLOWED_RECEIPT_MIME_TYPES`), `MAX_RECEIPT_FILE_BYTES`, and `normalizeMediaMimeType()`
   - `phone-countries.ts` — country calling codes (`PH +63`, `KR +82`, `JP +81`, `GB +44`, `US +1`, etc.), trunk-zero stripping rules, and national length bounds
+  - `rbac.ts` — database RBAC resource catalog (`ADMIN_RESOURCE_CATALOG` across all admin pages & nested sections), built-in role defaults (including `cms_only`), route access resolvers (`resolveDeniedRedirectPath()`, `getFirstAllowedAdminRoute()`), and `canViewResource()`
   - `rooms.ts` — room/booking/payment/amenity presets (`RESORT_AMENITY_CATEGORIES`, `DEFAULT_ROOM_AMENITIES`, `normalizeAmenitiesList()`), `localStorage` saved-amenities persistence (`loadLastSavedRoomAmenities()`, `saveLastRoomAmenities()`, `hasSavedRoomAmenities()`), blocked-date reason presets, extra-guest fee calculators/parsers, and `buildOccupiedBookedRanges()`
   - `seo.ts` — canonical domain URLs (`https://www.jennyswhitehaven.com`), Open Graph / Twitter metadata builder (`buildPublicSeoHead`)
 - `src/components/common/` — reusable UI components (`AdminDataTable`, `AdminNavbar`, `AdminSidebar`, `ConfirmModal`, `EmptyState`, `ExtraGuestsCounterField`, `FormFieldError`, `NotFoundPage`, `Panel`, `PasswordChallengeModal`, `PasswordInput`, `PhoneNumberInput`, `SocialIcons`, `StatCard`, `StatusBadge`)
 - `src/components/public/` — public visitor components (`PublicLayout`, `HeroCarouselSection`, `HeroRichTextContent`, `StayDateRangePicker`, `LanguageSelector`, `CurrencySelector`, `PublicChatWidget`, `PaymentProofUploadCard`, `ExploreGuideView`, `AboutPageView`, `AboutEditorialContent`, `CmsUnavailableSection`, `GalleryPageView`, `ReviewsPageView`, `SectionPhotoGalleryModal`, `CookieConsentCenter`, `AnalyticsTracker`)
-- `src/components/admin/` — admin feature components (`auth`, `bookings`, `chat`, `dashboard`, `guests`, `notifications`, `profile`, `reports`, `reviews`, `rooms`, `settings`, `users`)
-- `src/server/` — server functions and handlers (`*-actions.ts`, `upload.ts`)
+- `src/components/admin/` — admin feature components (`auth`, `bookings`, `chat`, `dashboard`, `guests`, `notifications`, `profile`, `reports`, `reviews`, `roles`, `rooms`, `settings`, `users`)
+- `src/server/` — server functions and handlers (`*-actions.ts`, `rbac.ts`, `upload.ts`)
 - `src/test/setup.ts` — Vitest DOM setup
 - `prisma/schema.prisma` — Prisma data model
 - `docs/` — agent conventions and design references

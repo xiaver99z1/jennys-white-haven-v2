@@ -24,6 +24,8 @@ const managerRole = ac.newRole({
 
 const receptionistRole = ac.newRole({})
 
+const cmsOnlyRole = ac.newRole({})
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: 'postgresql',
@@ -63,6 +65,7 @@ export const auth = betterAuth({
         owner: ownerRole,
         manager: managerRole,
         receptionist: receptionistRole,
+        cms_only: cmsOnlyRole,
       },
     }),
     tanstackStartCookies(), // Must be the absolute last plugin

@@ -8,12 +8,18 @@ import {
   validatePersonNameLive,
 } from '#/lib/validation'
 import { createAdminUser } from '#/server/admin-actions'
-import type { ResortRole, StatusMessage } from '#/types'
+import type {
+  AssignableRoleOption,
+  ResortRole,
+  StaffRoleOption,
+  StatusMessage,
+} from '#/types'
 
 interface AddUserModalProps {
   isOpen: boolean
   onClose: () => void
   onSuccess?: () => void
+  assignableRoles?: AssignableRoleOption[]
 }
 
 const INPUT_BASE_CLASS =
@@ -23,10 +29,20 @@ export function AddUserModal({
   isOpen,
   onClose,
   onSuccess,
+  assignableRoles,
 }: AddUserModalProps) {
+  const roleOptions: readonly StaffRoleOption[] =
+    assignableRoles && assignableRoles.length > 0
+      ? assignableRoles.map((r) => ({ value: r.key, label: r.name }))
+      : STAFF_ROLE_OPTIONS
+  const defaultRoleValue: ResortRole =
+    roleOptions.find((opt) => opt.value.toLowerCase() === 'receptionist')
+      ?.value ??
+    roleOptions.at(0)?.value ??
+    'RECEPTIONIST'
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [role, setRole] = useState<ResortRole>('RECEPTIONIST')
+  const [role, setRole] = useState<ResortRole>(defaultRoleValue)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState<StatusMessage | null>(null)
   const [fieldErrors, setFieldErrors] = useState<{
@@ -41,7 +57,7 @@ export function AddUserModal({
     setFieldErrors({})
     setName('')
     setEmail('')
-    setRole('RECEPTIONIST')
+    setRole(defaultRoleValue)
     onClose()
   }
 
@@ -79,7 +95,7 @@ export function AddUserModal({
 
       setName('')
       setEmail('')
-      setRole('RECEPTIONIST')
+      setRole(defaultRoleValue)
       setFieldErrors({})
 
       if (onSuccess) {
@@ -215,10 +231,10 @@ export function AddUserModal({
             <select
               value={role}
               disabled={loading || message?.type === 'success'}
-              onChange={(e) => setRole(e.target.value as ResortRole)}
+              onChange={(e) => setRole(e.target.value)}
               className="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-600/50 focus:border-amber-600 transition bg-white disabled:bg-stone-100 disabled:cursor-not-allowed"
             >
-              {STAFF_ROLE_OPTIONS.map((option) => (
+              {roleOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>

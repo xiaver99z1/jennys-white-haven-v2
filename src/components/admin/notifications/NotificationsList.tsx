@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { Bell, Check, CheckCheck } from 'lucide-react'
 import type { AdminRouter, NotificationRecord } from '#/types'
 import { formatShortDate, getErrorMessage } from '#/lib/formatters'
+import { useCanViewResource } from '#/lib/admin-access'
 import { EmptyState } from '#/components/common/EmptyState'
 import { StatusBadge } from '#/components/common/StatusBadge'
 import {
@@ -37,6 +38,7 @@ export function NotificationsList({
   unreadCount: serverUnreadCount,
   router,
 }: NotificationsListProps) {
+  const showFeed = useCanViewResource('section.notifications.feed')
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
   const [isUpdating, setIsUpdating] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -109,6 +111,8 @@ export function NotificationsList({
       )}
 
       {/* Filter Bar */}
+      {showFeed ? (
+      <>
       <div className="flex items-center gap-2 bg-white p-3 rounded-2xl border border-stone-200 shadow-2xs">
         {(['all', 'unread'] as const).map((tab) => (
           <button
@@ -181,6 +185,12 @@ export function NotificationsList({
           ))
         )}
       </div>
+      </>
+      ) : (
+        <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center text-xs text-stone-500">
+          Notifications viewing is disabled for your role.
+        </div>
+      )}
     </div>
   )
 }

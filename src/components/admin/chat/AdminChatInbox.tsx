@@ -18,6 +18,7 @@ import {
   CHAT_OPEN_POLL_INTERVAL_MS,
   STAFF_QUICK_REPLIES,
 } from '#/lib/constants/chat'
+import { useCanViewResource } from '#/lib/admin-access'
 import {
   formatShortDate,
   formatUtcTimestamp,
@@ -47,6 +48,8 @@ export function AdminChatInbox({
   initialData,
   initialSelectedId,
 }: AdminChatInboxProps) {
+  const showThreads = useCanViewResource('section.chat.threads')
+  const showReplyBox = useCanViewResource('section.chat.reply_box')
   const [conversations, setConversations] = useState<
     AdminChatConversationSummary[]
   >(initialData.conversations)
@@ -424,6 +427,7 @@ export function AdminChatInbox({
       {/* 2-Pane Shopify-Style Inbox */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch min-h-[34rem]">
         {/* Left Pane: Thread List */}
+        {showThreads && (
         <div className="lg:col-span-4 bg-white rounded-2xl border border-stone-200 shadow-xs flex flex-col overflow-hidden">
           <div className="p-3.5 border-b border-stone-100 space-y-3">
             {/* Status Filter Tabs */}
@@ -530,6 +534,7 @@ export function AdminChatInbox({
             )}
           </div>
         </div>
+        )}
 
         {/* Right Pane: Active Conversation */}
         <div className="lg:col-span-8 bg-white rounded-2xl border border-stone-200 shadow-xs flex flex-col overflow-hidden">
@@ -650,6 +655,7 @@ export function AdminChatInbox({
               </div>
 
               {/* Quick Replies + Reply Form */}
+              {showReplyBox && (
               <div className="p-3.5 border-t border-stone-200 bg-white space-y-2.5">
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                   {STAFF_QUICK_REPLIES.map((preset) => (
@@ -712,6 +718,7 @@ export function AdminChatInbox({
                   </button>
                 </form>
               </div>
+              )}
             </>
           )}
         </div>

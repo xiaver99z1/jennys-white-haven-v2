@@ -3,6 +3,8 @@ import { prisma } from '#/lib/prisma'
 import { authSession } from '#/lib/auth-helpers'
 import { logActivity } from '#/lib/logger'
 import { requirePermission } from '#/lib/require-permission'
+import { canViewResource } from '#/lib/constants/rbac'
+import { resolveRoleRbac } from '#/server/rbac'
 import {
   DEFAULT_CMS_SECTIONS,
   getSpotImages,
@@ -277,12 +279,20 @@ export const getPublicBrandLogos = createServerFn({ method: 'GET' }).handler(
 
 export const getAdminCmsSectionsHandler = createServerOnlyFn(
   async (): Promise<CmsSectionData[]> => {
-    await requirePermission('manage:cms')
+    const admin = await requirePermission('manage:cms')
+    const rbac = admin.role ? await resolveRoleRbac(admin.role) : null
+    if (rbac && !canViewResource(rbac, 'page.settings')) {
+      throw new Error('Unauthorized: Settings page access denied.')
+    }
     const rows = await prisma.siteSection.findMany({
       orderBy: { sortOrder: 'asc' },
       include: { updatedBy: { select: { name: true } } },
     })
-    return mergeWithDefaults(rows)
+    const merged = mergeWithDefaults(rows)
+    if (!rbac) return merged
+    return merged.filter((section) =>
+      canViewResource(rbac, `section.settings.${section.key}`),
+    )
   },
 )
 
@@ -316,6 +326,13 @@ export const upsertCmsSectionHandler = createServerOnlyFn(
 
     if (!VALID_KEYS.has(data.key)) {
       throw new Error('Invalid CMS section key.')
+    }
+
+    const rbac = admin.role ? await resolveRoleRbac(admin.role) : null
+    if (rbac && !canViewResource(rbac, `section.settings.${data.key}`)) {
+      throw new Error(
+        `Unauthorized: Access denied for Settings section "${data.key}".`,
+      )
     }
 
     const rawTitle = data.title.trim()
@@ -595,6 +612,13 @@ export const resetCmsSectionHandler = createServerOnlyFn(
     const admin = await requirePermission('manage:cms')
     if (!VALID_KEYS.has(data.key)) {
       throw new Error('Invalid CMS section key.')
+    }
+
+    const rbac = admin.role ? await resolveRoleRbac(admin.role) : null
+    if (rbac && !canViewResource(rbac, `section.settings.${data.key}`)) {
+      throw new Error(
+        `Unauthorized: Access denied for Settings section "${data.key}".`,
+      )
     }
 
     const session = await authSession()

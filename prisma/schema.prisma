@@ -533,3 +533,64 @@ model ChatMessage {
   @@index([createdAt])
   @@map("chat_message")
 }
+
+// ======================
+// Database RBAC (Roles, Page/Section Resources, Role Resource Access)
+// ======================
+
+enum AdminResourceType {
+  PAGE
+  SECTION
+}
+
+// Rollout note: apply schema changes (`pnpm db:push`) on existing databases before serving requests with this build.
+model RoleDefinition {
+  id             String               @id @default(cuid())
+  key            String               @unique
+  name           String
+  description    String?
+  badgeClass     String?
+  isSystem       Boolean              @default(false)
+  permissions    String[]             @default([])
+  resourceAccess RoleResourceAccess[]
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@map("role_definition")
+}
+
+model AdminResource {
+  id          String               @id @default(cuid())
+  key         String               @unique
+  label       String
+  description String?
+  type        AdminResourceType
+  routePath   String?
+  parentId    String?
+  parent      AdminResource?       @relation("ResourceHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children    AdminResource[]      @relation("ResourceHierarchy")
+  sortOrder   Int                  @default(0)
+  roleAccess  RoleResourceAccess[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@index([parentId])
+  @@index([type, sortOrder])
+  @@map("admin_resource")
+}
+
+model RoleResourceAccess {
+  id         String         @id @default(cuid())
+  roleId     String
+  role       RoleDefinition @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  resourceId String
+  resource   AdminResource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  canView    Boolean        @default(false)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@unique([roleId, resourceId])
+  @@index([roleId])
+  @@index([resourceId])
+  @@map("role_resource_access")
+}

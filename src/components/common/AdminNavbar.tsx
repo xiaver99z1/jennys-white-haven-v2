@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { DEFAULT_ADMIN_ICON_LOGO } from '#/lib/constants/cms'
+import {
+  canViewResource,
+  getFirstAllowedAdminRoute,
+} from '#/lib/constants/rbac'
 import { hasPermission } from '#/lib/permissions'
 import { formatRoleLabel } from '#/lib/formatters'
-import type { GlobalSearchResults, NotificationsResponse } from '#/types'
+import type {
+  GlobalSearchResults,
+  NotificationsResponse,
+  RoleRbacSnapshot,
+} from '#/types'
 import { globalAdminSearch } from '#/server/navbar-actions'
 import {
   getNotifications,
@@ -12,6 +20,7 @@ import {
 
 interface AdminNavbarProps {
   user: any
+  rbac?: RoleRbacSnapshot | null
   logoUrl?: string
   sidebarOpen: boolean
   setSidebarOpen: (open: boolean) => void
@@ -24,6 +33,7 @@ interface AdminNavbarProps {
 
 export function AdminNavbar({
   user,
+  rbac,
   logoUrl,
   sidebarOpen,
   setSidebarOpen,
@@ -33,6 +43,18 @@ export function AdminNavbar({
   handleLogout,
   unreadChatCount = 0,
 }: AdminNavbarProps) {
+  const showSearchBar =
+    !rbac ||
+    canViewResource(rbac, 'page.bookings') ||
+    canViewResource(rbac, 'page.guests') ||
+    canViewResource(rbac, 'page.rooms')
+  const showNotificationsBell =
+    !rbac || canViewResource(rbac, 'page.notifications')
+  const showChatShortcut = !rbac || canViewResource(rbac, 'page.chat')
+  const showSettingsShortcut = rbac
+    ? canViewResource(rbac, 'page.settings')
+    : hasPermission(user, 'manage:cms')
+  const brandTarget = rbac ? getFirstAllowedAdminRoute(rbac) : '/admin'
   const [searchQuery, setSearchQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [isSearching, setIsSearching] = useState(false)
@@ -79,6 +101,11 @@ export function AdminNavbar({
 
   useEffect(() => {
     isMountedRef.current = true
+    if (!showNotificationsBell) {
+      return () => {
+        isMountedRef.current = false
+      }
+    }
     loadNotifications()
     window.addEventListener('admin-notifications-refresh', loadNotifications)
     return () => {
@@ -88,7 +115,7 @@ export function AdminNavbar({
         loadNotifications,
       )
     }
-  }, [])
+  }, [showNotificationsBell])
 
   useEffect(() => {
     const trimmed = searchQuery.trim()
@@ -146,7 +173,7 @@ export function AdminNavbar({
     <header className="h-16 bg-gradient-to-r from-sky-200 via-amber-200/60 to-teal-100 border-b border-stone-200/80 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 shrink-0">
       {/* Left Side: Logo -> Hamburger Icon -> Search Input */}
       <div className="flex items-center gap-0 flex-1 max-w-2xl">
-        <Link to="/admin" className="flex items-center shrink-0 cursor-pointer">
+        <Link to={brandTarget} className="flex items-center shrink-0 cursor-pointer">
           <img
             src={logoUrl || DEFAULT_ADMIN_ICON_LOGO}
             alt="Jenny's White Haven"
@@ -177,6 +204,7 @@ export function AdminNavbar({
           </svg>
         </button>
 
+        {showSearchBar && (
         <div className="relative flex-1 ml-2" ref={searchRef}>
           <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400 z-10">
             <svg
@@ -292,10 +320,12 @@ export function AdminNavbar({
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Right Side: Messages, Notifications & Profile Popover */}
       <div className="flex items-center gap-1.5 sm:gap-2 ml-4">
+        {showChatShortcut && (
         <Link
           to="/admin/chat"
           aria-label="Chat Support"
@@ -320,7 +350,9 @@ export function AdminNavbar({
             <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white" />
           )}
         </Link>
+        )}
 
+        {showNotificationsBell && (
         <div className="relative" ref={notificationsRef}>
           <button
             type="button"
@@ -424,6 +456,7 @@ export function AdminNavbar({
             </div>
           )}
         </div>
+        )}
 
         {/* Profile Container with Popover Menu */}
         <div
@@ -455,9 +488,9 @@ export function AdminNavbar({
                 <p className="text-sm font-semibold text-stone-900 truncate">
                   {user?.email || 'admin@example.com'}
                 </p>
-                {user?.role && (
+                {(rbac?.roleName || user?.role) && (
                   <span className="inline-block mt-1 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 rounded-md">
-                    {formatRoleLabel(user.role)}
+                    {rbac?.roleName ?? formatRoleLabel(user.role)}
                   </span>
                 )}
               </div>
@@ -484,7 +517,7 @@ export function AdminNavbar({
                   <span>Profile</span>
                 </Link>
 
-                {hasPermission(user, 'manage:cms') && (
+                {showSettingsShortcut && (
                   <Link
                     to="/admin/settings"
                     onClick={() => setProfileMenuOpen(false)}

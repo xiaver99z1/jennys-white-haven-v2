@@ -1,6 +1,8 @@
 import { createServerFn } from '@tanstack/react-start'
 import { prisma } from '#/lib/prisma'
 import { authSession } from '#/lib/auth-helpers'
+import { canViewResource, hasRbacCapability } from '#/lib/constants/rbac'
+import { resolveRoleRbac } from '#/server/rbac'
 import { getResortDayRange } from '#/server/dashboard-actions'
 import { formatFullName, formatPeso } from '#/lib/formatters'
 import type {
@@ -14,12 +16,28 @@ export async function globalAdminSearchHandler({
 }: {
   data: { query: string }
 }): Promise<GlobalSearchResults> {
-  await authSession()
+  const session = await authSession()
 
   const q = data.query.trim()
   if (q.length < 2) {
     return { bookings: [], guests: [], rooms: [] }
   }
+
+  const rbac = session.user.role
+    ? await resolveRoleRbac(session.user.role)
+    : null
+  const allowBookings =
+    !rbac ||
+    canViewResource(rbac, 'page.bookings') ||
+    hasRbacCapability(rbac, 'view:bookings')
+  const allowGuests =
+    !rbac ||
+    canViewResource(rbac, 'page.guests') ||
+    hasRbacCapability(rbac, 'view:guests')
+  const allowRooms =
+    !rbac ||
+    canViewResource(rbac, 'page.rooms') ||
+    hasRbacCapability(rbac, 'view:rooms')
 
   const tokens = q.split(/\s+/).filter(Boolean)
   const guestNameFilter = {
@@ -32,53 +50,59 @@ export async function globalAdminSearchHandler({
   }
 
   const [bookings, guests, rooms] = await Promise.all([
-    prisma.booking.findMany({
-      where: {
-        deletedAt: null,
-        OR: [
-          { bookingReference: { contains: q, mode: 'insensitive' } },
-          { guest: guestNameFilter },
-          {
-            room: {
-              OR: [
-                { roomNumber: { contains: q, mode: 'insensitive' } },
-                { name: { contains: q, mode: 'insensitive' } },
-              ],
-            },
+    allowBookings
+      ? prisma.booking.findMany({
+          where: {
+            deletedAt: null,
+            OR: [
+              { bookingReference: { contains: q, mode: 'insensitive' } },
+              { guest: guestNameFilter },
+              {
+                room: {
+                  OR: [
+                    { roomNumber: { contains: q, mode: 'insensitive' } },
+                    { name: { contains: q, mode: 'insensitive' } },
+                  ],
+                },
+              },
+            ],
           },
-        ],
-      },
-      take: 5,
-      orderBy: { checkIn: 'desc' },
-      include: {
-        guest: { select: { firstName: true, lastName: true } },
-        room: { select: { roomNumber: true, name: true } },
-      },
-    }),
-    prisma.guest.findMany({
-      where: {
-        deletedAt: null,
-        OR: [
-          guestNameFilter,
-          { phone: { contains: q, mode: 'insensitive' } },
-          { email: { contains: q, mode: 'insensitive' } },
-        ],
-      },
-      take: 5,
-      orderBy: { createdAt: 'desc' },
-    }),
-    prisma.room.findMany({
-      where: {
-        deletedAt: null,
-        OR: [
-          { roomNumber: { contains: q, mode: 'insensitive' } },
-          { name: { contains: q, mode: 'insensitive' } },
-          { type: { contains: q, mode: 'insensitive' } },
-        ],
-      },
-      take: 5,
-      orderBy: { roomNumber: 'asc' },
-    }),
+          take: 5,
+          orderBy: { checkIn: 'desc' },
+          include: {
+            guest: { select: { firstName: true, lastName: true } },
+            room: { select: { roomNumber: true, name: true } },
+          },
+        })
+      : Promise.resolve([]),
+    allowGuests
+      ? prisma.guest.findMany({
+          where: {
+            deletedAt: null,
+            OR: [
+              guestNameFilter,
+              { phone: { contains: q, mode: 'insensitive' } },
+              { email: { contains: q, mode: 'insensitive' } },
+            ],
+          },
+          take: 5,
+          orderBy: { createdAt: 'desc' },
+        })
+      : Promise.resolve([]),
+    allowRooms
+      ? prisma.room.findMany({
+          where: {
+            deletedAt: null,
+            OR: [
+              { roomNumber: { contains: q, mode: 'insensitive' } },
+              { name: { contains: q, mode: 'insensitive' } },
+              { type: { contains: q, mode: 'insensitive' } },
+            ],
+          },
+          take: 5,
+          orderBy: { roomNumber: 'asc' },
+        })
+      : Promise.resolve([]),
   ])
 
   return {

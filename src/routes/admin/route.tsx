@@ -7,19 +7,23 @@ import {
 import { createServerFn } from '@tanstack/react-start'
 import { auth } from '#/lib/auth'
 import { authClient } from '#/lib/auth-client'
+import { AdminAccessProvider } from '#/lib/admin-access'
 import { ADMIN_PRESENCE_HEARTBEAT_MS } from '#/lib/constants/chat'
 import { DEFAULT_ADMIN_ICON_LOGO } from '#/lib/constants/cms'
+import { hasRbacCapability } from '#/lib/constants/rbac'
 import { hasPermission } from '#/lib/permissions'
 import { logUserLogout } from '#/server/auth-actions'
 import { heartbeatAdminPresence } from '#/server/chat-actions'
 import { getPublicBrandLogos } from '#/server/cms-actions'
+import { resolveRoleRbac } from '#/server/rbac'
 import { checkInitialSetupRequiredHandler } from '#/server/setup-actions'
 import { useEffect, useState, useRef } from 'react'
 import { AdminSidebar } from '#/components/common/AdminSidebar'
 import { AdminNavbar } from '#/components/common/AdminNavbar'
 import { NotFoundPage } from '#/components/common/NotFoundPage'
+import type { RoleRbacSnapshot } from '#/types'
 
-// Get current session and initial-setup status
+// Get current session, resolved DB RBAC snapshot, and initial-setup status
 const getAdminAuthState = createServerFn({ method: 'GET' }).handler(
   async () => {
     const { getRequestHeaders, setResponseHeader } =
@@ -39,13 +43,17 @@ const getAdminAuthState = createServerFn({ method: 'GET' }).handler(
       }),
     ])
 
-    return { session, needsSetup }
+    const rbac = session?.user
+      ? await resolveRoleRbac(session.user.role)
+      : null
+
+    return { session, needsSetup, rbac }
   },
 )
 
 export const Route = createFileRoute('/admin')({
   beforeLoad: async ({ location }) => {
-    const { session, needsSetup } = await getAdminAuthState()
+    const { session, needsSetup, rbac } = await getAdminAuthState()
     const normalizedPath = location.pathname.replace(/\/+$/, '')
     const isSetupPage = normalizedPath === '/admin/setup'
     const isLoginPage = normalizedPath === '/admin/login'
@@ -54,7 +62,7 @@ export const Route = createFileRoute('/admin')({
       if (!isSetupPage) {
         throw redirect({ to: '/admin/setup' })
       }
-      return
+      return { rbac: null as RoleRbacSnapshot | null }
     }
 
     if (isSetupPage) {
@@ -65,12 +73,14 @@ export const Route = createFileRoute('/admin')({
       if (session) {
         throw redirect({ to: '/admin' })
       }
-      return
+      return { rbac: null as RoleRbacSnapshot | null }
     }
 
     if (!session) {
       throw redirect({ to: '/admin/login' })
     }
+
+    return { rbac }
   },
   head: () => ({
     meta: [
@@ -85,16 +95,39 @@ export const Route = createFileRoute('/admin')({
 })
 
 function AdminLayout() {
+  const { rbac: initialRbac } = Route.useRouteContext()
   const routerState = useRouterState()
   const normalizedPath = routerState.location.pathname.replace(/\/+$/, '')
   const isAuthPage =
     normalizedPath === '/admin/login' || normalizedPath === '/admin/setup'
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [sessionData, setSessionData] = useState<any>(null)
+  const [rbacSnapshot, setRbacSnapshot] = useState<RoleRbacSnapshot | null>(
+    initialRbac ?? null,
+  )
   const [adminIconLogo, setAdminIconLogo] = useState(DEFAULT_ADMIN_ICON_LOGO)
   const [unreadChatCount, setUnreadChatCount] = useState(0)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const profileMenuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    setRbacSnapshot(initialRbac ?? null)
+  }, [initialRbac])
+
+  useEffect(() => {
+    if (isAuthPage) return
+    const refreshRbac = () => {
+      getAdminAuthState()
+        .then((res) => {
+          if (res.rbac) setRbacSnapshot(res.rbac)
+        })
+        .catch(() => {
+          /* ignore transient refresh failure */
+        })
+    }
+    window.addEventListener('admin-rbac-updated', refreshRbac)
+    return () => window.removeEventListener('admin-rbac-updated', refreshRbac)
+  }, [isAuthPage])
 
   useEffect(() => {
     const syncBrandLogos = () => {
@@ -192,7 +225,10 @@ function AdminLayout() {
 
   // Live chat staff online presence heartbeat & unread count sync
   useEffect(() => {
-    if (isAuthPage || !hasPermission(sessionData?.user, 'manage:chat')) return
+    const canUseChat = rbacSnapshot
+      ? hasRbacCapability(rbacSnapshot, 'manage:chat')
+      : hasPermission(sessionData?.user, 'manage:chat')
+    if (isAuthPage || !canUseChat) return
     let active = true
 
     const syncPresence = () => {
@@ -216,7 +252,7 @@ function AdminLayout() {
       clearInterval(interval)
       window.removeEventListener('admin-chat-refresh', syncPresence)
     }
-  }, [isAuthPage, sessionData?.user])
+  }, [isAuthPage, rbacSnapshot, sessionData?.user])
 
   if (isAuthPage) {
     return <Outlet />
@@ -241,6 +277,7 @@ function AdminLayout() {
       {/* Top Navbar Header Component */}
       <AdminNavbar
         user={user}
+        rbac={rbacSnapshot}
         logoUrl={adminIconLogo}
         sidebarOpen={sidebarOpen}
         setSidebarOpen={setSidebarOpen}
@@ -256,6 +293,7 @@ function AdminLayout() {
         {/* Sidebar Navigation Component */}
         <AdminSidebar
           currentUser={user}
+          rbac={rbacSnapshot}
           sidebarOpen={sidebarOpen}
           setSidebarOpen={setSidebarOpen}
           handleLogout={handleLogout}
@@ -265,7 +303,9 @@ function AdminLayout() {
         {/* Isolated Scrollable Main Content Area */}
         <main className="flex-1 min-h-0 min-w-0 overflow-y-auto h-full transition-all duration-300">
           <div className="p-4 sm:p-6 lg:p-8">
-            <Outlet />
+            <AdminAccessProvider value={rbacSnapshot}>
+              <Outlet />
+            </AdminAccessProvider>
           </div>
         </main>
       </div>

@@ -19,12 +19,14 @@ We use **Better Auth** for authentication and role-based access control (`src/li
 
 ## Roles & Permissions
 
-- Roles: `super_admin` | `owner` | `manager` | `receptionist`
-- Permission matrix (`src/lib/permissions.ts`):
-  - `super_admin` & `owner`: full permissions across rooms, bookings, guests, users, reports (`view:reports`), CMS & review moderation (`manage:cms`), and live chat support (`manage:chat`).
+- System roles stored & seeded in PostgreSQL (`RoleDefinition`, `AdminResource`, `RoleResourceAccess`): `super_admin` | `owner` | `manager` | `receptionist` | `cms_only` (plus custom roles configurable via `/admin/roles`).
+- Database RBAC catalog (`src/lib/constants/rbac.ts`, `src/server/rbac.ts`, `src/server/role-actions.ts`):
+  - Every admin page (`page.*`) and nested page section (`section.*`, including all 9 Website CMS sections inside Settings) is synced to `AdminResource` and assigned per role (`canView`) in `RoleResourceAccess` from **Admin → Roles & Access** (`/admin/roles`).
+  - `super_admin` & `owner`: full permissions across rooms, bookings, guests, users, reports (`view:reports`), CMS & review moderation (`manage:cms`), live chat support (`manage:chat`), and role/resource management (`manage:roles`). `super_admin`'s `page.roles` / `manage:roles` access is protected against self-lockout.
   - `manager`: view/create/update rooms, bookings, and guests; view users and reports; `manage:cms`; `manage:chat`.
   - `receptionist`: view rooms; view/create bookings and guests; `manage:chat` (live chat inbox & visitor presence).
-- Server actions enforce permissions through `requirePermission(permission)` (`src/lib/require-permission.ts`), preventing unprivileged or self-registered accounts without a staff role from accessing admin data or chat transcripts.
+  - `cms_only`: restricted editorial role defaulting exclusively to **Settings (Website CMS)** (`/admin/settings`, all 9 CMS sections) with `manage:cms`.
+- Server actions enforce permissions through `requirePermission(permission)` (`src/lib/require-permission.ts`) and per-section RBAC checks (`resolveRoleRbac`), and admin routes redirect unauthorized roles cleanly to their first permitted route (`getFirstAllowedAdminRoute`).
 
 ## Step-Up Re-Authentication & Password Recovery
 

@@ -5,6 +5,7 @@ import { ConfirmModal } from '#/components/common/ConfirmModal'
 import { EmptyState } from '#/components/common/EmptyState'
 import { StatusBadge } from '#/components/common/StatusBadge'
 import { formatPeso } from '#/lib/formatters'
+import { useCanViewResource } from '#/lib/admin-access'
 import { ADMIN_LABELS } from '#/lib/constants/labels'
 import { ROOM_TYPES } from '#/lib/constants/rooms'
 import type { AdminRouter } from '#/types'
@@ -27,6 +28,9 @@ interface RoomsListProps {
 }
 
 export function RoomsList({ initialRooms, router }: RoomsListProps) {
+  const showInventory = useCanViewResource('section.rooms.inventory')
+  const showArchivedControl = useCanViewResource('section.rooms.archived')
+  const showCreateAction = useCanViewResource('section.rooms.create_action')
   const [searchQuery, setSearchQuery] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('ALL')
@@ -128,18 +132,20 @@ export function RoomsList({ initialRooms, router }: RoomsListProps) {
         </div>
 
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => setShowArchived(!showArchived)}
-            className={`px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
-              showArchived
-                ? 'bg-amber-100 text-amber-900 border-amber-300 shadow-2xs'
-                : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
-            }`}
-          >
-            <Archive className="w-4 h-4" />
-            {showArchived ? 'View Rooms' : 'View Archived Rooms'}
-          </button>
-          {!showArchived && (
+          {showArchivedControl && (
+            <button
+              onClick={() => setShowArchived(!showArchived)}
+              className={`px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
+                showArchived
+                  ? 'bg-amber-100 text-amber-900 border-amber-300 shadow-2xs'
+                  : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+              }`}
+            >
+              <Archive className="w-4 h-4" />
+              {showArchived ? 'View Rooms' : 'View Archived Rooms'}
+            </button>
+          )}
+          {!showArchived && showCreateAction && (
             <button
               onClick={() => setIsAddModalOpen(true)}
               className="px-4 py-2 bg-amber-800 hover:bg-amber-900 text-white font-semibold rounded-xl shadow-md flex items-center gap-2 transition cursor-pointer text-xs"
@@ -152,6 +158,8 @@ export function RoomsList({ initialRooms, router }: RoomsListProps) {
       </div>
 
       {/* Filters and Search Bar */}
+      {showInventory ? (
+      <>
       <div className="bg-white p-4 rounded-2xl border border-stone-200 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="relative w-full md:w-80">
           <Search className="w-4 h-4 absolute left-3 top-3 text-stone-400" />
@@ -336,6 +344,12 @@ export function RoomsList({ initialRooms, router }: RoomsListProps) {
           </div>
         )}
       </div>
+      </>
+      ) : (
+        <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center text-xs text-stone-500">
+          Rooms directory viewing is disabled for your role.
+        </div>
+      )}
 
       {/* Add Room Modal */}
       <AddRoomModal

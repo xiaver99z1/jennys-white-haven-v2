@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import { CmsSettings } from './CmsSettings'
+import { AdminAccessProvider } from '#/lib/admin-access'
 import { DEFAULT_CMS_SECTIONS } from '#/lib/constants/cms'
 
 const {
@@ -316,5 +317,32 @@ describe('CmsSettings', () => {
         }),
       )
     })
+  })
+
+  it('filters Settings sections to only those permitted by DB RBAC section access', () => {
+    const partialRbac = {
+      roleKey: 'hero_only_cms',
+      roleName: 'Hero & Story Editor',
+      permissions: ['manage:cms'] as any,
+      allowedResources: [
+        'page.settings',
+        'section.settings.hero',
+        'section.settings.story',
+      ],
+    }
+
+    render(
+      <AdminAccessProvider value={partialRbac}>
+        <CmsSettings initialSections={DEFAULT_CMS_SECTIONS} />
+      </AdminAccessProvider>,
+    )
+
+    const sidebar = document.getElementById('cms-sections-sidebar')!
+    expect(within(sidebar).getByText('Hero Banner')).toBeInTheDocument()
+    expect(
+      within(sidebar).getByText('Our Sanctuary (Story)'),
+    ).toBeInTheDocument()
+    expect(within(sidebar).queryByText('Rooms Showcase')).not.toBeInTheDocument()
+    expect(within(sidebar).queryByText('Brand Logos')).not.toBeInTheDocument()
   })
 })

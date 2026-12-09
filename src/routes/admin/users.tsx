@@ -1,56 +1,72 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { auth } from '#/lib/auth'
+import {
+  canViewResource,
+  hasRbacCapability,
+  resolveDeniedRedirectPath,
+} from '#/lib/constants/rbac'
 import { prisma } from '#/lib/prisma'
-import { hasPermission } from '#/lib/permissions'
+import { resolveRoleRbac } from '#/server/rbac'
+import { getAssignableRolesHandler } from '#/server/role-actions'
 import { UsersList } from '#/components/admin/users/UsersList'
 
-const checkUserAccess = createServerFn({ method: 'GET' }).handler(async () => {
+const getUsersPageData = createServerFn({ method: 'GET' }).handler(async () => {
   const { getRequestHeaders } = await import('@tanstack/react-start/server')
   const session = await auth.api.getSession({ headers: getRequestHeaders() })
-  return session?.user ?? null
-})
+  const rbac = await resolveRoleRbac(session?.user.role)
 
-const getUsersList = createServerFn({ method: 'GET' }).handler(async () => {
-  const { getRequestHeaders } = await import('@tanstack/react-start/server')
-  const session = await auth.api.getSession({ headers: getRequestHeaders() })
-
-  if (!session?.user || !hasPermission(session.user, 'view:users')) {
+  if (
+    !session?.user ||
+    (!hasRbacCapability(rbac, 'view:users') &&
+      !canViewResource(rbac, 'page.users'))
+  ) {
     throw new Error('Unauthorized')
   }
 
-  const users = await prisma.user.findMany({
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      emailVerified: true,
-      image: true,
-      role: true,
-      banned: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-    orderBy: { createdAt: 'desc' },
-  })
+  const [users, assignableRoles] = await Promise.all([
+    prisma.user.findMany({
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        emailVerified: true,
+        image: true,
+        role: true,
+        banned: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    }),
+    getAssignableRolesHandler(),
+  ])
 
-  return users
+  return { users, assignableRoles }
 })
 
 export const Route = createFileRoute('/admin/users')({
-  beforeLoad: async () => {
-    const user = await checkUserAccess()
-    if (!user) throw redirect({ to: '/admin/login' })
-    if (!hasPermission(user, 'view:users'))
-      throw redirect({ to: '/admin' })
+  beforeLoad: ({ context }) => {
+    const deniedTo = resolveDeniedRedirectPath(
+      context.rbac,
+      'page.users',
+      'view:users',
+    )
+    if (deniedTo) throw redirect({ to: deniedTo })
   },
-  loader: async () => await getUsersList(),
+  loader: async () => await getUsersPageData(),
   component: AdminUsersPage,
 })
 
 function AdminUsersPage() {
-  const initialUsers = Route.useLoaderData()
+  const { users, assignableRoles } = Route.useLoaderData()
   const router = useRouter()
 
-  return <UsersList initialUsers={initialUsers} router={router} />
+  return (
+    <UsersList
+      initialUsers={users}
+      assignableRoles={assignableRoles}
+      router={router}
+    />
+  )
 }

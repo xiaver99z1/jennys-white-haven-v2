@@ -58,6 +58,7 @@ describe('auth constants and helpers', () => {
     expect(STAFF_ROLE_OPTIONS.map((r) => r.value)).toEqual([
       'RECEPTIONIST',
       'MANAGER',
+      'CMS_ONLY',
       'OWNER',
       'SUPER_ADMIN',
     ])

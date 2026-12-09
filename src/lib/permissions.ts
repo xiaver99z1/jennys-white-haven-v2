@@ -22,6 +22,7 @@ const FULL_PERMISSIONS = [
   'view:reports',
   'manage:cms',
   'manage:chat',
+  'manage:roles',
 ] as const
 
 export const ROLES = {
@@ -50,6 +51,7 @@ export const ROLES = {
     'create:guests',
     'manage:chat',
   ],
+  cms_only: ['manage:cms'],
 } as const
 
 export type { Permission, Role }

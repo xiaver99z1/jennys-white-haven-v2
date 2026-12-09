@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useRouter } from '@tanstack/react-router'
 import {
@@ -34,6 +34,7 @@ import {
   splitAboutParagraphs,
 } from '#/lib/constants/cms'
 import { uploadCompressedCmsImage } from '#/lib/cms-upload'
+import { useAllowedCmsSections } from '#/lib/admin-access'
 import { formatShortDate, getErrorMessage } from '#/lib/formatters'
 import { getCmsUploadPreset } from '#/lib/image-compress'
 import { resetCmsSection, upsertCmsSection } from '#/server/cms-actions'
@@ -51,13 +52,20 @@ interface CmsSettingsProps {
 export function CmsSettings({ initialSections }: CmsSettingsProps) {
   const router = useRouter()
   const uploadInputRef = useRef<HTMLInputElement>(null)
+  const allowedSectionKeys = useAllowedCmsSections()
   const [sections, setSections] = useState<CmsSectionData[]>(initialSections)
+  const visibleSections = useMemo(
+    () =>
+      sections.filter((section) => allowedSectionKeys.includes(section.key)),
+    [allowedSectionKeys, sections],
+  )
   const [activeKey, setActiveKey] = useState<CmsSectionKey>(
-    initialSections.at(0)?.key ?? 'hero',
+    visibleSections.at(0)?.key ?? initialSections.at(0)?.key ?? 'hero',
   )
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
 
-  const current = sections.find((s) => s.key === activeKey) ?? sections.at(0)
+  const current =
+    visibleSections.find((s) => s.key === activeKey) ?? visibleSections.at(0)
 
   const [title, setTitle] = useState(current?.title ?? '')
   const [subtitle, setSubtitle] = useState(current?.subtitle ?? '')
@@ -89,6 +97,12 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (current && current.key !== activeKey) {
+      loadSectionIntoForm(current)
+    }
+  }, [current?.key])
 
   function loadSectionIntoForm(section: CmsSectionData) {
     setActiveKey(section.key)
@@ -375,7 +389,18 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
     }
   }
 
-  if (!current) return null
+  if (!current) {
+    return (
+      <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center space-y-2">
+        <h1 className="text-lg font-bold text-stone-900">
+          Website Content &amp; Settings
+        </h1>
+        <p className="text-xs text-stone-500">
+          No Website CMS sections are currently enabled for your role.
+        </p>
+      </div>
+    )
+  }
 
   const meta = CMS_SECTION_META[current.key]
 
@@ -456,7 +481,7 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
               Public Site Sections
             </span>
           </div>
-          {sections.map((section) => {
+          {visibleSections.map((section) => {
             const sectionMeta = CMS_SECTION_META[section.key]
             const isSelected = section.key === current.key
             return (

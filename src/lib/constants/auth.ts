@@ -64,6 +64,7 @@ export const GENERIC_RESEND_MESSAGE =
 export const STAFF_ROLE_OPTIONS: readonly StaffRoleOption[] = [
   { value: 'RECEPTIONIST', label: 'Receptionist' },
   { value: 'MANAGER', label: 'Manager' },
+  { value: 'CMS_ONLY', label: 'CMS Only' },
   { value: 'OWNER', label: 'Owner' },
   { value: 'SUPER_ADMIN', label: 'Super Admin' },
 ] as const
