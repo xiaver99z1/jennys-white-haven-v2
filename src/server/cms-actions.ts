@@ -89,6 +89,10 @@ function resolveHeroMetadata(
       slide.image && !isBase64DataUrl(slide.image)
         ? resolvePublicMediaUrl(slide.image)
         : '',
+    videoUrl:
+      slide.videoUrl && !isBase64DataUrl(slide.videoUrl)
+        ? resolvePublicMediaUrl(slide.videoUrl)
+        : '',
   }))
   return {
     ...rest,
@@ -103,7 +107,10 @@ function extractHeroSlideImageKeys(metadata: unknown): string[] {
   const record = toStringRecord(metadata)
   if (!record.heroConfigJson) return []
   return parseHeroConfig(record.heroConfigJson)
-    .slides.map((slide) => extractObjectKey(slide.image))
+    .slides.flatMap((slide) => [
+      extractObjectKey(slide.image),
+      extractObjectKey(slide.videoUrl ?? ''),
+    ])
     .filter(Boolean)
 }
 

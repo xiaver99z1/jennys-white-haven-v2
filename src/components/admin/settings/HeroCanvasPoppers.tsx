@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
   Bold,
+  Check,
   Eye,
   EyeOff,
+  Film,
   ImagePlus,
   Italic,
   Loader2,
@@ -23,11 +25,18 @@ import {
   MIN_HERO_IMAGE_ZOOM,
 } from '#/lib/constants/cms'
 import {
+  MAX_HERO_VIDEO_BYTES,
+  MAX_HERO_VIDEO_DURATION_SECONDS,
+  RECOMMENDED_HERO_VIDEO_MAX_SECONDS,
+  RECOMMENDED_HERO_VIDEO_MIN_SECONDS,
+} from '#/lib/constants/media'
+import {
   HERO_FONT_OPTIONS,
   HERO_FONT_SIZE_OPTIONS,
   HERO_TEXT_COLORS,
+  sanitizeHeroRichText,
 } from '#/lib/hero-rich-text'
-import type { HeroImageFit } from '#/types'
+import type { HeroImageFit, HeroMediaType } from '#/types'
 
 export const MOBILE_TEXT_SCALE_OPTIONS = [
   { label: '45%', value: 0.45 },
@@ -427,8 +436,16 @@ export function appendRichTextLine(
   return true
 }
 
+export interface MobileTextDraftPayload {
+  contentHtml: string
+  showText: boolean
+  mobileTextScale: number
+}
+
 interface HeroTextPopperProps {
+  slideId: string
   slideNumber: number
+  contentHtml: string
   showText: boolean
   isMobilePreview: boolean
   mobileTextScale: number
@@ -439,11 +456,14 @@ interface HeroTextPopperProps {
   onApplyAlign: (align: 'left' | 'center' | 'right') => void
   onAppendLine: (kind: 'title' | 'subtitle') => void
   onMobileTextScaleChange: (scale: number) => void
+  onApplyMobileDraft?: (draft: MobileTextDraftPayload) => void
   onClose: () => void
 }
 
 export function HeroTextPopper({
+  slideId,
   slideNumber,
+  contentHtml,
   showText,
   isMobilePreview,
   mobileTextScale,
@@ -454,12 +474,184 @@ export function HeroTextPopper({
   onApplyAlign,
   onAppendLine,
   onMobileTextScaleChange,
+  onApplyMobileDraft,
   onClose,
 }: HeroTextPopperProps) {
   const [selectedFont, setSelectedFont] = useState<string>(
     HERO_FONT_OPTIONS[0].value,
   )
   const [selectedSize, setSelectedSize] = useState<string>('48px')
+
+  // Local staged draft for Mobile Popper editing ("temporary save" -> Apply to Preview)
+  const [draftHtml, setDraftHtml] = useState<string>(contentHtml)
+  const [draftShowText, setDraftShowText] = useState<boolean>(showText)
+  const [draftMobileScale, setDraftMobileScale] =
+    useState<number>(mobileTextScale)
+
+  const mobileEditorRef = useRef<HTMLDivElement>(null)
+  const mobileSavedRangeRef = useRef<Range | null>(null)
+  const lastDraftSlideIdRef = useRef<string | null>(null)
+  const lastDraftAppliedHtmlRef = useRef<string | null>(null)
+
+  // Sync mobile popper draft whenever the active slide changes or external undo/redo updates applied values
+  useEffect(() => {
+    if (!isMobilePreview) return
+    setDraftHtml(contentHtml)
+    setDraftShowText(showText)
+    setDraftMobileScale(mobileTextScale)
+    const el = mobileEditorRef.current
+    if (
+      el &&
+      (lastDraftSlideIdRef.current !== slideId ||
+        lastDraftAppliedHtmlRef.current !== contentHtml)
+    ) {
+      el.innerHTML = contentHtml
+      lastDraftSlideIdRef.current = slideId
+      lastDraftAppliedHtmlRef.current = contentHtml
+      mobileSavedRangeRef.current = null
+    }
+  }, [isMobilePreview, slideId, contentHtml, showText, mobileTextScale])
+
+  const effectiveShowText = isMobilePreview ? draftShowText : showText
+  const effectiveMobileScale = isMobilePreview
+    ? draftMobileScale
+    : mobileTextScale
+
+  const hasPendingMobileDraft =
+    isMobilePreview &&
+    (draftHtml !== contentHtml ||
+      draftShowText !== showText ||
+      Math.abs(draftMobileScale - mobileTextScale) >= 0.005)
+
+  function saveMobileSelection() {
+    const el = mobileEditorRef.current
+    if (!el) return
+    const selection = window.getSelection()
+    if (
+      selection &&
+      selection.rangeCount > 0 &&
+      el.contains(selection.anchorNode) &&
+      el.contains(selection.focusNode)
+    ) {
+      mobileSavedRangeRef.current = selection.getRangeAt(0).cloneRange()
+    }
+  }
+
+  function syncMobileDraftFromDom() {
+    const el = mobileEditorRef.current
+    if (!el) return
+    setDraftHtml(sanitizeHeroRichText(el.innerHTML))
+  }
+
+  function handleStyleAction(
+    property: keyof CSSStyleDeclaration,
+    cssValue: string,
+  ) {
+    if (!isMobilePreview) {
+      onApplyStyle(property, cssValue)
+      return
+    }
+    if (
+      applyRichTextStyle(
+        mobileEditorRef.current,
+        mobileSavedRangeRef.current,
+        property,
+        cssValue,
+      )
+    ) {
+      saveMobileSelection()
+      syncMobileDraftFromDom()
+    }
+  }
+
+  function handleTagAction(tag: 'strong' | 'em') {
+    if (!isMobilePreview) {
+      onToggleTag(tag)
+      return
+    }
+    if (
+      toggleRichTextTag(
+        mobileEditorRef.current,
+        mobileSavedRangeRef.current,
+        tag,
+      )
+    ) {
+      saveMobileSelection()
+      syncMobileDraftFromDom()
+    }
+  }
+
+  function handleAlignAction(align: 'left' | 'center' | 'right') {
+    if (!isMobilePreview) {
+      onApplyAlign(align)
+      return
+    }
+    if (
+      applyRichTextAlignment(
+        mobileEditorRef.current,
+        mobileSavedRangeRef.current,
+        align,
+      )
+    ) {
+      syncMobileDraftFromDom()
+    }
+  }
+
+  function handleAppendLineAction(kind: 'title' | 'subtitle') {
+    if (!isMobilePreview) {
+      onAppendLine(kind)
+      return
+    }
+    if (appendRichTextLine(mobileEditorRef.current, kind)) {
+      syncMobileDraftFromDom()
+    }
+  }
+
+  function handleToggleShowAction() {
+    if (!isMobilePreview) {
+      onToggleShow()
+      return
+    }
+    setDraftShowText((prev) => !prev)
+  }
+
+  function handleMobileScaleAction(scale: number) {
+    if (!isMobilePreview) {
+      onMobileTextScaleChange(scale)
+      return
+    }
+    setDraftMobileScale(scale)
+  }
+
+  function handleApplyMobileChanges() {
+    if (!isMobilePreview) return
+    const latestHtml = mobileEditorRef.current
+      ? sanitizeHeroRichText(mobileEditorRef.current.innerHTML)
+      : draftHtml
+    lastDraftAppliedHtmlRef.current = latestHtml
+    lastDraftSlideIdRef.current = slideId
+    setDraftHtml(latestHtml)
+    if (onApplyMobileDraft) {
+      onApplyMobileDraft({
+        contentHtml: latestHtml,
+        showText: draftShowText,
+        mobileTextScale: draftMobileScale,
+      })
+    } else {
+      onMobileTextScaleChange(draftMobileScale)
+    }
+  }
+
+  function handleDiscardMobileDraft() {
+    setDraftHtml(contentHtml)
+    setDraftShowText(showText)
+    setDraftMobileScale(mobileTextScale)
+    if (mobileEditorRef.current) {
+      mobileEditorRef.current.innerHTML = contentHtml
+    }
+    lastDraftAppliedHtmlRef.current = contentHtml
+    mobileSavedRangeRef.current = null
+  }
 
   return (
     <div
@@ -473,9 +665,12 @@ export function HeroTextPopper({
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-stone-900">
             Slide {slideNumber} Text
+            {isMobilePreview ? ' (Mobile Editor)' : ''}
           </span>
           <span className="text-[11px] text-stone-500 hidden sm:inline">
-            Type directly on the hero canvas or highlight words to style
+            {isMobilePreview
+              ? 'Edit text & styling below, then click Apply to update the mobile preview.'
+              : 'Type directly on the hero canvas or highlight words to style'}
           </span>
         </div>
 
@@ -483,16 +678,16 @@ export function HeroTextPopper({
           <button
             type="button"
             disabled={disabled}
-            aria-pressed={showText}
+            aria-pressed={effectiveShowText}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={onToggleShow}
+            onClick={handleToggleShowAction}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
-              showText
+              effectiveShowText
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                 : 'border-stone-200 bg-stone-100 text-stone-600 hover:bg-stone-200'
             }`}
           >
-            {showText ? (
+            {effectiveShowText ? (
               <>
                 <Eye className="w-3.5 h-3.5" />
                 Shown
@@ -520,12 +715,12 @@ export function HeroTextPopper({
       <div className="flex flex-wrap items-center gap-1.5">
         <select
           aria-label="Font family"
-          disabled={disabled || !showText}
+          disabled={disabled || !effectiveShowText}
           value={selectedFont}
           onChange={(e) => {
             const nextFont = e.target.value
             setSelectedFont(nextFont)
-            onApplyStyle('fontFamily', nextFont)
+            handleStyleAction('fontFamily', nextFont)
           }}
           className="px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/10 disabled:opacity-50"
         >
@@ -538,12 +733,12 @@ export function HeroTextPopper({
 
         <select
           aria-label="Font size"
-          disabled={disabled || !showText}
+          disabled={disabled || !effectiveShowText}
           value={selectedSize}
           onChange={(e) => {
             const nextSize = e.target.value
             setSelectedSize(nextSize)
-            onApplyStyle('fontSize', nextSize)
+            handleStyleAction('fontSize', nextSize)
           }}
           className="px-2 py-1.5 rounded-lg border border-stone-200 bg-white text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/10 disabled:opacity-50"
         >
@@ -558,10 +753,10 @@ export function HeroTextPopper({
 
         <button
           type="button"
-          disabled={disabled || !showText}
+          disabled={disabled || !effectiveShowText}
           aria-label="Bold"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => onToggleTag('strong')}
+          onClick={() => handleTagAction('strong')}
           className="p-1.5 rounded-lg border border-transparent hover:border-stone-200 hover:bg-stone-100 text-stone-700 cursor-pointer disabled:opacity-40"
         >
           <Bold className="w-3.5 h-3.5" />
@@ -569,10 +764,10 @@ export function HeroTextPopper({
 
         <button
           type="button"
-          disabled={disabled || !showText}
+          disabled={disabled || !effectiveShowText}
           aria-label="Italic"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => onToggleTag('em')}
+          onClick={() => handleTagAction('em')}
           className="p-1.5 rounded-lg border border-transparent hover:border-stone-200 hover:bg-stone-100 text-stone-700 cursor-pointer disabled:opacity-40"
         >
           <Italic className="w-3.5 h-3.5" />
@@ -582,30 +777,30 @@ export function HeroTextPopper({
 
         <button
           type="button"
-          disabled={disabled || !showText}
+          disabled={disabled || !effectiveShowText}
           aria-label="Align left"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => onApplyAlign('left')}
+          onClick={() => handleAlignAction('left')}
           className="p-1.5 rounded-lg border border-transparent hover:border-stone-200 hover:bg-stone-100 text-stone-700 cursor-pointer disabled:opacity-40"
         >
           <AlignLeft className="w-3.5 h-3.5" />
         </button>
         <button
           type="button"
-          disabled={disabled || !showText}
+          disabled={disabled || !effectiveShowText}
           aria-label="Align center"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => onApplyAlign('center')}
+          onClick={() => handleAlignAction('center')}
           className="p-1.5 rounded-lg border border-transparent hover:border-stone-200 hover:bg-stone-100 text-stone-700 cursor-pointer disabled:opacity-40"
         >
           <AlignCenter className="w-3.5 h-3.5" />
         </button>
         <button
           type="button"
-          disabled={disabled || !showText}
+          disabled={disabled || !effectiveShowText}
           aria-label="Align right"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => onApplyAlign('right')}
+          onClick={() => handleAlignAction('right')}
           className="p-1.5 rounded-lg border border-transparent hover:border-stone-200 hover:bg-stone-100 text-stone-700 cursor-pointer disabled:opacity-40"
         >
           <AlignRight className="w-3.5 h-3.5" />
@@ -623,11 +818,11 @@ export function HeroTextPopper({
             <button
               key={swatch.value}
               type="button"
-              disabled={disabled || !showText}
+              disabled={disabled || !effectiveShowText}
               title={swatch.label}
               aria-label={`Color ${swatch.label}`}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onApplyStyle('color', swatch.value)}
+              onClick={() => handleStyleAction('color', swatch.value)}
               className="w-5 h-5 rounded-full border border-stone-300 shadow-xs cursor-pointer transition-transform hover:scale-110 disabled:opacity-40"
               style={{ backgroundColor: swatch.value }}
             />
@@ -638,9 +833,9 @@ export function HeroTextPopper({
 
         <button
           type="button"
-          disabled={disabled || !showText}
+          disabled={disabled || !effectiveShowText}
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => onAppendLine('title')}
+          onClick={() => handleAppendLineAction('title')}
           className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-[11px] font-semibold text-stone-700 cursor-pointer disabled:opacity-40"
         >
           <Plus className="w-3 h-3" />
@@ -648,9 +843,9 @@ export function HeroTextPopper({
         </button>
         <button
           type="button"
-          disabled={disabled || !showText}
+          disabled={disabled || !effectiveShowText}
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => onAppendLine('subtitle')}
+          onClick={() => handleAppendLineAction('subtitle')}
           className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-[11px] font-semibold text-stone-700 cursor-pointer disabled:opacity-40"
         >
           <Plus className="w-3 h-3" />
@@ -658,37 +853,92 @@ export function HeroTextPopper({
         </button>
       </div>
 
-      {/* Mobile Text Scale Row when previewing Mobile */}
+      {/* Dedicated Full-Width Mobile Popper Text Box + Apply/Discard */}
       {isMobilePreview && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100">
-          <span className="text-[11px] font-semibold text-stone-600">
-            Mobile Text Size Scale
-          </span>
+        <div className="space-y-2.5 pt-2 border-t border-stone-100">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-stone-600">
+              Mobile Text Size Scale
+            </span>
+            <div
+              role="group"
+              aria-label="Mobile text size scale"
+              className="flex flex-wrap items-center gap-1"
+            >
+              {MOBILE_TEXT_SCALE_OPTIONS.map((opt) => {
+                const isSelected =
+                  Math.abs(effectiveMobileScale - opt.value) < 0.02
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={disabled}
+                    aria-pressed={isSelected}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleMobileScaleAction(opt.value)}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                      isSelected
+                        ? 'bg-stone-900 text-white'
+                        : 'bg-stone-50 border border-stone-200 text-stone-700 hover:bg-stone-100'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
           <div
-            role="group"
-            aria-label="Mobile text size scale"
-            className="flex flex-wrap items-center gap-1"
-          >
-            {MOBILE_TEXT_SCALE_OPTIONS.map((opt) => {
-              const isSelected = Math.abs(mobileTextScale - opt.value) < 0.02
-              return (
+            key={slideId}
+            ref={mobileEditorRef}
+            contentEditable={!disabled && effectiveShowText}
+            suppressContentEditableWarning
+            role="textbox"
+            aria-multiline="true"
+            aria-label="Hero slide text editor"
+            onInput={syncMobileDraftFromDom}
+            onBlur={() => {
+              saveMobileSelection()
+              syncMobileDraftFromDom()
+            }}
+            onMouseUp={saveMobileSelection}
+            onKeyUp={saveMobileSelection}
+            className={`min-h-[112px] max-h-60 overflow-y-auto rounded-xl border px-4 py-3 bg-stone-900 text-[#FAF8F4] leading-tight outline-none focus:ring-2 focus:ring-amber-400/70 [&_p]:mb-2 [&_p:last-child]:mb-0 [&_div]:mb-2 [&_div:last-child]:mb-0 ${
+              effectiveShowText
+                ? 'border-stone-700 cursor-text'
+                : 'border-stone-300 opacity-50 cursor-not-allowed'
+            }`}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span className="text-[11px] text-stone-500">
+              {hasPendingMobileDraft
+                ? 'Pending changes — click Apply to update the mobile canvas (Undo supported).'
+                : 'In sync with mobile preview.'}
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              {hasPendingMobileDraft && (
                 <button
-                  key={opt.value}
                   type="button"
                   disabled={disabled}
-                  aria-pressed={isSelected}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => onMobileTextScaleChange(opt.value)}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                    isSelected
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-stone-50 border border-stone-200 text-stone-700 hover:bg-stone-100'
-                  }`}
+                  onClick={handleDiscardMobileDraft}
+                  className="px-2.5 py-1.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-600 cursor-pointer disabled:opacity-50"
                 >
-                  {opt.label}
+                  Discard
                 </button>
-              )
-            })}
+              )}
+              <button
+                type="button"
+                disabled={disabled || !hasPendingMobileDraft}
+                onClick={handleApplyMobileChanges}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-xs font-semibold text-white cursor-pointer disabled:opacity-40 transition"
+              >
+                <Check className="w-3.5 h-3.5" />
+                Apply to Preview
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -698,7 +948,9 @@ export function HeroTextPopper({
 
 interface HeroBackgroundPopperProps {
   slideNumber: number
+  mediaType: HeroMediaType
   image: string
+  videoUrl: string
   isMobilePreview: boolean
   isUploading: boolean
   fit: HeroImageFit
@@ -706,9 +958,13 @@ interface HeroBackgroundPopperProps {
   focalX: number
   focalY: number
   disabled?: boolean
+  onMediaTypeChange: (mediaType: HeroMediaType) => void
   onTriggerUpload: () => void
+  onTriggerVideoUpload: () => void
   onRemoveImage: () => void
+  onRemoveVideo: () => void
   onImageUrlChange: (url: string) => void
+  onVideoUrlChange: (url: string) => void
   onFitChange: (fit: HeroImageFit) => void
   onZoomChange: (zoom: number) => void
   onFocalXChange: (focalX: number) => void
@@ -716,9 +972,13 @@ interface HeroBackgroundPopperProps {
   onClose: () => void
 }
 
+const MAX_VIDEO_MB = Math.round(MAX_HERO_VIDEO_BYTES / (1024 * 1024))
+
 export function HeroBackgroundPopper({
   slideNumber,
+  mediaType,
   image,
+  videoUrl,
   isMobilePreview,
   isUploading,
   fit,
@@ -726,9 +986,13 @@ export function HeroBackgroundPopper({
   focalX,
   focalY,
   disabled = false,
+  onMediaTypeChange,
   onTriggerUpload,
+  onTriggerVideoUpload,
   onRemoveImage,
+  onRemoveVideo,
   onImageUrlChange,
+  onVideoUrlChange,
   onFitChange,
   onZoomChange,
   onFocalXChange,
@@ -736,6 +1000,7 @@ export function HeroBackgroundPopper({
   onClose,
 }: HeroBackgroundPopperProps) {
   const viewportLabel = isMobilePreview ? 'Mobile' : 'Desktop'
+  const isVideoMode = mediaType === 'video'
   const zoomPct = Math.round(zoom * 100)
   const effectiveFit: HeroImageFit =
     fit === 'contain' || zoom < 1 ? 'contain' : 'cover'
@@ -762,64 +1027,179 @@ export function HeroBackgroundPopper({
             Slide {slideNumber} Background ({viewportLabel} View)
           </span>
           <p className="text-[11px] text-stone-500">
-            Auto-optimized to crisp 2560px QHD WebP. Zoom &amp; framing save
-            independently for Desktop and Mobile.
+            {isVideoMode
+              ? `Recommended: ${RECOMMENDED_HERO_VIDEO_MIN_SECONDS}–${RECOMMENDED_HERO_VIDEO_MAX_SECONDS}s loop (max ${MAX_HERO_VIDEO_DURATION_SECONDS}s) · MP4 (H.264) or WebM · 1080p HD · max ${MAX_VIDEO_MB} MB. Plays muted, looped, and unblurred.`
+              : 'Auto-optimized to crisp 2560px QHD WebP. Zoom & framing save independently for Desktop and Mobile.'}
           </p>
         </div>
 
-        <button
-          type="button"
-          aria-label="Close background editor popper"
-          onClick={onClose}
-          className="p-1 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-100 cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-2">
+          <div
+            role="group"
+            aria-label="Slide background media type"
+            className="inline-flex items-center rounded-xl border border-stone-200 bg-stone-100 p-0.5"
+          >
+            <button
+              type="button"
+              disabled={disabled || isUploading}
+              aria-pressed={!isVideoMode}
+              onClick={() => onMediaTypeChange('image')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                !isVideoMode
+                  ? 'bg-white text-stone-900 shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <ImagePlus className="w-3.5 h-3.5" />
+              Photo
+            </button>
+            <button
+              type="button"
+              disabled={disabled || isUploading}
+              aria-pressed={isVideoMode}
+              onClick={() => onMediaTypeChange('video')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                isVideoMode
+                  ? 'bg-white text-stone-900 shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <Film className="w-3.5 h-3.5" />
+              Video
+            </button>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Close background editor popper"
+            onClick={onClose}
+            className="p-1 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-100 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
-      {/* Photo Upload / URL Row */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={disabled || isUploading}
-          onClick={onTriggerUpload}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-xs font-semibold text-white cursor-pointer disabled:opacity-50 transition"
-        >
-          {isUploading ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <ImagePlus className="w-3.5 h-3.5" />
-          )}
-          {isUploading
-            ? 'Uploading...'
-            : image
-              ? 'Change Photo'
-              : 'Upload Photo'}
-        </button>
+      {/* Media Upload / URL Row */}
+      {isVideoMode ? (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={disabled || isUploading}
+              onClick={onTriggerVideoUpload}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-xs font-semibold text-white cursor-pointer disabled:opacity-50 transition"
+            >
+              {isUploading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Film className="w-3.5 h-3.5" />
+              )}
+              {isUploading
+                ? 'Uploading...'
+                : videoUrl
+                  ? 'Change Video'
+                  : 'Upload Video'}
+            </button>
 
-        {image && (
+            {videoUrl && (
+              <button
+                type="button"
+                disabled={disabled || isUploading}
+                onClick={onRemoveVideo}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Remove Video
+              </button>
+            )}
+
+            <input
+              type="text"
+              inputMode="url"
+              aria-label="Slide background video URL"
+              disabled={disabled || isUploading}
+              value={videoUrl}
+              onChange={(e) => onVideoUrlChange(e.target.value)}
+              placeholder="Paste MP4/WebM video URL or click Upload Video"
+              className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/10 disabled:opacity-60"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-50 border border-stone-200/80 px-3 py-2">
+            <span className="text-[11px] text-stone-600">
+              <strong>Optional Cover Poster:</strong>{' '}
+              {image
+                ? 'Cover photo set (displays instantly while video loads).'
+                : 'Add a still photo to show instantly before video playback begins.'}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={disabled || isUploading}
+                onClick={onTriggerUpload}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-[11px] font-semibold text-stone-700 cursor-pointer disabled:opacity-50"
+              >
+                <ImagePlus className="w-3 h-3" />
+                {image ? 'Change Poster' : 'Upload Poster'}
+              </button>
+              {image && (
+                <button
+                  type="button"
+                  disabled={disabled || isUploading}
+                  onClick={onRemoveImage}
+                  className="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer disabled:opacity-50"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={disabled || isUploading}
-            onClick={onRemoveImage}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 cursor-pointer disabled:opacity-50"
+            onClick={onTriggerUpload}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-xs font-semibold text-white cursor-pointer disabled:opacity-50 transition"
           >
-            <Trash2 className="w-3.5 h-3.5" />
-            Remove
+            {isUploading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <ImagePlus className="w-3.5 h-3.5" />
+            )}
+            {isUploading
+              ? 'Uploading...'
+              : image
+                ? 'Change Photo'
+                : 'Upload Photo'}
           </button>
-        )}
 
-        <input
-          type="text"
-          inputMode="url"
-          aria-label="Slide background image URL"
-          disabled={disabled || isUploading}
-          value={image}
-          onChange={(e) => onImageUrlChange(e.target.value)}
-          placeholder="Paste photo URL or click Change Photo"
-          className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/10 disabled:opacity-60"
-        />
-      </div>
+          {image && (
+            <button
+              type="button"
+              disabled={disabled || isUploading}
+              onClick={onRemoveImage}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 cursor-pointer disabled:opacity-50"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Remove
+            </button>
+          )}
+
+          <input
+            type="text"
+            inputMode="url"
+            aria-label="Slide background image URL"
+            disabled={disabled || isUploading}
+            value={image}
+            onChange={(e) => onImageUrlChange(e.target.value)}
+            placeholder="Paste photo URL or click Change Photo"
+            className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/10 disabled:opacity-60"
+          />
+        </div>
+      )}
 
       {/* Fit Mode + Non-Pixelated Zoom Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-2 border-t border-stone-100">

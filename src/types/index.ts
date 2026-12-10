@@ -727,9 +727,13 @@ export interface HeroElementPosition {
 
 export type HeroImageFit = 'cover' | 'contain'
 
+export type HeroMediaType = 'image' | 'video'
+
 export interface HeroSlideItem {
   id: string
+  mediaType?: HeroMediaType
   image: string
+  videoUrl?: string
   contentHtml: string
   showText: boolean
   textPosition: HeroElementPosition

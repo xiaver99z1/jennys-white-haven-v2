@@ -18,7 +18,10 @@ import type { MediaScope } from '#/lib/r2'
 
 import {
   ALLOWED_PUBLIC_IMAGE_MIME_TYPES,
+  ALLOWED_PUBLIC_MEDIA_MIME_TYPES,
+  ALLOWED_PUBLIC_VIDEO_MIME_TYPES,
   ALLOWED_RECEIPT_MIME_TYPES,
+  MAX_HERO_VIDEO_BYTES,
   normalizeMediaMimeType,
 } from '#/lib/constants/media'
 
@@ -57,12 +60,30 @@ export async function getPresignedUploadUrlHandler({
 
   const scope: MediaScope = data.scope ?? 'rooms'
   const isPrivate = scope === 'bookings'
-  const mimeType = normalizeImageMimeType(data.mimeType, filename)
+  const allowVideo = scope === 'cms'
+  const mimeType = normalizeMediaMimeType(data.mimeType, filename, {
+    allowPdf: isPrivate,
+    allowVideo,
+  })
   const allowedMimes = isPrivate
     ? ALLOWED_RECEIPT_MIME_TYPES
-    : ALLOWED_PUBLIC_IMAGE_MIME_TYPES
+    : allowVideo
+      ? ALLOWED_PUBLIC_MEDIA_MIME_TYPES
+      : ALLOWED_PUBLIC_IMAGE_MIME_TYPES
   if (!allowedMimes.has(mimeType)) {
     throw new Error(`Unsupported file MIME type: ${mimeType}`)
+  }
+  if (ALLOWED_PUBLIC_VIDEO_MIME_TYPES.has(mimeType)) {
+    const rbac = await resolveRoleRbac(session.user.role)
+    if (!hasRbacCapability(rbac, 'manage:cms')) {
+      throw new Error('Unauthorized: Insufficient permissions.')
+    }
+    if (
+      typeof data.sizeBytes === 'number' &&
+      data.sizeBytes > MAX_HERO_VIDEO_BYTES
+    ) {
+      throw new Error('Video exceeds the maximum 25 MB upload limit.')
+    }
   }
   const { objectKey, thumbnailKey } = buildObjectKey(scope, filename)
 
@@ -108,6 +129,41 @@ export async function getPresignedUploadUrlHandler({
 export const getPresignedUploadUrl = createServerFn({ method: 'POST' })
   .validator(validatePresignedUploadInput)
   .handler(getPresignedUploadUrlHandler)
+
+export function validateMarkMediaReadyInput(data: { objectKey: string }) {
+  return data
+}
+
+export async function markPresignedMediaReadyHandler({
+  data,
+}: {
+  data: { objectKey: string }
+}) {
+  const session = await authSession()
+  const key = extractObjectKey(data.objectKey)
+  if (!key || !isR2ManagedObjectKey(key)) {
+    throw new Error('Valid object key is required')
+  }
+  await prisma.media.updateMany({
+    where: {
+      objectKey: key,
+      uploadedById: session.user.id,
+      status: 'PENDING_UPLOAD',
+    },
+    data: {
+      status: 'READY',
+      deletedAt: null,
+    },
+  })
+  return {
+    objectKey: key,
+    publicUrl: key.startsWith('private/') ? key : resolvePublicMediaUrl(key),
+  }
+}
+
+export const markPresignedMediaReady = createServerFn({ method: 'POST' })
+  .validator(validateMarkMediaReadyInput)
+  .handler(markPresignedMediaReadyHandler)
 
 export function validatePrivateMediaInput(data: { objectKey: string }) {
   return data
@@ -410,12 +466,27 @@ export async function uploadAvatarHandler({ data }: { data: FormData }) {
   }
 
   const isPrivate = scope === 'bookings'
-  const mimeType = normalizeImageMimeType(file.type, file.name)
+  const allowVideo = scope === 'cms'
+  const mimeType = normalizeMediaMimeType(file.type, file.name, {
+    allowPdf: isPrivate,
+    allowVideo,
+  })
   const allowedMimes = isPrivate
     ? ALLOWED_RECEIPT_MIME_TYPES
-    : ALLOWED_PUBLIC_IMAGE_MIME_TYPES
+    : allowVideo
+      ? ALLOWED_PUBLIC_MEDIA_MIME_TYPES
+      : ALLOWED_PUBLIC_IMAGE_MIME_TYPES
   if (!allowedMimes.has(mimeType)) {
     throw new Error(`Unsupported file MIME type: ${mimeType}`)
+  }
+  if (ALLOWED_PUBLIC_VIDEO_MIME_TYPES.has(mimeType)) {
+    const rbac = await resolveRoleRbac(session.user.role)
+    if (!hasRbacCapability(rbac, 'manage:cms')) {
+      throw new Error('Unauthorized: Insufficient permissions.')
+    }
+    if (file.size > MAX_HERO_VIDEO_BYTES) {
+      throw new Error('Video exceeds the maximum 25 MB upload limit.')
+    }
   }
   const { objectKey, thumbnailKey } = buildObjectKey(
     scope,

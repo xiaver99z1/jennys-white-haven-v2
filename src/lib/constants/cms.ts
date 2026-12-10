@@ -8,6 +8,7 @@ import type {
   HeroCarouselConfig,
   HeroElementPosition,
   HeroImageFit,
+  HeroMediaType,
   HeroSlideItem,
   TouristSpotCategory,
   TouristSpotItem,
@@ -100,7 +101,9 @@ export const DEFAULT_HERO_MOBILE_POSITIONS: Readonly<
 export const DEFAULT_HERO_SLIDES: HeroSlideItem[] = [
   {
     id: 'hero-slide-1',
+    mediaType: 'image',
     image: '',
+    videoUrl: '',
     contentHtml: DEFAULT_LUXURY_HERO_HTML,
     showText: true,
     textPosition: { ...DEFAULT_HERO_POSITIONS.text },
@@ -194,6 +197,10 @@ function clampImageFit(raw: unknown): HeroImageFit {
   return raw === 'contain' ? 'contain' : DEFAULT_HERO_IMAGE_FIT
 }
 
+function clampMediaType(raw: unknown): HeroMediaType {
+  return raw === 'video' ? 'video' : 'image'
+}
+
 export function serializeHeroConfig(config: HeroCarouselConfig): string {
   return JSON.stringify(config)
 }
@@ -213,7 +220,9 @@ export function parseHeroConfig(
       legacyImages.length > 0
         ? legacyImages.map((img, idx) => ({
             id: `hero-slide-${idx + 1}`,
+            mediaType: 'image' as const,
             image: img,
+            videoUrl: '',
             contentHtml: idx === 0 ? legacyHtml : '',
             showText: idx === 0,
             textPosition: { ...DEFAULT_HERO_POSITIONS.text },
@@ -233,7 +242,9 @@ export function parseHeroConfig(
         : [
             {
               id: 'hero-slide-1',
+              mediaType: 'image' as const,
               image: '',
+              videoUrl: '',
               contentHtml: legacyHtml,
               showText: true,
               textPosition: { ...DEFAULT_HERO_POSITIONS.text },
@@ -284,7 +295,9 @@ export function parseHeroConfig(
           typeof item.id === 'string' && item.id.trim()
             ? item.id.trim()
             : `hero-slide-${idx + 1}`,
+        mediaType: clampMediaType(item.mediaType),
         image: typeof item.image === 'string' ? item.image.trim() : '',
+        videoUrl: typeof item.videoUrl === 'string' ? item.videoUrl.trim() : '',
         contentHtml:
           typeof item.contentHtml === 'string'
             ? sanitizeHeroRichText(item.contentHtml)

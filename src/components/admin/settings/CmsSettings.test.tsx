@@ -345,4 +345,62 @@ describe('CmsSettings', () => {
     expect(within(sidebar).queryByText('Rooms Showcase')).not.toBeInTheDocument()
     expect(within(sidebar).queryByText('Brand Logos')).not.toBeInTheDocument()
   })
+
+  it('supports Undo and Redo across CMS form actions including Mobile Hero Popper Apply', () => {
+    render(<CmsSettings initialSections={DEFAULT_CMS_SECTIONS} />)
+
+    const formUndoBtn = screen.getByRole('button', { name: 'Undo change' })
+    const formRedoBtn = screen.getByRole('button', { name: 'Redo change' })
+    expect(formUndoBtn).toBeDisabled()
+    expect(formRedoBtn).toBeDisabled()
+
+    // 1. Mobile Hero Popper: edit text + font inside popper, Apply to Preview, then Undo & Redo
+    fireEvent.click(
+      screen.getByRole('button', { name: /Mobile \(390×520\)/i }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Edit slide text' }))
+    const popper = screen.getByRole('dialog', {
+      name: 'Hero text formatting popper',
+    })
+    const mobileEditor = within(popper).getByRole('textbox', {
+      name: 'Hero slide text editor',
+    })
+    mobileEditor.innerHTML = '<p><span>Camotes Haven Mobile</span></p>'
+    fireEvent.input(mobileEditor)
+    fireEvent.change(within(popper).getByLabelText('Font family'), {
+      target: { value: "'Lora', Georgia, serif" },
+    })
+    fireEvent.click(
+      within(popper).getByRole('button', { name: /Apply to Preview/i }),
+    )
+
+    const canvas = screen.getByLabelText('Interactive hero preview canvas')
+    expect(within(canvas).getByText('Camotes Haven Mobile')).toBeInTheDocument()
+    expect(screen.getByText('Unsaved draft')).toBeInTheDocument()
+    expect(formUndoBtn).not.toBeDisabled()
+
+    // Undo via Hero toolbar Undo button reverts the applied mobile text
+    fireEvent.click(screen.getByRole('button', { name: 'Undo hero edit' }))
+    expect(
+      within(canvas).queryByText('Camotes Haven Mobile'),
+    ).not.toBeInTheDocument()
+    expect(formRedoBtn).not.toBeDisabled()
+
+    // Redo restores the applied mobile text
+    fireEvent.click(screen.getByRole('button', { name: 'Redo hero edit' }))
+    expect(within(canvas).getByText('Camotes Haven Mobile')).toBeInTheDocument()
+
+    // 2. Standard CMS section form undo/redo (Rooms Showcase)
+    fireEvent.click(screen.getByRole('button', { name: /Rooms Showcase/i }))
+    const titleInput = screen.getByLabelText(/Section Title/i)
+    const originalTitle = (titleInput as HTMLInputElement).value
+    fireEvent.change(titleInput, { target: { value: 'Island Villas' } })
+    expect(titleInput).toHaveValue('Island Villas')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo change' }))
+    expect(titleInput).toHaveValue(originalTitle)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Redo change' }))
+    expect(titleInput).toHaveValue('Island Villas')
+  })
 })
