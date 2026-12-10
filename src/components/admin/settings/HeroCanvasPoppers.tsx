@@ -144,6 +144,72 @@ export function applyRichTextStyle(
   return true
 }
 
+function hasInlineTagStyle(el: HTMLElement, tag: 'strong' | 'em'): boolean {
+  if (tag === 'strong') {
+    return el.style.fontWeight === 'bold' || el.style.fontWeight === '700'
+  }
+  return el.style.fontStyle === 'italic'
+}
+
+function findMatchingTagAncestor(
+  root: HTMLElement,
+  startNode: Node,
+  tag: 'strong' | 'em',
+): HTMLElement | null {
+  let cur: HTMLElement | null =
+    startNode.nodeType === Node.ELEMENT_NODE
+      ? (startNode as HTMLElement)
+      : startNode.parentElement
+  while (cur && cur !== root && root.contains(cur)) {
+    const lower = cur.tagName.toLowerCase()
+    if (
+      (tag === 'strong' && (lower === 'strong' || lower === 'b')) ||
+      (tag === 'em' && (lower === 'em' || lower === 'i')) ||
+      hasInlineTagStyle(cur, tag)
+    ) {
+      return cur
+    }
+    cur = cur.parentElement
+  }
+  return null
+}
+
+function unwrapElementPreservingSelection(
+  target: HTMLElement,
+  selection?: Selection | null,
+) {
+  const parent = target.parentNode
+  if (!parent) return
+  const firstChild = target.firstChild
+  const lastChild = target.lastChild
+  while (target.firstChild) {
+    parent.insertBefore(target.firstChild, target)
+  }
+  parent.removeChild(target)
+  if (selection && firstChild && lastChild) {
+    selection.removeAllRanges()
+    const nextRange = document.createRange()
+    nextRange.setStartBefore(firstChild)
+    nextRange.setEndAfter(lastChild)
+    selection.addRange(nextRange)
+  }
+}
+
+function scopeHasActiveTag(scope: HTMLElement, tag: 'strong' | 'em'): boolean {
+  const tagSelector = tag === 'strong' ? 'strong, b' : 'em, i'
+  if (
+    scope.matches(tagSelector) ||
+    hasInlineTagStyle(scope, tag) ||
+    scope.querySelector(tagSelector) !== null
+  ) {
+    return true
+  }
+  for (const child of Array.from(scope.querySelectorAll<HTMLElement>('*'))) {
+    if (hasInlineTagStyle(child, tag)) return true
+  }
+  return false
+}
+
 export function toggleRichTextTag(
   el: HTMLElement | null,
   savedRange: Range | null,
@@ -157,29 +223,66 @@ export function toggleRichTextTag(
     el.contains(selection.anchorNode) &&
     el.contains(selection.focusNode)
 
+  const cssProp = tag === 'strong' ? 'fontWeight' : 'fontStyle'
+  const activeVal = tag === 'strong' ? 'bold' : 'italic'
+  const normalVal = 'normal'
+  const tagSelector = tag === 'strong' ? 'strong, b' : 'em, i'
+
   if (hasSelectionInEditor && !selection.isCollapsed) {
     const range = selection.getRangeAt(0)
-    const ancestor =
-      range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
-        ? (range.commonAncestorContainer as HTMLElement)
-        : range.commonAncestorContainer.parentElement
-    const matchingAncestor = ancestor?.closest(
-      tag === 'strong' ? 'strong, b' : 'em, i',
+    const matchingAncestor = findMatchingTagAncestor(
+      el,
+      range.commonAncestorContainer,
+      tag,
     )
-    if (matchingAncestor && el.contains(matchingAncestor)) {
-      const parent = matchingAncestor.parentNode
-      if (parent) {
-        while (matchingAncestor.firstChild) {
-          parent.insertBefore(matchingAncestor.firstChild, matchingAncestor)
+
+    if (matchingAncestor) {
+      const selectedText = range.toString().trim()
+      const ancestorText = matchingAncestor.textContent.trim()
+      const coversEntireAncestor =
+        selectedText.length > 0 && selectedText === ancestorText
+
+      if (coversEntireAncestor) {
+        if (matchingAncestor.matches(tagSelector)) {
+          unwrapElementPreservingSelection(matchingAncestor, selection)
+          return true
         }
-        parent.removeChild(matchingAncestor)
+        matchingAncestor.style[cssProp] = ''
+        if (
+          matchingAncestor.tagName.toLowerCase() === 'span' &&
+          !matchingAncestor.getAttribute('style')?.trim()
+        ) {
+          unwrapElementPreservingSelection(matchingAncestor, selection)
+        } else {
+          selection.removeAllRanges()
+          const nextRange = document.createRange()
+          nextRange.selectNodeContents(matchingAncestor)
+          selection.addRange(nextRange)
+        }
         return true
       }
+
+      // Partial selection inside a bold/italic ancestor: override only the selected range
+      const overrideSpan = document.createElement('span')
+      overrideSpan.style[cssProp] = normalVal
+      const fragment = range.extractContents()
+      overrideSpan.appendChild(fragment)
+      range.insertNode(overrideSpan)
+      selection.removeAllRanges()
+      const nextRange = document.createRange()
+      nextRange.selectNodeContents(overrideSpan)
+      selection.addRange(nextRange)
+      return true
     }
 
     const wrapper = document.createElement(tag)
     const fragment = range.extractContents()
     wrapper.appendChild(fragment)
+    for (const inner of Array.from(wrapper.querySelectorAll<HTMLElement>('*'))) {
+      if (inner.style[cssProp] === normalVal) {
+        inner.style[cssProp] = ''
+      }
+    }
     range.insertNode(wrapper)
     selection.removeAllRanges()
     const nextRange = document.createRange()
@@ -188,16 +291,30 @@ export function toggleRichTextTag(
     return true
   }
 
-  const cssProp = tag === 'strong' ? 'fontWeight' : 'fontStyle'
-  const activeVal = tag === 'strong' ? 'bold' : 'italic'
-  const normalVal = 'normal'
-  const currentSample = el.querySelector<HTMLElement>('span, p, div')
-  const isCurrentlyActive =
-    currentSample &&
-    ((tag === 'strong' &&
-      (currentSample.style.fontWeight === 'bold' ||
-        currentSample.style.fontWeight === '700')) ||
-      (tag === 'em' && currentSample.style.fontStyle === 'italic'))
+  // Collapsed caret or unfocused editor: inspect the active block (not always line 1)
+  let scope: HTMLElement = el
+  if (hasSelectionInEditor) {
+    let node: Node | null = selection.anchorNode
+    while (node && node.parentNode !== el) {
+      node = node.parentNode
+    }
+    if (node && node.nodeType === Node.ELEMENT_NODE) {
+      scope = node as HTMLElement
+    }
+  }
+
+  const isCurrentlyActive = scopeHasActiveTag(scope, tag)
+  if (isCurrentlyActive) {
+    for (const semantic of Array.from(
+      scope.querySelectorAll<HTMLElement>(tagSelector),
+    )) {
+      unwrapElementPreservingSelection(semantic)
+    }
+    if (scope !== el && scope.matches(tagSelector)) {
+      unwrapElementPreservingSelection(scope)
+      return true
+    }
+  }
 
   return applyRichTextStyle(
     el,
@@ -205,6 +322,20 @@ export function toggleRichTextTag(
     cssProp,
     isCurrentlyActive ? normalVal : activeVal,
   )
+}
+
+function isBlockTag(node: Node): node is HTMLElement {
+  if (node.nodeType !== Node.ELEMENT_NODE) return false
+  const tag = (node as HTMLElement).tagName.toLowerCase()
+  return tag === 'p' || tag === 'div'
+}
+
+function ensureTopLevelBlock(root: HTMLElement, child: Node): HTMLElement {
+  if (isBlockTag(child)) return child
+  const p = document.createElement('p')
+  root.insertBefore(p, child)
+  p.appendChild(child)
+  return p
 }
 
 export function applyRichTextAlignment(
@@ -217,22 +348,50 @@ export function applyRichTextAlignment(
   const hasSelectionInEditor =
     selection &&
     selection.rangeCount > 0 &&
-    el.contains(selection.anchorNode)
+    el.contains(selection.anchorNode) &&
+    el.contains(selection.focusNode)
 
   if (hasSelectionInEditor) {
-    let node: Node | null = selection.anchorNode
-    while (node && node.parentNode !== el) {
-      node = node.parentNode
+    const range = selection.getRangeAt(0)
+    const topChildren = Array.from(el.childNodes).filter(
+      (n) =>
+        n.nodeType === Node.ELEMENT_NODE ||
+        (n.nodeType === Node.TEXT_NODE && Boolean(n.textContent?.trim())),
+    )
+
+    const matched: Node[] = []
+    if (!selection.isCollapsed) {
+      for (const child of topChildren) {
+        if (range.intersectsNode(child)) {
+          matched.push(child)
+        }
+      }
+    } else {
+      let node: Node | null = selection.anchorNode
+      while (node && node.parentNode !== el) {
+        node = node.parentNode
+      }
+      if (node) matched.push(node)
     }
-    if (node && node.nodeType === Node.ELEMENT_NODE) {
-      ;(node as HTMLElement).style.textAlign = align
+
+    if (matched.length > 0) {
+      for (const child of matched) {
+        const block = ensureTopLevelBlock(el, child)
+        block.style.textAlign = align
+      }
       return true
     }
   }
 
-  if (el.children.length > 0) {
-    for (const child of Array.from(el.children)) {
-      ;(child as HTMLElement).style.textAlign = align
+  const topChildren = Array.from(el.childNodes).filter(
+    (n) =>
+      n.nodeType === Node.ELEMENT_NODE ||
+      (n.nodeType === Node.TEXT_NODE && Boolean(n.textContent?.trim())),
+  )
+  if (topChildren.length > 0) {
+    for (const child of topChildren) {
+      const block = ensureTopLevelBlock(el, child)
+      block.style.textAlign = align
     }
   } else {
     const p = document.createElement('p')

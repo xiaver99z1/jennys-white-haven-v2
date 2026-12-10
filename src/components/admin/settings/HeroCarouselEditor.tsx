@@ -132,7 +132,8 @@ export function HeroCarouselEditor({
   const viewportRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textEditorRef = useRef<HTMLDivElement>(null)
-  const lastEmittedHtmlRef = useRef<string>('')
+  const lastEmittedHtmlRef = useRef<string | null>(null)
+  const lastSyncedSlideIdRef = useRef<string | null>(null)
   const savedRangeRef = useRef<Range | null>(null)
 
   const dragStateRef = useRef<{
@@ -219,11 +220,14 @@ export function HeroCarouselEditor({
   useEffect(() => {
     const el = textEditorRef.current
     if (!el || !isEditingText) return
-    if (activeSlide.contentHtml !== lastEmittedHtmlRef.current) {
+    const slideChanged = lastSyncedSlideIdRef.current !== activeSlide.id
+    if (
+      slideChanged ||
+      activeSlide.contentHtml !== lastEmittedHtmlRef.current
+    ) {
       el.innerHTML = activeSlide.contentHtml
       lastEmittedHtmlRef.current = activeSlide.contentHtml
-    } else if (el.innerHTML === '' && activeSlide.contentHtml !== '') {
-      el.innerHTML = activeSlide.contentHtml
+      lastSyncedSlideIdRef.current = activeSlide.id
     }
   }, [activeSlide.id, activeSlide.contentHtml, isEditingText])
 
@@ -250,7 +254,8 @@ export function HeroCarouselEditor({
 
   function selectSlide(nextSlideId: string) {
     savedRangeRef.current = null
-    lastEmittedHtmlRef.current = ''
+    lastEmittedHtmlRef.current = null
+    lastSyncedSlideIdRef.current = null
     setSelectedSlideId(nextSlideId)
   }
 
@@ -282,6 +287,7 @@ export function HeroCarouselEditor({
     if (!el) return
     const clean = sanitizeHeroRichText(el.innerHTML)
     lastEmittedHtmlRef.current = clean
+    lastSyncedSlideIdRef.current = activeSlide.id
     updateSlide(activeSlide.id, { contentHtml: clean })
   }
 
@@ -290,7 +296,9 @@ export function HeroCarouselEditor({
     if (!activeSlide.showText) {
       updateSlide(activeSlide.id, { showText: true })
     }
-    lastEmittedHtmlRef.current = ''
+    savedRangeRef.current = null
+    lastEmittedHtmlRef.current = null
+    lastSyncedSlideIdRef.current = null
     setSelectedElement('text')
     requestAnimationFrame(() => {
       textEditorRef.current?.focus()
@@ -876,7 +884,7 @@ export function HeroCarouselEditor({
 
   const hasTextContent = hasVisibleRichText(activeSlide.contentHtml)
   const showPreviewText = activeSlide.showText
-  const showPreviewCta = config.showCta && Boolean(ctaLabel.trim())
+  const showPreviewCta = config.showCta
   const effectiveFit: HeroImageFit =
     activeImageFit === 'contain' || activeImageZoom < 1 ? 'contain' : 'cover'
   const bgBadgeSummary =
@@ -1306,17 +1314,13 @@ export function HeroCarouselEditor({
                 {/* Direct On-Canvas Text Surface */}
                 {isEditingText ? (
                   <div
+                    key={activeSlide.id}
                     ref={textEditorRef}
                     contentEditable={!disabled}
                     suppressContentEditableWarning
                     role="textbox"
                     aria-multiline="true"
                     aria-label="Hero slide text editor"
-                    style={
-                      isMobilePreview
-                        ? { zoom: activeMobileTextScale }
-                        : undefined
-                    }
                     onPointerDown={(e) => e.stopPropagation()}
                     onInput={emitInlineTextHtml}
                     onBlur={() => {
@@ -1392,13 +1396,17 @@ export function HeroCarouselEditor({
                   </button>
                 </div>
                 <div
-                  className={`inline-flex items-center rounded-full bg-[#FAF8F4] text-stone-900 uppercase tracking-[0.18em] font-semibold shadow-lg whitespace-nowrap pointer-events-none ${
+                  className={`inline-flex items-center rounded-full uppercase tracking-[0.18em] font-semibold shadow-lg whitespace-nowrap pointer-events-none ${
+                    ctaLabel.trim()
+                      ? 'bg-[#FAF8F4] text-stone-900'
+                      : 'bg-[#FAF8F4]/75 text-stone-500 italic'
+                  } ${
                     isMobilePreview
                       ? 'gap-2 px-5 py-2.5 text-[11px]'
                       : 'gap-2.5 px-6 py-3 text-xs'
                   }`}
                 >
-                  {ctaLabel}
+                  {ctaLabel.trim() || 'Set Button Label...'}
                   <ArrowRight
                     className={isMobilePreview ? 'w-3.5 h-3.5' : 'w-4 h-4'}
                   />

@@ -3,6 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { HeroCarouselEditor } from './HeroCarouselEditor'
 import type { HeroConfigUpdater } from './HeroCarouselEditor'
+import {
+  applyRichTextAlignment,
+  toggleRichTextTag,
+} from './HeroCanvasPoppers'
 import { DEFAULT_HERO_CONFIG } from '#/lib/constants/cms'
 import type { HeroCarouselConfig } from '#/types'
 
@@ -440,5 +444,149 @@ describe('HeroCarouselEditor', () => {
     await waitFor(() => {
       expect(onError).toHaveBeenCalledWith('R2 upload failed')
     })
+  })
+
+  it('clears editable DOM when switching to an empty slide and keeps CTA editor reachable when label is cleared', () => {
+    const onConfigChange = vi.fn()
+    render(
+      <StatefulHeroHarness
+        initialConfig={{
+          ...DEFAULT_HERO_CONFIG,
+          slides: [
+            {
+              ...DEFAULT_HERO_CONFIG.slides[0],
+              id: 'slide-a',
+              contentHtml: '<p><span>Slide A Headline</span></p>',
+            },
+            {
+              ...DEFAULT_HERO_CONFIG.slides[0],
+              id: 'slide-b',
+              contentHtml: '',
+            },
+          ],
+        }}
+        onConfigChange={onConfigChange}
+      />,
+    )
+
+    // Open text editor on Slide 1 (has text)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit slide text' }))
+    const slideAEditor = screen.getByRole('textbox', {
+      name: 'Hero slide text editor',
+    })
+    expect(slideAEditor.innerHTML).toContain('Slide A Headline')
+
+    // Switch to Slide 2 (empty) while text editor stays open: DOM must clear cleanly
+    fireEvent.click(screen.getByRole('tab', { name: 'Slide 2' }))
+    const slideBEditor = screen.getByRole('textbox', {
+      name: 'Hero slide text editor',
+    })
+    expect(slideBEditor.innerHTML).toBe('')
+
+    // Blurring empty Slide 2 must NOT copy Slide A's text into Slide 2
+    fireEvent.blur(slideBEditor)
+    const afterBlur = onConfigChange.mock.lastCall?.[0] as HeroCarouselConfig
+    expect(afterBlur.slides[1].contentHtml).toBe('')
+    expect(afterBlur.slides[0].contentHtml).toContain('Slide A Headline')
+
+    // Open CTA popper, clear label completely, close popper: CTA must stay reachable on canvas
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit Explore Rooms button' }),
+    )
+    const ctaPopper = screen.getByRole('dialog', {
+      name: 'Explore Rooms button editor popper',
+    })
+    fireEvent.change(within(ctaPopper).getByLabelText('Button Label'), {
+      target: { value: '' },
+    })
+    fireEvent.click(
+      within(ctaPopper).getByRole('button', {
+        name: 'Close CTA button editor popper',
+      }),
+    )
+
+    // Placeholder & Edit button remain visible so admin can reopen CTA popper
+    expect(screen.getByText('Set Button Label...')).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit Explore Rooms button' }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Explore Rooms button editor popper' }),
+    ).toBeInTheDocument()
+  })
+
+  it('handles partial/full bold/italic toggling, per-line collapsed toggle, and multi-block alignment accurately', () => {
+    const editor = document.createElement('div')
+    document.body.appendChild(editor)
+
+    try {
+      // 1. Full unwrap inside <strong> preserves selection
+      editor.innerHTML = '<p><strong>Hello</strong></p>'
+      const strongText = editor.querySelector('strong')!.firstChild!
+      const sel = window.getSelection()!
+      const r1 = document.createRange()
+      r1.selectNodeContents(strongText)
+      sel.removeAllRanges()
+      sel.addRange(r1)
+
+      toggleRichTextTag(editor, null, 'strong')
+      expect(editor.querySelector('strong')).toBeNull()
+      expect(sel.toString()).toBe('Hello')
+
+      // 2. Partial selection inside <strong> only overrides selected word
+      editor.innerHTML = '<p><strong>Hello World</strong></p>'
+      const hwNode = editor.querySelector('strong')!.firstChild!
+      const r2 = document.createRange()
+      r2.setStart(hwNode, 6)
+      r2.setEnd(hwNode, 11)
+      sel.removeAllRanges()
+      sel.addRange(r2)
+
+      toggleRichTextTag(editor, null, 'strong')
+      expect(editor.querySelector('strong')?.textContent).toContain('Hello')
+      const normalSpan = editor.querySelector<HTMLElement>('span')
+      expect(normalSpan?.textContent).toBe('World')
+      expect(normalSpan?.style.fontWeight).toBe('normal')
+
+      // 3. Collapsed caret on Line 2 inspects Line 2 (not Line 1) and unwraps <em>
+      editor.innerHTML = '<p>Plain Line 1</p><p><em>Italic Line 2</em></p>'
+      const line2Node = editor.querySelector('em')!.firstChild!
+      const r3 = document.createRange()
+      r3.setStart(line2Node, 2)
+      r3.collapse(true)
+      sel.removeAllRanges()
+      sel.addRange(r3)
+
+      toggleRichTextTag(editor, null, 'em')
+      expect(editor.querySelector('em')).toBeNull()
+
+      // 4. Multi-paragraph selection aligns every intersected block
+      editor.innerHTML = '<p>First</p><p>Second</p>'
+      const r4 = document.createRange()
+      r4.setStart(editor.children[0].firstChild!, 0)
+      r4.setEnd(editor.children[1].firstChild!, 6)
+      sel.removeAllRanges()
+      sel.addRange(r4)
+
+      applyRichTextAlignment(editor, null, 'right')
+      expect((editor.children[0] as HTMLElement).style.textAlign).toBe('right')
+      expect((editor.children[1] as HTMLElement).style.textAlign).toBe('right')
+
+      // 5. Bare inline child wraps in <p> before applying textAlign
+      editor.innerHTML = '<span>Bare Inline</span>'
+      const bareNode = editor.querySelector('span')!.firstChild!
+      const r5 = document.createRange()
+      r5.setStart(bareNode, 0)
+      r5.collapse(true)
+      sel.removeAllRanges()
+      sel.addRange(r5)
+
+      applyRichTextAlignment(editor, null, 'center')
+      const wrappedP = editor.querySelector('p')
+      expect(wrappedP).not.toBeNull()
+      expect(wrappedP?.style.textAlign).toBe('center')
+    } finally {
+      document.body.removeChild(editor)
+    }
   })
 })
