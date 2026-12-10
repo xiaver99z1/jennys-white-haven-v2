@@ -151,10 +151,17 @@ describe('CMS constants and tourist spot helpers', () => {
             showText: false,
             textPosition: { x: 200, y: -5 },
             textWidth: 150,
+            imageZoom: 2.8,
+            imageFit: 'contain',
+            imageFocalX: -15,
+            imageFocalY: 140,
             mobileTextPosition: { x: -10, y: 120 },
             mobileTextWidth: 10,
             mobileTextScale: 0.1,
+            mobileImageZoom: 0.2,
+            mobileImageFit: 'contain',
             mobileImageFocalX: 180,
+            mobileImageFocalY: -20,
           },
         ],
       }),
@@ -167,10 +174,17 @@ describe('CMS constants and tourist spot helpers', () => {
     expect(clamped.slides[0].contentHtml).toBe('<p>Hello</p>')
     expect(clamped.slides[0].textPosition).toEqual({ x: 100, y: 0 })
     expect(clamped.slides[0].textWidth).toBe(95)
+    expect(clamped.slides[0].imageZoom).toBe(1.6)
+    expect(clamped.slides[0].imageFit).toBe('contain')
+    expect(clamped.slides[0].imageFocalX).toBe(0)
+    expect(clamped.slides[0].imageFocalY).toBe(100)
     expect(clamped.slides[0].mobileTextPosition).toEqual({ x: 0, y: 100 })
     expect(clamped.slides[0].mobileTextWidth).toBe(20)
     expect(clamped.slides[0].mobileTextScale).toBe(0.35)
+    expect(clamped.slides[0].mobileImageZoom).toBe(0.5)
+    expect(clamped.slides[0].mobileImageFit).toBe('contain')
     expect(clamped.slides[0].mobileImageFocalX).toBe(100)
+    expect(clamped.slides[0].mobileImageFocalY).toBe(0)
 
     // Invalid JSON falls back safely
     expect(parseHeroConfig('invalid-json').slides.length).toBeGreaterThanOrEqual(

@@ -7,6 +7,7 @@ import type {
   CmsSectionKey,
   HeroCarouselConfig,
   HeroElementPosition,
+  HeroImageFit,
   HeroSlideItem,
   TouristSpotCategory,
   TouristSpotItem,
@@ -72,6 +73,11 @@ export const DEFAULT_HERO_TEXT_WIDTH = 72
 export const DEFAULT_HERO_MOBILE_TEXT_WIDTH = 86
 export const DEFAULT_HERO_MOBILE_TEXT_SCALE = 0.55
 export const DEFAULT_HERO_IMAGE_FOCAL_X = 50
+export const DEFAULT_HERO_IMAGE_FOCAL_Y = 50
+export const DEFAULT_HERO_IMAGE_ZOOM = 1
+export const MIN_HERO_IMAGE_ZOOM = 0.5
+export const MAX_HERO_IMAGE_ZOOM = 1.6
+export const DEFAULT_HERO_IMAGE_FIT: HeroImageFit = 'cover'
 export const MIN_HERO_TEXT_WIDTH = 20
 export const MAX_HERO_TEXT_WIDTH = 95
 
@@ -99,10 +105,17 @@ export const DEFAULT_HERO_SLIDES: HeroSlideItem[] = [
     showText: true,
     textPosition: { ...DEFAULT_HERO_POSITIONS.text },
     textWidth: DEFAULT_HERO_TEXT_WIDTH,
+    imageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+    imageFit: DEFAULT_HERO_IMAGE_FIT,
+    imageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+    imageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
     mobileTextPosition: { ...DEFAULT_HERO_MOBILE_POSITIONS.text },
     mobileTextWidth: DEFAULT_HERO_MOBILE_TEXT_WIDTH,
     mobileTextScale: DEFAULT_HERO_MOBILE_TEXT_SCALE,
+    mobileImageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+    mobileImageFit: DEFAULT_HERO_IMAGE_FIT,
     mobileImageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+    mobileImageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
   },
 ]
 
@@ -157,11 +170,28 @@ function clampMobileTextScale(raw: unknown): number {
   return Math.min(1, Math.max(0.35, Math.round(raw * 100) / 100))
 }
 
-function clampFocalPercentage(raw: unknown): number {
+function clampFocalPercentage(
+  raw: unknown,
+  fallback: number = DEFAULT_HERO_IMAGE_FOCAL_X,
+): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) {
-    return DEFAULT_HERO_IMAGE_FOCAL_X
+    return fallback
   }
   return Math.min(100, Math.max(0, Math.round(raw)))
+}
+
+function clampImageZoom(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return DEFAULT_HERO_IMAGE_ZOOM
+  }
+  return Math.min(
+    MAX_HERO_IMAGE_ZOOM,
+    Math.max(MIN_HERO_IMAGE_ZOOM, Math.round(raw * 100) / 100),
+  )
+}
+
+function clampImageFit(raw: unknown): HeroImageFit {
+  return raw === 'contain' ? 'contain' : DEFAULT_HERO_IMAGE_FIT
 }
 
 export function serializeHeroConfig(config: HeroCarouselConfig): string {
@@ -188,10 +218,17 @@ export function parseHeroConfig(
             showText: idx === 0,
             textPosition: { ...DEFAULT_HERO_POSITIONS.text },
             textWidth: DEFAULT_HERO_TEXT_WIDTH,
+            imageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+            imageFit: DEFAULT_HERO_IMAGE_FIT,
+            imageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+            imageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
             mobileTextPosition: { ...DEFAULT_HERO_MOBILE_POSITIONS.text },
             mobileTextWidth: DEFAULT_HERO_MOBILE_TEXT_WIDTH,
             mobileTextScale: DEFAULT_HERO_MOBILE_TEXT_SCALE,
+            mobileImageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+            mobileImageFit: DEFAULT_HERO_IMAGE_FIT,
             mobileImageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+            mobileImageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
           }))
         : [
             {
@@ -201,10 +238,17 @@ export function parseHeroConfig(
               showText: true,
               textPosition: { ...DEFAULT_HERO_POSITIONS.text },
               textWidth: DEFAULT_HERO_TEXT_WIDTH,
+              imageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+              imageFit: DEFAULT_HERO_IMAGE_FIT,
+              imageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+              imageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
               mobileTextPosition: { ...DEFAULT_HERO_MOBILE_POSITIONS.text },
               mobileTextWidth: DEFAULT_HERO_MOBILE_TEXT_WIDTH,
               mobileTextScale: DEFAULT_HERO_MOBILE_TEXT_SCALE,
+              mobileImageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+              mobileImageFit: DEFAULT_HERO_IMAGE_FIT,
               mobileImageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+              mobileImageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
             },
           ]
     return {
@@ -251,6 +295,16 @@ export function parseHeroConfig(
           DEFAULT_HERO_POSITIONS.text,
         ),
         textWidth: clampTextWidth(item.textWidth, DEFAULT_HERO_TEXT_WIDTH),
+        imageZoom: clampImageZoom(item.imageZoom),
+        imageFit: clampImageFit(item.imageFit),
+        imageFocalX: clampFocalPercentage(
+          item.imageFocalX,
+          DEFAULT_HERO_IMAGE_FOCAL_X,
+        ),
+        imageFocalY: clampFocalPercentage(
+          item.imageFocalY,
+          DEFAULT_HERO_IMAGE_FOCAL_Y,
+        ),
         mobileTextPosition: clampPosition(
           item.mobileTextPosition,
           DEFAULT_HERO_MOBILE_POSITIONS.text,
@@ -260,7 +314,16 @@ export function parseHeroConfig(
           DEFAULT_HERO_MOBILE_TEXT_WIDTH,
         ),
         mobileTextScale: clampMobileTextScale(item.mobileTextScale),
-        mobileImageFocalX: clampFocalPercentage(item.mobileImageFocalX),
+        mobileImageZoom: clampImageZoom(item.mobileImageZoom),
+        mobileImageFit: clampImageFit(item.mobileImageFit),
+        mobileImageFocalX: clampFocalPercentage(
+          item.mobileImageFocalX,
+          DEFAULT_HERO_IMAGE_FOCAL_X,
+        ),
+        mobileImageFocalY: clampFocalPercentage(
+          item.mobileImageFocalY,
+          DEFAULT_HERO_IMAGE_FOCAL_Y,
+        ),
       }))
 
     const rawInterval =

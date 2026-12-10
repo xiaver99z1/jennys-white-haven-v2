@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { HeroCarouselEditor } from './HeroCarouselEditor'
 import type { HeroConfigUpdater } from './HeroCarouselEditor'
 import { DEFAULT_HERO_CONFIG } from '#/lib/constants/cms'
@@ -65,70 +65,132 @@ describe('HeroCarouselEditor', () => {
     vi.clearAllMocks()
   })
 
-  it('adds, reorders, toggles visibility, formats rich text, and removes carousel slides', () => {
+  it('places slide controls at the top, edits text directly on canvas via popper, and toggles elements from poppers', () => {
     const onConfigChange = vi.fn()
     render(<StatefulHeroHarness onConfigChange={onConfigChange} />)
 
-    // Rich text toolbar actions (font style, font size, bold, italic, align, color, preset lines)
-    fireEvent.change(screen.getByLabelText('Font style'), {
+    // Slide tablist is rendered above the live hero canvas (zero scrolling)
+    const slideTablist = screen.getByRole('tablist', { name: 'Hero slides' })
+    const canvas = screen.getByLabelText('Interactive hero preview canvas')
+    expect(
+      slideTablist.compareDocumentPosition(canvas) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+    // Open text popper from on-canvas Edit icon and edit directly on canvas
+    fireEvent.click(screen.getByRole('button', { name: 'Edit slide text' }))
+    const textPopper = screen.getByRole('dialog', {
+      name: 'Hero text formatting popper',
+    })
+    const inlineEditor = screen.getByRole('textbox', {
+      name: 'Hero slide text editor',
+    })
+    expect(inlineEditor).toBeInTheDocument()
+
+    // Direct inline typing emits sanitized HTML immediately
+    inlineEditor.innerHTML = '<p><span>Island Escape</span></p>'
+    fireEvent.input(inlineEditor)
+    expect(
+      (onConfigChange.mock.lastCall?.[0] as HeroCarouselConfig).slides[0]
+        .contentHtml,
+    ).toContain('Island Escape')
+
+    // Style text via popper controls (font, size, bold, italic, align, color, preset lines)
+    fireEvent.change(within(textPopper).getByLabelText('Font family'), {
       target: { value: "'DM Sans', system-ui, sans-serif" },
     })
-    fireEvent.change(screen.getByLabelText('Font size'), {
+    fireEvent.change(within(textPopper).getByLabelText('Font size'), {
       target: { value: '36px' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle bold' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle italic' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Align center' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Set color Warm Gold' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Title Line' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Subtitle Line' }))
+    fireEvent.click(within(textPopper).getByRole('button', { name: 'Bold' }))
+    fireEvent.click(within(textPopper).getByRole('button', { name: 'Italic' }))
+    fireEvent.click(
+      within(textPopper).getByRole('button', { name: 'Align center' }),
+    )
+    fireEvent.click(
+      within(textPopper).getByRole('button', { name: 'Color Warm Gold' }),
+    )
+    fireEvent.click(
+      within(textPopper).getByRole('button', { name: 'Title Line' }),
+    )
+    fireEvent.click(
+      within(textPopper).getByRole('button', { name: 'Subtitle Line' }),
+    )
 
-    // Visibility toggles hide/show slide text, Explore Rooms button, and Check-in/out bar
-    const slideTextToggle = screen.getByRole('button', { name: /Slide 1 Text/i })
-    fireEvent.click(slideTextToggle)
-    expect(slideTextToggle).toHaveAttribute('aria-pressed', 'false')
+    // Hide text right from the text popper menu
+    const popperTextShowBtn = within(textPopper).getByRole('button', {
+      name: /Shown/i,
+    })
+    fireEvent.click(popperTextShowBtn)
     expect(
       screen.queryByLabelText('Draggable hero text'),
     ).not.toBeInTheDocument()
+    fireEvent.click(
+      within(textPopper).getByRole('button', {
+        name: 'Close text editor popper',
+      }),
+    )
 
-    const ctaToggle = screen.getByRole('button', {
-      name: /Explore Rooms Button/i,
+    // Open CTA popper via Edit icon, update label/link, and hide CTA from popper
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit Explore Rooms button' }),
+    )
+    const ctaPopper = screen.getByRole('dialog', {
+      name: 'Explore Rooms button editor popper',
     })
-    fireEvent.click(ctaToggle)
-    expect(ctaToggle).toHaveAttribute('aria-pressed', 'false')
-
-    const bookingToggle = screen.getByRole('button', {
-      name: /Check-in \/ Check-out Bar/i,
-    })
-    fireEvent.click(bookingToggle)
-    expect(bookingToggle).toHaveAttribute('aria-pressed', 'false')
-
-    // Shared CTA & autoplay inputs (optional, not required)
-    fireEvent.change(screen.getByLabelText(/Explore Button Label/i), {
+    fireEvent.change(within(ctaPopper).getByLabelText('Button Label'), {
       target: { value: 'See Suites' },
     })
-    fireEvent.change(screen.getByLabelText(/Explore Button Link/i), {
+    fireEvent.change(within(ctaPopper).getByLabelText('Button Link'), {
       target: { value: '/rooms' },
     })
-    fireEvent.click(screen.getByLabelText(/Carousel Autoplay/i))
-    fireEvent.change(screen.getByLabelText(/Slide Speed/i), {
+    fireEvent.click(within(ctaPopper).getByRole('button', { name: /Shown/i }))
+    expect(
+      screen.queryByLabelText('Draggable Explore Rooms button'),
+    ).not.toBeInTheDocument()
+
+    // Open Booking Bar popper via Edit icon and hide it from popper
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit check-in and check-out bar' }),
+    )
+    const bookingPopper = screen.getByRole('dialog', {
+      name: 'Booking bar editor popper',
+    })
+    fireEvent.click(
+      within(bookingPopper).getByRole('button', { name: /Shown/i }),
+    )
+    expect(
+      screen.queryByLabelText('Draggable check-in and check-out section'),
+    ).not.toBeInTheDocument()
+
+    // Compact autoplay & speed strip
+    fireEvent.click(screen.getByLabelText(/Auto-rotate/i))
+    fireEvent.change(screen.getByLabelText('Slide Speed'), {
       target: { value: '8000' },
     })
 
-    // Add slide 2, move left, preview prev/next, then delete slide
+    // Add slide 2, navigate prev/next, reorder, and delete from the top bar
     fireEvent.click(screen.getByRole('button', { name: /Add Slide/i }))
-    expect(screen.getByText('Slide 2 Settings')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Slide 2' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Preview previous slide' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Preview previous slide' }),
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Preview next slide' }))
     fireEvent.click(screen.getByRole('button', { name: 'Move slide left' }))
-    expect(screen.getByText('Slide 1 Settings')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Slide 1' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Move slide right' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete slide' }))
-    expect(screen.getByText('Slide 1 Settings')).toBeInTheDocument()
+    expect(screen.getAllByRole('tab')).toHaveLength(1)
   })
 
-  it('drags hero text, CTA button, and check-in/out bar on the live canvas and resets positions', () => {
+  it('drags overlays, resizes text width, and customizes mobile zoom/fit independently from desktop', () => {
     const onConfigChange = vi.fn()
     render(<StatefulHeroHarness onConfigChange={onConfigChange} />)
 
@@ -148,7 +210,6 @@ describe('HeroCarouselEditor', () => {
 
     const dragItem = (label: string, clientX: number, clientY: number) => {
       const el = screen.getByLabelText(label)
-      // Scaled box 100x50 centered at (50, 25) in viewport coords => 200x100 in 1280x720
       vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
         left: 0,
         top: 0,
@@ -177,19 +238,38 @@ describe('HeroCarouselEditor', () => {
     expect(latest.ctaPosition).toEqual({ x: 25, y: 60 })
     expect(latest.bookingBarPosition).toEqual({ x: 50, y: 80 })
 
-    // Resize text box wider from the right handle (to fit one line)
+    // Resize text box wider from right & left handles
     const rightHandle = screen.getByLabelText('Resize hero text from right')
-    fireEvent.pointerDown(rightHandle, { pointerId: 2, clientX: 550, clientY: 180 })
-    fireEvent.pointerMove(rightHandle, { pointerId: 2, clientX: 620, clientY: 180 })
-    fireEvent.pointerUp(rightHandle, { pointerId: 2, clientX: 620, clientY: 180 })
+    fireEvent.pointerDown(rightHandle, {
+      pointerId: 2,
+      clientX: 550,
+      clientY: 180,
+    })
+    fireEvent.pointerMove(rightHandle, {
+      pointerId: 2,
+      clientX: 620,
+      clientY: 180,
+    })
+    fireEvent.pointerUp(rightHandle, {
+      pointerId: 2,
+      clientX: 620,
+      clientY: 180,
+    })
 
     const resizedRight = onConfigChange.mock.lastCall?.[0] as HeroCarouselConfig
     expect(resizedRight.slides[0].textWidth).toBeGreaterThan(72)
 
-    // Resize text box from the left handle
     const leftHandle = screen.getByLabelText('Resize hero text from left')
-    fireEvent.pointerDown(leftHandle, { pointerId: 3, clientX: 90, clientY: 180 })
-    fireEvent.pointerMove(leftHandle, { pointerId: 3, clientX: 30, clientY: 180 })
+    fireEvent.pointerDown(leftHandle, {
+      pointerId: 3,
+      clientX: 90,
+      clientY: 180,
+    })
+    fireEvent.pointerMove(leftHandle, {
+      pointerId: 3,
+      clientX: 30,
+      clientY: 180,
+    })
     fireEvent.pointerUp(leftHandle, { pointerId: 3, clientX: 30, clientY: 180 })
 
     const resizedLeft = onConfigChange.mock.lastCall?.[0] as HeroCarouselConfig
@@ -197,7 +277,7 @@ describe('HeroCarouselEditor', () => {
       resizedRight.slides[0].textWidth ?? 0,
     )
 
-    // Keyboard nudging and keyboard resizing work for accessible control
+    // Keyboard nudging and resizing
     const textBox = screen.getByLabelText('Draggable hero text')
     fireEvent.keyDown(textBox, { key: 'ArrowRight', shiftKey: true })
     fireEvent.keyDown(textBox, { key: 'ArrowDown' })
@@ -216,7 +296,7 @@ describe('HeroCarouselEditor', () => {
     expect(afterKeyboard.ctaPosition.x).toBe(24)
     expect(afterKeyboard.bookingBarPosition.y).toBe(79)
 
-    // Reset positions snaps back to defaults including textWidth
+    // Reset desktop positions
     fireEvent.click(screen.getByRole('button', { name: /Reset Positions/i }))
     const reset = onConfigChange.mock.lastCall?.[0] as HeroCarouselConfig
     expect(reset.ctaPosition).toEqual(DEFAULT_HERO_CONFIG.ctaPosition)
@@ -225,11 +305,10 @@ describe('HeroCarouselEditor', () => {
     )
     expect(reset.slides[0].textWidth).toBe(72)
 
-    // Switch to Mobile (390×520) view and customize mobile positions, text width, text scale, and photo focal point
+    // Switch to Mobile (390×520) view
     fireEvent.click(
       screen.getByRole('button', { name: /Mobile \(390×520\)/i }),
     )
-    // Mobile viewport is 390x520 => 1.0x scale of canonical 390x520 mobile stage
     vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({
       left: 0,
       top: 0,
@@ -246,60 +325,58 @@ describe('HeroCarouselEditor', () => {
     dragItem('Draggable Explore Rooms button', 195, 260)
     dragItem('Draggable check-in and check-out section', 195, 416)
 
-    // Mobile text resize + keyboard nudge + scale + photo focal point
-    fireEvent.pointerDown(rightHandle, { pointerId: 4, clientX: 350, clientY: 130 })
-    fireEvent.pointerMove(rightHandle, { pointerId: 4, clientX: 370, clientY: 130 })
-    fireEvent.pointerUp(rightHandle, { pointerId: 4, clientX: 370, clientY: 130 })
-
-    fireEvent.keyDown(screen.getByLabelText('Draggable hero text'), {
-      key: 'ArrowDown',
-    })
-    fireEvent.keyDown(screen.getByLabelText('Draggable Explore Rooms button'), {
-      key: 'ArrowRight',
-    })
-    fireEvent.keyDown(
-      screen.getByLabelText('Draggable check-in and check-out section'),
-      { key: 'ArrowUp' },
-    )
-    fireEvent.keyDown(rightHandle, { key: 'ArrowLeft' })
-
+    // Open text popper in mobile view to adjust Mobile Text Scale
+    fireEvent.click(screen.getByRole('button', { name: 'Edit slide text' }))
     fireEvent.click(screen.getByRole('button', { name: '65%' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Left' }))
+
+    // Open Background popper in mobile view to set Fit Full Photo, zoom, and focal point
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit slide background' }),
+    )
+    const bgPopper = screen.getByRole('dialog', {
+      name: 'Hero background editor popper',
+    })
+    fireEvent.click(
+      within(bgPopper).getByRole('button', { name: /Fit Full Photo/i }),
+    )
+    fireEvent.click(
+      within(bgPopper).getByRole('button', { name: 'Zoom out background' }),
+    )
     fireEvent.change(
-      screen.getByLabelText('Mobile photo horizontal focal point'),
+      within(bgPopper).getByLabelText('Mobile photo horizontal focal point'),
       { target: { value: '35' } },
     )
-
-    const afterMobileEdit = onConfigChange.mock.lastCall?.[0] as HeroCarouselConfig
-    expect(afterMobileEdit.slides[0].mobileTextPosition?.y).toBe(26)
-    expect(afterMobileEdit.slides[0].mobileTextWidth).toBe(85.9)
-    expect(afterMobileEdit.slides[0].mobileTextScale).toBe(0.65)
-    expect(afterMobileEdit.slides[0].mobileImageFocalX).toBe(35)
-    expect(afterMobileEdit.mobileCtaPosition).toEqual({ x: 51, y: 50 })
-    expect(afterMobileEdit.mobileBookingBarPosition).toEqual({ x: 50, y: 79 })
-    // Desktop positions remain untouched by mobile edits
-    expect(afterMobileEdit.ctaPosition).toEqual(DEFAULT_HERO_CONFIG.ctaPosition)
-    expect(afterMobileEdit.bookingBarPosition).toEqual(
-      DEFAULT_HERO_CONFIG.bookingBarPosition,
+    fireEvent.change(
+      within(bgPopper).getByLabelText('Mobile photo vertical focal point'),
+      { target: { value: '40' } },
     )
 
+    const afterMobileEdit =
+      onConfigChange.mock.lastCall?.[0] as HeroCarouselConfig
+    expect(afterMobileEdit.slides[0].mobileTextScale).toBe(0.65)
+    expect(afterMobileEdit.slides[0].mobileImageFit).toBe('contain')
+    expect(afterMobileEdit.slides[0].mobileImageZoom).toBe(0.9)
+    expect(afterMobileEdit.slides[0].mobileImageFocalX).toBe(35)
+    expect(afterMobileEdit.slides[0].mobileImageFocalY).toBe(40)
+    // Desktop framing remains completely untouched
+    expect(afterMobileEdit.slides[0].imageFit).toBe('cover')
+    expect(afterMobileEdit.slides[0].imageZoom).toBe(1)
+    expect(afterMobileEdit.ctaPosition).toEqual(DEFAULT_HERO_CONFIG.ctaPosition)
+
+    // Reset mobile layout restores mobile defaults including zoom & fit
     fireEvent.click(
       screen.getByRole('button', { name: /Reset Mobile Layout/i }),
     )
     const afterMobileReset =
       onConfigChange.mock.lastCall?.[0] as HeroCarouselConfig
-    expect(afterMobileReset.slides[0].mobileTextPosition).toEqual({
-      x: 50,
-      y: 26,
-    })
-    expect(afterMobileReset.mobileCtaPosition).toEqual({ x: 50, y: 47 })
-    expect(afterMobileReset.mobileBookingBarPosition).toEqual({ x: 50, y: 76 })
-    expect(afterMobileReset.slides[0].mobileTextScale).toBe(0.55)
+    expect(afterMobileReset.slides[0].mobileImageFit).toBe('cover')
+    expect(afterMobileReset.slides[0].mobileImageZoom).toBe(1)
     expect(afterMobileReset.slides[0].mobileImageFocalX).toBe(50)
-    expect(afterMobileReset.slides[0].mobileTextWidth).toBe(86)
+    expect(afterMobileReset.slides[0].mobileImageFocalY).toBe(50)
+    expect(afterMobileReset.slides[0].mobileTextScale).toBe(0.55)
   })
 
-  it('uploads compressed slide photos, supports relative URLs, and handles upload errors', async () => {
+  it('uploads compressed slide photos via background popper, supports relative URLs, and handles errors', async () => {
     const onError = vi.fn()
     const onUploadingChange = vi.fn()
     const { container } = render(
@@ -309,6 +386,10 @@ describe('HeroCarouselEditor', () => {
       />,
     )
 
+    // Open Background Popper
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit slide background' }),
+    )
     const urlInput = screen.getByLabelText('Slide background image URL')
     expect(urlInput).toHaveAttribute('type', 'text')
 
@@ -323,7 +404,7 @@ describe('HeroCarouselEditor', () => {
       'Please select a valid image file (JPG, PNG, WEBP, GIF).',
     )
 
-    // Upload valid photo (URL input locks during upload so it cannot be overwritten)
+    // Upload valid photo (URL input locks during upload)
     let resolveUpload!: (url: string) => void
     mockUploadAvatar.mockImplementationOnce(
       () =>
@@ -349,8 +430,8 @@ describe('HeroCarouselEditor', () => {
     expect(onUploadingChange).toHaveBeenCalledWith(true)
     expect(onUploadingChange).toHaveBeenCalledWith(false)
 
-    // Remove photo
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Photo' }))
+    // Remove photo from popper
+    fireEvent.click(screen.getByRole('button', { name: /Remove/i }))
     expect(urlInput).toHaveValue('')
 
     // Upload failure

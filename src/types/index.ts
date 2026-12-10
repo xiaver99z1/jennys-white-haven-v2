@@ -725,6 +725,8 @@ export interface HeroElementPosition {
   y: number
 }
 
+export type HeroImageFit = 'cover' | 'contain'
+
 export interface HeroSlideItem {
   id: string
   image: string
@@ -732,10 +734,17 @@ export interface HeroSlideItem {
   showText: boolean
   textPosition: HeroElementPosition
   textWidth?: number
+  imageZoom?: number
+  imageFit?: HeroImageFit
+  imageFocalX?: number
+  imageFocalY?: number
   mobileTextPosition?: HeroElementPosition
   mobileTextWidth?: number
   mobileTextScale?: number
+  mobileImageZoom?: number
+  mobileImageFit?: HeroImageFit
   mobileImageFocalX?: number
+  mobileImageFocalY?: number
 }
 
 export interface HeroCarouselConfig {
