@@ -10,13 +10,32 @@ import {
 import { DEFAULT_HERO_CONFIG } from '#/lib/constants/cms'
 import type { HeroCarouselConfig } from '#/types'
 
-const { mockUploadAvatar, mockCompressImage } = vi.hoisted(() => ({
+const {
+  mockUploadAvatar,
+  mockGetPresignedUploadUrl,
+  mockMarkPresignedMediaReady,
+  mockCompressImage,
+  mockValidateHeroVideoFile,
+} = vi.hoisted(() => ({
   mockUploadAvatar: vi.fn(),
+  mockGetPresignedUploadUrl: vi.fn(),
+  mockMarkPresignedMediaReady: vi.fn(),
   mockCompressImage: vi.fn(async (file: File) => file),
+  mockValidateHeroVideoFile: vi.fn(async () => ({
+    durationSeconds: 10,
+    width: 1920,
+    height: 1080,
+  })),
 }))
 
 vi.mock('#/server/upload', () => ({
   uploadAvatar: mockUploadAvatar,
+  getPresignedUploadUrl: mockGetPresignedUploadUrl,
+  markPresignedMediaReady: mockMarkPresignedMediaReady,
+}))
+
+vi.mock('#/lib/hero-video', () => ({
+  validateHeroVideoFile: mockValidateHeroVideoFile,
 }))
 
 vi.mock('#/lib/image-compress', () => ({
@@ -329,9 +348,48 @@ describe('HeroCarouselEditor', () => {
     dragItem('Draggable Explore Rooms button', 195, 260)
     dragItem('Draggable check-in and check-out section', 195, 416)
 
-    // Open text popper in mobile view to adjust Mobile Text Scale
+    // Open text popper in mobile view: editor lives inside the popper (not clipped inside the phone)
     fireEvent.click(screen.getByRole('button', { name: 'Edit slide text' }))
-    fireEvent.click(screen.getByRole('button', { name: '65%' }))
+    const mobileTextPopper = screen.getByRole('dialog', {
+      name: 'Hero text formatting popper',
+    })
+    const mobilePopperEditor = within(mobileTextPopper).getByRole('textbox', {
+      name: 'Hero slide text editor',
+    })
+    expect(mobilePopperEditor).toBeInTheDocument()
+    // Mobile phone canvas itself stays rendered via scaled preview (not raw contentEditable)
+    expect(
+      within(stage).queryByRole('textbox', { name: 'Hero slide text editor' }),
+    ).not.toBeInTheDocument()
+
+    // Stage mobile text, font, size, and scale inside popper then click Apply to Preview
+    mobilePopperEditor.innerHTML =
+      '<p><span>Where Island Beauty Lives</span></p>'
+    fireEvent.input(mobilePopperEditor)
+    fireEvent.change(within(mobileTextPopper).getByLabelText('Font family'), {
+      target: { value: "'Playfair Display', Georgia, serif" },
+    })
+    fireEvent.click(within(mobileTextPopper).getByRole('button', { name: '65%' }))
+
+    // Not applied to mobile canvas yet until Apply to Preview is clicked
+    expect(
+      (onConfigChange.mock.lastCall?.[0] as HeroCarouselConfig).slides[0]
+        .mobileTextScale,
+    ).not.toBe(0.65)
+
+    fireEvent.click(
+      within(mobileTextPopper).getByRole('button', {
+        name: /Apply to Preview/i,
+      }),
+    )
+    expect(
+      (onConfigChange.mock.lastCall?.[0] as HeroCarouselConfig).slides[0]
+        .contentHtml,
+    ).toContain('Where Island Beauty Lives')
+    expect(
+      (onConfigChange.mock.lastCall?.[0] as HeroCarouselConfig).slides[0]
+        .contentHtml,
+    ).toContain('Playfair Display')
 
     // Open Background popper in mobile view to set Fit Full Photo, zoom, and focal point
     fireEvent.click(
@@ -444,6 +502,54 @@ describe('HeroCarouselEditor', () => {
     await waitFor(() => {
       expect(onError).toHaveBeenCalledWith('R2 upload failed')
     })
+
+    // Switch to Video background mode, upload validated MP4, render crisp unblurred video, and remove it
+    fireEvent.click(screen.getByRole('button', { name: 'Video' }))
+    const videoUrlInput = screen.getByLabelText('Slide background video URL')
+    expect(videoUrlInput).toBeInTheDocument()
+
+    mockGetPresignedUploadUrl.mockResolvedValueOnce({
+      mediaId: 'm-vid-1',
+      objectKey: 'cms/hero-loop.mp4',
+      thumbnailKey: null,
+      uploadUrl: null,
+      publicUrl: '/api/media/view?key=cms%2Fhero-loop.mp4',
+    })
+    mockUploadAvatar.mockResolvedValueOnce(
+      '/api/media/view?key=cms%2Fhero-loop.mp4',
+    )
+
+    const videoFileInput = screen.getByLabelText(
+      'Upload slide background video',
+    )
+    const videoFile = new File(['mp4'], 'hero-loop.mp4', { type: 'video/mp4' })
+    fireEvent.change(videoFileInput, { target: { files: [videoFile] } })
+
+    await waitFor(() => {
+      expect(mockValidateHeroVideoFile).toHaveBeenCalledWith(videoFile)
+      expect(videoUrlInput).toHaveValue(
+        '/api/media/view?key=cms%2Fhero-loop.mp4',
+      )
+    })
+
+    const previewVideo = container.querySelector<HTMLVideoElement>('video')
+    expect(previewVideo).not.toBeNull()
+    expect(previewVideo?.className).not.toContain('blur')
+
+    // Validation error from hero-video surfaces cleanly via onError
+    mockValidateHeroVideoFile.mockRejectedValueOnce(
+      new Error('Video is 45s long. Hero videos must be 30 seconds or shorter.'),
+    )
+    fireEvent.change(videoFileInput, { target: { files: [videoFile] } })
+    await waitFor(() => {
+      expect(onError).toHaveBeenCalledWith(
+        'Video is 45s long. Hero videos must be 30 seconds or shorter.',
+      )
+    })
+
+    // Remove video clears URL
+    fireEvent.click(screen.getByRole('button', { name: /Remove Video/i }))
+    expect(videoUrlInput).toHaveValue('')
   })
 
   it('clears editable DOM when switching to an empty slide and keeps CTA editor reachable when label is cleared', () => {

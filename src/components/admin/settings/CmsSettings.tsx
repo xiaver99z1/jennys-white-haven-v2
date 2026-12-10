@@ -14,9 +14,11 @@ import {
   PanelLeftOpen,
   Pin,
   Plus,
+  Redo2,
   RotateCcw,
   Save,
   Trash2,
+  Undo2,
 } from 'lucide-react'
 import {
   CMS_SECTION_META,
@@ -37,6 +39,8 @@ import { uploadCompressedCmsImage } from '#/lib/cms-upload'
 import { useAllowedCmsSections } from '#/lib/admin-access'
 import { formatShortDate, getErrorMessage } from '#/lib/formatters'
 import { getCmsUploadPreset } from '#/lib/image-compress'
+import { useUndoHistory } from '#/lib/use-undo-history'
+import type { SetHistoryOptions } from '#/lib/use-undo-history'
 import { resetCmsSection, upsertCmsSection } from '#/server/cms-actions'
 import { ConfirmModal } from '#/components/common/ConfirmModal'
 import { AboutSectionEditor } from '#/components/admin/settings/AboutSectionEditor'
@@ -47,6 +51,74 @@ import type { CmsSectionData, CmsSectionKey } from '#/types'
 
 interface CmsSettingsProps {
   initialSections: CmsSectionData[]
+}
+
+interface CmsSectionDraft {
+  title: string
+  subtitle: string
+  body: string
+  ctaLabel: string
+  ctaHref: string
+  images: string[]
+  metadata: Record<string, string>
+  isPublished: boolean
+}
+
+function buildSectionDraft(section?: CmsSectionData): CmsSectionDraft {
+  if (!section) {
+    return {
+      title: '',
+      subtitle: '',
+      body: '',
+      ctaLabel: '',
+      ctaHref: '',
+      images: [],
+      metadata: {},
+      isPublished: true,
+    }
+  }
+  let cleanMetadata = section.metadata
+  if (section.key !== 'gallery' && 'imageCaptionsJson' in section.metadata) {
+    const { imageCaptionsJson: _unused, ...restMeta } = section.metadata
+    cleanMetadata = restMeta
+  }
+  return {
+    title: section.title,
+    subtitle: section.subtitle,
+    body: section.body,
+    ctaLabel: section.ctaLabel,
+    ctaHref: section.ctaHref,
+    images:
+      section.key === 'gallery'
+        ? [...section.images]
+        : section.images.slice(0, 1),
+    metadata: { ...cleanMetadata },
+    isPublished: section.isPublished,
+  }
+}
+
+function isCmsDraftEqual(a: CmsSectionDraft, b: CmsSectionDraft): boolean {
+  if (
+    a.title !== b.title ||
+    a.subtitle !== b.subtitle ||
+    a.body !== b.body ||
+    a.ctaLabel !== b.ctaLabel ||
+    a.ctaHref !== b.ctaHref ||
+    a.isPublished !== b.isPublished ||
+    a.images.length !== b.images.length
+  ) {
+    return false
+  }
+  for (let i = 0; i < a.images.length; i += 1) {
+    if (a.images[i] !== b.images[i]) return false
+  }
+  const aKeys = Object.keys(a.metadata)
+  const bKeys = Object.keys(b.metadata)
+  if (aKeys.length !== bKeys.length) return false
+  for (const key of aKeys) {
+    if (a.metadata[key] !== b.metadata[key]) return false
+  }
+  return true
 }
 
 export function CmsSettings({ initialSections }: CmsSettingsProps) {
@@ -67,20 +139,77 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
   const current =
     visibleSections.find((s) => s.key === activeKey) ?? visibleSections.at(0)
 
-  const [title, setTitle] = useState(current?.title ?? '')
-  const [subtitle, setSubtitle] = useState(current?.subtitle ?? '')
-  const [body, setBody] = useState(current?.body ?? '')
-  const [ctaLabel, setCtaLabel] = useState(current?.ctaLabel ?? '')
-  const [ctaHref, setCtaHref] = useState(current?.ctaHref ?? '')
-  const [images, setImages] = useState<string[]>(
-    current?.key === 'gallery'
-      ? current.images
-      : (current?.images.slice(0, 1) ?? []),
-  )
-  const [metadata, setMetadata] = useState<Record<string, string>>(
-    current?.metadata ?? {},
-  )
-  const [isPublished, setIsPublished] = useState(current?.isPublished ?? true)
+  const {
+    present: draft,
+    canUndo,
+    canRedo,
+    undoCount,
+    set: setDraft,
+    undo,
+    redo,
+    reset: resetDraftHistory,
+  } = useUndoHistory<CmsSectionDraft>(() => buildSectionDraft(current), {
+    maxHistory: 50,
+    coalesceMs: 650,
+    isEqual: isCmsDraftEqual,
+  })
+
+  const {
+    title,
+    subtitle,
+    body,
+    ctaLabel,
+    ctaHref,
+    images,
+    metadata,
+    isPublished,
+  } = draft
+
+  function setTitle(value: string) {
+    setDraft((prev) => ({ ...prev, title: value }), { mergeKey: 'title' })
+  }
+  function setSubtitle(value: string) {
+    setDraft((prev) => ({ ...prev, subtitle: value }), { mergeKey: 'subtitle' })
+  }
+  function setBody(value: string) {
+    setDraft((prev) => ({ ...prev, body: value }), { mergeKey: 'body' })
+  }
+  function setCtaLabel(value: string) {
+    setDraft((prev) => ({ ...prev, ctaLabel: value }), { mergeKey: 'ctaLabel' })
+  }
+  function setCtaHref(value: string) {
+    setDraft((prev) => ({ ...prev, ctaHref: value }), { mergeKey: 'ctaHref' })
+  }
+  function setIsPublished(value: boolean) {
+    setDraft((prev) => ({ ...prev, isPublished: value }), { commit: true })
+  }
+  function setImages(
+    updater: string[] | ((prev: string[]) => string[]),
+    options?: SetHistoryOptions,
+  ) {
+    setDraft(
+      (prev) => ({
+        ...prev,
+        images: typeof updater === 'function' ? updater(prev.images) : updater,
+      }),
+      options ?? { commit: true },
+    )
+  }
+  function setMetadata(
+    updater:
+      | Record<string, string>
+      | ((prev: Record<string, string>) => Record<string, string>),
+    options?: SetHistoryOptions,
+  ) {
+    setDraft(
+      (prev) => ({
+        ...prev,
+        metadata:
+          typeof updater === 'function' ? updater(prev.metadata) : updater,
+      }),
+      options,
+    )
+  }
 
   const [newImageUrl, setNewImageUrl] = useState('')
   const [sectionUploadCount, setSectionUploadCount] = useState(0)
@@ -104,26 +233,42 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
     }
   }, [current?.key])
 
+  // Global Ctrl/Cmd+Z (Undo) & Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo) outside text inputs
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isSaving || isResetting) return
+      const isMod = e.ctrlKey || e.metaKey
+      if (!isMod) return
+
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return
+      }
+
+      const key = e.key.toLowerCase()
+      if (key === 'z' && !e.shiftKey) {
+        if (!canUndo) return
+        e.preventDefault()
+        undo()
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+        if (!canRedo) return
+        e.preventDefault()
+        redo()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [canUndo, canRedo, isSaving, isResetting, undo, redo])
+
   function loadSectionIntoForm(section: CmsSectionData) {
     setActiveKey(section.key)
-    setTitle(section.title)
-    setSubtitle(section.subtitle)
-    setBody(section.body)
-    setCtaLabel(section.ctaLabel)
-    setCtaHref(section.ctaHref)
-    setImages(
-      section.key === 'gallery' ? section.images : section.images.slice(0, 1),
-    )
-    if (
-      section.key !== 'gallery' &&
-      'imageCaptionsJson' in section.metadata
-    ) {
-      const { imageCaptionsJson: _unused, ...restMeta } = section.metadata
-      setMetadata(restMeta)
-    } else {
-      setMetadata(section.metadata)
-    }
-    setIsPublished(section.isPublished)
+    resetDraftHistory(buildSectionDraft(section))
     setNewImageUrl('')
     setError(null)
     setSuccessMsg(null)
@@ -203,43 +348,49 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
   }
 
   function handleUpdateImageCaption(index: number, caption: string) {
-    setMetadata((prev) => {
-      const existing = parseImageCaptions(prev.imageCaptionsJson)
-      const next = Array.from(
-        { length: Math.max(images.length, index + 1) },
-        (_, i) => (i === index ? caption : (existing[i] ?? '')),
-      )
-      return {
-        ...prev,
-        imageCaptionsJson: serializeImageCaptions(next),
-      }
-    })
+    setMetadata(
+      (prev) => {
+        const existing = parseImageCaptions(prev.imageCaptionsJson)
+        const next = Array.from(
+          { length: Math.max(images.length, index + 1) },
+          (_, i) => (i === index ? caption : (existing[i] ?? '')),
+        )
+        return {
+          ...prev,
+          imageCaptionsJson: serializeImageCaptions(next),
+        }
+      },
+      { mergeKey: `caption-${index}` },
+    )
   }
 
   function handleToggleHomeFeaturedImage(index: number) {
-    setMetadata((prev) => {
-      const existing = parseFeaturedGalleryFlags(prev.featuredHomeFlagsJson)
-      const currentlyFeatured = existing[index] === true
-      const currentSelectedCount = existing.filter(Boolean).length
-      if (
-        !currentlyFeatured &&
-        currentSelectedCount >= MAX_HOME_FEATURED_GALLERY_PHOTOS
-      ) {
-        setError(
-          `You can select up to ${MAX_HOME_FEATURED_GALLERY_PHOTOS} photos for the Home Sanctuary Top 6 grid. Unpin one first to select another.`,
+    setMetadata(
+      (prev) => {
+        const existing = parseFeaturedGalleryFlags(prev.featuredHomeFlagsJson)
+        const currentlyFeatured = existing[index] === true
+        const currentSelectedCount = existing.filter(Boolean).length
+        if (
+          !currentlyFeatured &&
+          currentSelectedCount >= MAX_HOME_FEATURED_GALLERY_PHOTOS
+        ) {
+          setError(
+            `You can select up to ${MAX_HOME_FEATURED_GALLERY_PHOTOS} photos for the Home Sanctuary Top 6 grid. Unpin one first to select another.`,
+          )
+          return prev
+        }
+        setError(null)
+        const next = Array.from(
+          { length: Math.max(images.length, index + 1) },
+          (_, i) => (i === index ? !currentlyFeatured : existing[i] === true),
         )
-        return prev
-      }
-      setError(null)
-      const next = Array.from(
-        { length: Math.max(images.length, index + 1) },
-        (_, i) => (i === index ? !currentlyFeatured : existing[i] === true),
-      )
-      return {
-        ...prev,
-        featuredHomeFlagsJson: serializeFeaturedGalleryFlags(next),
-      }
-    })
+        return {
+          ...prev,
+          featuredHomeFlagsJson: serializeFeaturedGalleryFlags(next),
+        }
+      },
+      { commit: true },
+    )
   }
 
   function handleAddImageUrl() {
@@ -260,63 +411,79 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
   }
 
   function handleRemoveImage(index: number) {
-    setImages((prev) => prev.filter((_, i) => i !== index))
-    setMetadata((prev) => {
-      const existingCaptions = parseImageCaptions(prev.imageCaptionsJson)
-      const existingFlags = parseFeaturedGalleryFlags(
-        prev.featuredHomeFlagsJson,
-      )
-      const nextMeta = { ...prev }
-      if (existingCaptions.length > 0) {
-        nextMeta.imageCaptionsJson = serializeImageCaptions(
-          existingCaptions.filter((_, i) => i !== index),
+    setDraft(
+      (prev) => {
+        const nextImages = prev.images.filter((_, i) => i !== index)
+        const existingCaptions = parseImageCaptions(
+          prev.metadata.imageCaptionsJson,
         )
-      }
-      if (existingFlags.length > 0) {
-        nextMeta.featuredHomeFlagsJson = serializeFeaturedGalleryFlags(
-          existingFlags.filter((_, i) => i !== index),
+        const existingFlags = parseFeaturedGalleryFlags(
+          prev.metadata.featuredHomeFlagsJson,
         )
-      }
-      return nextMeta
-    })
+        const nextMeta = { ...prev.metadata }
+        if (existingCaptions.length > 0) {
+          nextMeta.imageCaptionsJson = serializeImageCaptions(
+            existingCaptions.filter((_, i) => i !== index),
+          )
+        }
+        if (existingFlags.length > 0) {
+          nextMeta.featuredHomeFlagsJson = serializeFeaturedGalleryFlags(
+            existingFlags.filter((_, i) => i !== index),
+          )
+        }
+        return {
+          ...prev,
+          images: nextImages,
+          metadata: nextMeta,
+        }
+      },
+      { commit: true },
+    )
   }
 
   function handleMoveImage(index: number, direction: -1 | 1) {
     const target = index + direction
     if (target < 0 || target >= images.length) return
-    setImages((prev) => {
-      const next = [...prev]
-      const [item] = next.splice(index, 1)
-      next.splice(target, 0, item)
-      return next
-    })
-    setMetadata((prev) => {
-      const existingCaptions = parseImageCaptions(prev.imageCaptionsJson)
-      const existingFlags = parseFeaturedGalleryFlags(
-        prev.featuredHomeFlagsJson,
-      )
-      const nextMeta = { ...prev }
-      if (existingCaptions.length > 0) {
-        const padded = Array.from(
-          { length: images.length },
-          (_, i) => existingCaptions[i] ?? '',
+    setDraft(
+      (prev) => {
+        const nextImages = [...prev.images]
+        const [item] = nextImages.splice(index, 1)
+        nextImages.splice(target, 0, item)
+
+        const existingCaptions = parseImageCaptions(
+          prev.metadata.imageCaptionsJson,
         )
-        const [item] = padded.splice(index, 1)
-        padded.splice(target, 0, item)
-        nextMeta.imageCaptionsJson = serializeImageCaptions(padded)
-      }
-      if (existingFlags.length > 0) {
-        const paddedFlags = Array.from(
-          { length: images.length },
-          (_, i) => existingFlags[i] === true,
+        const existingFlags = parseFeaturedGalleryFlags(
+          prev.metadata.featuredHomeFlagsJson,
         )
-        const [flagItem] = paddedFlags.splice(index, 1)
-        paddedFlags.splice(target, 0, flagItem)
-        nextMeta.featuredHomeFlagsJson =
-          serializeFeaturedGalleryFlags(paddedFlags)
-      }
-      return nextMeta
-    })
+        const nextMeta = { ...prev.metadata }
+        if (existingCaptions.length > 0) {
+          const padded = Array.from(
+            { length: prev.images.length },
+            (_, i) => existingCaptions[i] ?? '',
+          )
+          const [captionItem] = padded.splice(index, 1)
+          padded.splice(target, 0, captionItem)
+          nextMeta.imageCaptionsJson = serializeImageCaptions(padded)
+        }
+        if (existingFlags.length > 0) {
+          const paddedFlags = Array.from(
+            { length: prev.images.length },
+            (_, i) => existingFlags[i] === true,
+          )
+          const [flagItem] = paddedFlags.splice(index, 1)
+          paddedFlags.splice(target, 0, flagItem)
+          nextMeta.featuredHomeFlagsJson =
+            serializeFeaturedGalleryFlags(paddedFlags)
+        }
+        return {
+          ...prev,
+          images: nextImages,
+          metadata: nextMeta,
+        }
+      },
+      { commit: true },
+    )
   }
 
   async function handleSave(e: FormEvent) {
@@ -567,19 +734,61 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
                 )}
               </div>
 
-              {current.key !== 'branding' && (
-                <label className="inline-flex items-center gap-2.5 px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 cursor-pointer self-start">
-                  <input
-                    type="checkbox"
-                    checked={isPublished}
-                    onChange={(e) => setIsPublished(e.target.checked)}
-                    className="rounded border-stone-300 text-emerald-700 focus:ring-emerald-600"
-                  />
-                  <span className="text-xs font-semibold text-stone-700">
-                    Published on site
+              <div className="flex flex-wrap items-center gap-2 self-start">
+                {canUndo && (
+                  <span className="inline-flex items-center px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800">
+                    Unsaved draft
                   </span>
-                </label>
-              )}
+                )}
+
+                <div
+                  role="group"
+                  aria-label="Form undo history"
+                  className="inline-flex items-center rounded-xl border border-stone-200 bg-white p-0.5"
+                >
+                  <button
+                    type="button"
+                    disabled={!canUndo || isSaving || isResetting}
+                    onClick={undo}
+                    aria-label="Undo change"
+                    title="Undo last change (Ctrl+Z)"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-stone-700 hover:bg-stone-100 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                  >
+                    <Undo2 className="w-3.5 h-3.5" />
+                    <span>Undo</span>
+                    {undoCount > 0 && (
+                      <span className="text-[10px] text-stone-400">
+                        ({undoCount})
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canRedo || isSaving || isResetting}
+                    onClick={redo}
+                    aria-label="Redo change"
+                    title="Redo change (Ctrl+Shift+Z)"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-stone-700 hover:bg-stone-100 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                  >
+                    <Redo2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Redo</span>
+                  </button>
+                </div>
+
+                {current.key !== 'branding' && (
+                  <label className="inline-flex items-center gap-2.5 px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isPublished}
+                      onChange={(e) => setIsPublished(e.target.checked)}
+                      className="rounded border-stone-300 text-emerald-700 focus:ring-emerald-600"
+                    />
+                    <span className="text-xs font-semibold text-stone-700">
+                      Published on site
+                    </span>
+                  </label>
+                )}
+              </div>
             </div>
 
             {error && (
@@ -668,20 +877,28 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
                 ctaLabel={ctaLabel}
                 ctaHref={ctaHref}
                 disabled={isSaving || isResetting}
-                onChange={(updater) =>
-                  setMetadata((prev) => {
-                    const nextConfig = updater(
-                      parseHeroConfig(prev.heroConfigJson, {
-                        title,
-                        subtitle,
-                        images,
-                      }),
-                    )
-                    return {
-                      ...prev,
-                      heroConfigJson: serializeHeroConfig(nextConfig),
-                    }
-                  })
+                canUndo={canUndo}
+                canRedo={canRedo}
+                undoCount={undoCount}
+                onUndo={undo}
+                onRedo={redo}
+                onChange={(updater, historyOptions) =>
+                  setMetadata(
+                    (prev) => {
+                      const nextConfig = updater(
+                        parseHeroConfig(prev.heroConfigJson, {
+                          title,
+                          subtitle,
+                          images,
+                        }),
+                      )
+                      return {
+                        ...prev,
+                        heroConfigJson: serializeHeroConfig(nextConfig),
+                      }
+                    },
+                    historyOptions ?? { mergeKey: 'hero-config' },
+                  )
                 }
                 onCtaLabelChange={setCtaLabel}
                 onCtaHrefChange={setCtaHref}
@@ -819,10 +1036,13 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
                             value={metadata[field.key] ?? ''}
                             placeholder={field.placeholder}
                             onChange={(e) =>
-                              setMetadata((prev) => ({
-                                ...prev,
-                                [field.key]: e.target.value,
-                              }))
+                              setMetadata(
+                                (prev) => ({
+                                  ...prev,
+                                  [field.key]: e.target.value,
+                                }),
+                                { mergeKey: `meta-${field.key}` },
+                              )
                             }
                             className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-900/10 focus:border-stone-400"
                           />

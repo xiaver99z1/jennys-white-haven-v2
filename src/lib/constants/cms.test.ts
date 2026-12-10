@@ -146,7 +146,9 @@ describe('CMS constants and tourist spot helpers', () => {
         slides: [
           {
             id: 's1',
+            mediaType: 'video',
             image: '  cms/slide.webp  ',
+            videoUrl: '  cms/hero-loop.mp4  ',
             contentHtml: '<p>Hello</p><script>bad()</script>',
             showText: false,
             textPosition: { x: 200, y: -5 },
@@ -170,7 +172,9 @@ describe('CMS constants and tourist spot helpers', () => {
     expect(clamped.ctaPosition).toEqual({ x: 0, y: 100 })
     expect(clamped.mobileCtaPosition).toEqual({ x: 100, y: 0 })
     expect(clamped.mobileBookingBarPosition).toEqual({ x: 0, y: 100 })
+    expect(clamped.slides[0].mediaType).toBe('video')
     expect(clamped.slides[0].image).toBe('cms/slide.webp')
+    expect(clamped.slides[0].videoUrl).toBe('cms/hero-loop.mp4')
     expect(clamped.slides[0].contentHtml).toBe('<p>Hello</p>')
     expect(clamped.slides[0].textPosition).toEqual({ x: 100, y: 0 })
     expect(clamped.slides[0].textWidth).toBe(95)

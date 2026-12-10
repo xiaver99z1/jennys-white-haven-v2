@@ -12,15 +12,18 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  Film,
   GripVertical,
   Image as ImageIcon,
   Loader2,
   Monitor,
   Pencil,
   Plus,
+  Redo2,
   RotateCcw,
   Smartphone,
   Trash2,
+  Undo2,
   Users,
 } from 'lucide-react'
 import {
@@ -40,7 +43,10 @@ import {
   MAX_HERO_TEXT_WIDTH,
   MIN_HERO_TEXT_WIDTH,
 } from '#/lib/constants/cms'
-import { uploadCompressedCmsImage } from '#/lib/cms-upload'
+import {
+  uploadCmsHeroVideo,
+  uploadCompressedCmsImage,
+} from '#/lib/cms-upload'
 import { getErrorMessage } from '#/lib/formatters'
 import { hasVisibleRichText, sanitizeHeroRichText } from '#/lib/hero-rich-text'
 import {
@@ -59,6 +65,8 @@ import {
   applyRichTextStyle,
   toggleRichTextTag,
 } from '#/components/admin/settings/HeroCanvasPoppers'
+import type { MobileTextDraftPayload } from '#/components/admin/settings/HeroCanvasPoppers'
+import type { SetHistoryOptions } from '#/lib/use-undo-history'
 import type {
   HeroCarouselConfig,
   HeroElementPosition,
@@ -79,7 +87,12 @@ interface HeroCarouselEditorProps {
   ctaLabel: string
   ctaHref: string
   disabled?: boolean
-  onChange: (updater: HeroConfigUpdater) => void
+  canUndo?: boolean
+  canRedo?: boolean
+  undoCount?: number
+  onUndo?: () => void
+  onRedo?: () => void
+  onChange: (updater: HeroConfigUpdater, options?: SetHistoryOptions) => void
   onCtaLabelChange: (value: string) => void
   onCtaHrefChange: (value: string) => void
   onError: (message: string | null) => void
@@ -99,6 +112,11 @@ export function HeroCarouselEditor({
   ctaLabel,
   ctaHref,
   disabled = false,
+  canUndo = false,
+  canRedo = false,
+  undoCount = 0,
+  onUndo,
+  onRedo,
   onChange,
   onCtaLabelChange,
   onCtaHrefChange,
@@ -129,8 +147,10 @@ export function HeroCarouselEditor({
 
   const activeUploadsRef = useRef(0)
   const imageVersionRef = useRef<Map<string, number>>(new Map())
+  const videoVersionRef = useRef<Map<string, number>>(new Map())
   const viewportRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const videoInputRef = useRef<HTMLInputElement>(null)
   const textEditorRef = useRef<HTMLDivElement>(null)
   const lastEmittedHtmlRef = useRef<string | null>(null)
   const lastSyncedSlideIdRef = useRef<string | null>(null)
@@ -167,7 +187,8 @@ export function HeroCarouselEditor({
   )
   const activeSlide = config.slides[activeSlideIndex] ?? config.slides[0]
   const isUploadingActive = uploadingSlideIds.includes(activeSlide.id)
-  const isEditingText = selectedElement === 'text' && activeSlide.showText
+  const isEditingText =
+    selectedElement === 'text' && activeSlide.showText && !isMobilePreview
 
   const activeTextPos = isMobilePreview
     ? (activeSlide.mobileTextPosition ?? DEFAULT_HERO_MOBILE_POSITIONS.text)
@@ -259,13 +280,20 @@ export function HeroCarouselEditor({
     setSelectedSlideId(nextSlideId)
   }
 
-  function updateSlide(slideId: string, patch: Partial<HeroSlideItem>) {
-    onChange((prev) => ({
-      ...prev,
-      slides: prev.slides.map((s) =>
-        s.id === slideId ? { ...s, ...patch } : s,
-      ),
-    }))
+  function updateSlide(
+    slideId: string,
+    patch: Partial<HeroSlideItem>,
+    historyOptions?: SetHistoryOptions,
+  ) {
+    onChange(
+      (prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) =>
+          s.id === slideId ? { ...s, ...patch } : s,
+        ),
+      }),
+      historyOptions,
+    )
   }
 
   function saveCurrentSelection() {
@@ -282,56 +310,79 @@ export function HeroCarouselEditor({
     }
   }
 
-  function emitInlineTextHtml() {
+  function emitInlineTextHtml(commit = false) {
     const el = textEditorRef.current
     if (!el) return
     const clean = sanitizeHeroRichText(el.innerHTML)
     lastEmittedHtmlRef.current = clean
     lastSyncedSlideIdRef.current = activeSlide.id
-    updateSlide(activeSlide.id, { contentHtml: clean })
+    updateSlide(
+      activeSlide.id,
+      { contentHtml: clean },
+      commit ? { commit: true } : { mergeKey: `hero-text-${activeSlide.id}` },
+    )
+  }
+
+  function handleApplyMobileTextDraft(draft: MobileTextDraftPayload) {
+    updateSlide(
+      activeSlide.id,
+      {
+        contentHtml: draft.contentHtml,
+        showText: draft.showText,
+        mobileTextScale: draft.mobileTextScale,
+      },
+      { commit: true },
+    )
   }
 
   function openTextEditor() {
     if (disabled) return
     if (!activeSlide.showText) {
-      updateSlide(activeSlide.id, { showText: true })
+      updateSlide(activeSlide.id, { showText: true }, { commit: true })
     }
     savedRangeRef.current = null
     lastEmittedHtmlRef.current = null
     lastSyncedSlideIdRef.current = null
     setSelectedElement('text')
-    requestAnimationFrame(() => {
-      textEditorRef.current?.focus()
-    })
+    if (!isMobilePreview) {
+      requestAnimationFrame(() => {
+        textEditorRef.current?.focus()
+      })
+    }
   }
 
   function handleAddSlide() {
     const newId = `hero-slide-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-    onChange((prev) => ({
-      ...prev,
-      slides: [
-        ...prev.slides,
-        {
-          id: newId,
-          image: '',
-          contentHtml: '',
-          showText: true,
-          textPosition: { ...DEFAULT_HERO_POSITIONS.text },
-          textWidth: DEFAULT_HERO_TEXT_WIDTH,
-          imageZoom: DEFAULT_HERO_IMAGE_ZOOM,
-          imageFit: DEFAULT_HERO_IMAGE_FIT,
-          imageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
-          imageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
-          mobileTextPosition: { ...DEFAULT_HERO_MOBILE_POSITIONS.text },
-          mobileTextWidth: DEFAULT_HERO_MOBILE_TEXT_WIDTH,
-          mobileTextScale: DEFAULT_HERO_MOBILE_TEXT_SCALE,
-          mobileImageZoom: DEFAULT_HERO_IMAGE_ZOOM,
-          mobileImageFit: DEFAULT_HERO_IMAGE_FIT,
-          mobileImageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
-          mobileImageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
-        },
-      ],
-    }))
+    onChange(
+      (prev) => ({
+        ...prev,
+        slides: [
+          ...prev.slides,
+          {
+            id: newId,
+            mediaType: 'image',
+            image: '',
+            videoUrl: '',
+            contentHtml: '',
+            showText: true,
+            textPosition: { ...DEFAULT_HERO_POSITIONS.text },
+            textWidth: DEFAULT_HERO_TEXT_WIDTH,
+            imageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+            imageFit: DEFAULT_HERO_IMAGE_FIT,
+            imageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+            imageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
+            mobileTextPosition: { ...DEFAULT_HERO_MOBILE_POSITIONS.text },
+            mobileTextWidth: DEFAULT_HERO_MOBILE_TEXT_WIDTH,
+            mobileTextScale: DEFAULT_HERO_MOBILE_TEXT_SCALE,
+            mobileImageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+            mobileImageFit: DEFAULT_HERO_IMAGE_FIT,
+            mobileImageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+            mobileImageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
+          },
+        ],
+      }),
+      { commit: true },
+    )
     selectSlide(newId)
     setSelectedElement('background')
   }
@@ -339,34 +390,75 @@ export function HeroCarouselEditor({
   function handleRemoveSlide(slideId: string) {
     if (config.slides.length <= 1) return
     const nextFallback = config.slides.find((s) => s.id !== slideId)
-    onChange((prev) => {
-      if (prev.slides.length <= 1) return prev
-      return {
-        ...prev,
-        slides: prev.slides.filter((s) => s.id !== slideId),
-      }
-    })
+    onChange(
+      (prev) => {
+        if (prev.slides.length <= 1) return prev
+        return {
+          ...prev,
+          slides: prev.slides.filter((s) => s.id !== slideId),
+        }
+      },
+      { commit: true },
+    )
     if (nextFallback) {
       selectSlide(nextFallback.id)
     }
   }
 
   function handleMoveSlide(slideId: string, direction: -1 | 1) {
-    onChange((prev) => {
-      const idx = prev.slides.findIndex((s) => s.id === slideId)
-      const target = idx + direction
-      if (idx === -1 || target < 0 || target >= prev.slides.length) return prev
-      const next = [...prev.slides]
-      const [moved] = next.splice(idx, 1)
-      next.splice(target, 0, moved)
-      return { ...prev, slides: next }
-    })
+    onChange(
+      (prev) => {
+        const idx = prev.slides.findIndex((s) => s.id === slideId)
+        const target = idx + direction
+        if (idx === -1 || target < 0 || target >= prev.slides.length) return prev
+        const next = [...prev.slides]
+        const [moved] = next.splice(idx, 1)
+        next.splice(target, 0, moved)
+        return { ...prev, slides: next }
+      },
+      { commit: true },
+    )
   }
 
   function bumpSlideImageVersion(slideId: string): number {
     const next = (imageVersionRef.current.get(slideId) ?? 0) + 1
     imageVersionRef.current.set(slideId, next)
     return next
+  }
+
+  function bumpSlideVideoVersion(slideId: string): number {
+    const next = (videoVersionRef.current.get(slideId) ?? 0) + 1
+    videoVersionRef.current.set(slideId, next)
+    return next
+  }
+
+  async function handleUploadSlideVideo(slideId: string, file?: File) {
+    if (!file) return
+    const uploadVersion = bumpSlideVideoVersion(slideId)
+    activeUploadsRef.current += 1
+    setUploadingSlideIds((prev) =>
+      prev.includes(slideId) ? prev : [...prev, slideId],
+    )
+    onUploadingChange?.(true)
+    onError(null)
+    try {
+      const { url } = await uploadCmsHeroVideo(file)
+      if (videoVersionRef.current.get(slideId) === uploadVersion) {
+        updateSlide(
+          slideId,
+          { mediaType: 'video', videoUrl: url },
+          { commit: true },
+        )
+      }
+    } catch (err: unknown) {
+      onError(getErrorMessage(err, 'Failed to upload hero slide video.'))
+    } finally {
+      activeUploadsRef.current = Math.max(0, activeUploadsRef.current - 1)
+      setUploadingSlideIds((prev) => prev.filter((id) => id !== slideId))
+      if (activeUploadsRef.current === 0) {
+        onUploadingChange?.(false)
+      }
+    }
   }
 
   async function handleUploadSlideImage(slideId: string, file?: File) {
@@ -389,7 +481,7 @@ export function HeroCarouselEditor({
         IMAGE_UPLOAD_PRESETS.hero,
       )
       if (imageVersionRef.current.get(slideId) === uploadVersion) {
-        updateSlide(slideId, { image: url })
+        updateSlide(slideId, { image: url }, { commit: true })
       }
     } catch (err: unknown) {
       onError(getErrorMessage(err, 'Failed to upload hero slide image.'))
@@ -500,18 +592,23 @@ export function HeroCarouselEditor({
         drag.isMobile
           ? { mobileTextPosition: nextPos }
           : { textPosition: nextPos },
+        { mergeKey: `drag-text-${drag.slideId}-${drag.isMobile ? 'm' : 'd'}` },
       )
     } else if (drag.target === 'cta') {
-      onChange((prev) =>
-        drag.isMobile
-          ? { ...prev, mobileCtaPosition: nextPos }
-          : { ...prev, ctaPosition: nextPos },
+      onChange(
+        (prev) =>
+          drag.isMobile
+            ? { ...prev, mobileCtaPosition: nextPos }
+            : { ...prev, ctaPosition: nextPos },
+        { mergeKey: `drag-cta-${drag.isMobile ? 'm' : 'd'}` },
       )
     } else {
-      onChange((prev) =>
-        drag.isMobile
-          ? { ...prev, mobileBookingBarPosition: nextPos }
-          : { ...prev, bookingBarPosition: nextPos },
+      onChange(
+        (prev) =>
+          drag.isMobile
+            ? { ...prev, mobileBookingBarPosition: nextPos }
+            : { ...prev, bookingBarPosition: nextPos },
+        { mergeKey: `drag-booking-${drag.isMobile ? 'm' : 'd'}` },
       )
     }
   }
@@ -617,26 +714,31 @@ export function HeroCarouselEditor({
         ((nextLeftPx + nextRightPx) / 2 / resize.canvasWidth) * 1000,
       ) / 10
 
-    onChange((prev) => ({
-      ...prev,
-      slides: prev.slides.map((s) => {
-        if (s.id !== resize.slideId) return s
-        if (resize.isMobile) {
-          const prevPos =
-            s.mobileTextPosition ?? DEFAULT_HERO_MOBILE_POSITIONS.text
+    onChange(
+      (prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) => {
+          if (s.id !== resize.slideId) return s
+          if (resize.isMobile) {
+            const prevPos =
+              s.mobileTextPosition ?? DEFAULT_HERO_MOBILE_POSITIONS.text
+            return {
+              ...s,
+              mobileTextWidth: nextWidthPct,
+              mobileTextPosition: { ...prevPos, x: nextCenterX },
+            }
+          }
           return {
             ...s,
-            mobileTextWidth: nextWidthPct,
-            mobileTextPosition: { ...prevPos, x: nextCenterX },
+            textWidth: nextWidthPct,
+            textPosition: { ...s.textPosition, x: nextCenterX },
           }
-        }
-        return {
-          ...s,
-          textWidth: nextWidthPct,
-          textPosition: { ...s.textPosition, x: nextCenterX },
-        }
+        }),
       }),
-    }))
+      {
+        mergeKey: `resize-text-${resize.slideId}-${resize.isMobile ? 'm' : 'd'}`,
+      },
+    )
   }
 
   function handleResizeEnd(e: ReactPointerEvent<HTMLDivElement>) {
@@ -790,81 +892,104 @@ export function HeroCarouselEditor({
 
   function handleResetPositions() {
     if (isMobilePreview) {
-      onChange((prev) => ({
+      onChange(
+        (prev) => ({
+          ...prev,
+          mobileCtaPosition: { ...DEFAULT_HERO_MOBILE_POSITIONS.cta },
+          mobileBookingBarPosition: {
+            ...DEFAULT_HERO_MOBILE_POSITIONS.bookingBar,
+          },
+          slides: prev.slides.map((s) =>
+            s.id === activeSlide.id
+              ? {
+                  ...s,
+                  mobileTextPosition: { ...DEFAULT_HERO_MOBILE_POSITIONS.text },
+                  mobileTextWidth: DEFAULT_HERO_MOBILE_TEXT_WIDTH,
+                  mobileTextScale: DEFAULT_HERO_MOBILE_TEXT_SCALE,
+                  mobileImageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+                  mobileImageFit: DEFAULT_HERO_IMAGE_FIT,
+                  mobileImageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+                  mobileImageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
+                }
+              : s,
+          ),
+        }),
+        { commit: true },
+      )
+      return
+    }
+
+    onChange(
+      (prev) => ({
         ...prev,
-        mobileCtaPosition: { ...DEFAULT_HERO_MOBILE_POSITIONS.cta },
-        mobileBookingBarPosition: {
-          ...DEFAULT_HERO_MOBILE_POSITIONS.bookingBar,
-        },
+        ctaPosition: { ...DEFAULT_HERO_POSITIONS.cta },
+        bookingBarPosition: { ...DEFAULT_HERO_POSITIONS.bookingBar },
         slides: prev.slides.map((s) =>
           s.id === activeSlide.id
             ? {
                 ...s,
-                mobileTextPosition: { ...DEFAULT_HERO_MOBILE_POSITIONS.text },
-                mobileTextWidth: DEFAULT_HERO_MOBILE_TEXT_WIDTH,
-                mobileTextScale: DEFAULT_HERO_MOBILE_TEXT_SCALE,
-                mobileImageZoom: DEFAULT_HERO_IMAGE_ZOOM,
-                mobileImageFit: DEFAULT_HERO_IMAGE_FIT,
-                mobileImageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
-                mobileImageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
+                textPosition: { ...DEFAULT_HERO_POSITIONS.text },
+                textWidth: DEFAULT_HERO_TEXT_WIDTH,
+                imageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+                imageFit: DEFAULT_HERO_IMAGE_FIT,
+                imageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+                imageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
               }
             : s,
         ),
-      }))
-      return
-    }
-
-    onChange((prev) => ({
-      ...prev,
-      ctaPosition: { ...DEFAULT_HERO_POSITIONS.cta },
-      bookingBarPosition: { ...DEFAULT_HERO_POSITIONS.bookingBar },
-      slides: prev.slides.map((s) =>
-        s.id === activeSlide.id
-          ? {
-              ...s,
-              textPosition: { ...DEFAULT_HERO_POSITIONS.text },
-              textWidth: DEFAULT_HERO_TEXT_WIDTH,
-              imageZoom: DEFAULT_HERO_IMAGE_ZOOM,
-              imageFit: DEFAULT_HERO_IMAGE_FIT,
-              imageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
-              imageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
-            }
-          : s,
-      ),
-    }))
+      }),
+      { commit: true },
+    )
   }
 
   function handleActiveFitChange(nextFit: HeroImageFit) {
     if (isMobilePreview) {
-      updateSlide(activeSlide.id, {
-        mobileImageFit: nextFit,
-        mobileImageZoom:
-          nextFit === 'contain'
-            ? DEFAULT_HERO_IMAGE_ZOOM
-            : Math.max(DEFAULT_HERO_IMAGE_ZOOM, activeImageZoom),
-      })
+      updateSlide(
+        activeSlide.id,
+        {
+          mobileImageFit: nextFit,
+          mobileImageZoom:
+            nextFit === 'contain'
+              ? DEFAULT_HERO_IMAGE_ZOOM
+              : Math.max(DEFAULT_HERO_IMAGE_ZOOM, activeImageZoom),
+        },
+        { commit: true },
+      )
     } else {
-      updateSlide(activeSlide.id, {
-        imageFit: nextFit,
-        imageZoom:
-          nextFit === 'contain'
-            ? DEFAULT_HERO_IMAGE_ZOOM
-            : Math.max(DEFAULT_HERO_IMAGE_ZOOM, activeImageZoom),
-      })
+      updateSlide(
+        activeSlide.id,
+        {
+          imageFit: nextFit,
+          imageZoom:
+            nextFit === 'contain'
+              ? DEFAULT_HERO_IMAGE_ZOOM
+              : Math.max(DEFAULT_HERO_IMAGE_ZOOM, activeImageZoom),
+        },
+        { commit: true },
+      )
     }
   }
 
   function handleActiveZoomChange(nextZoom: number) {
+    const mergeKey = `hero-zoom-${activeSlide.id}-${isMobilePreview ? 'm' : 'd'}`
     if (isMobilePreview) {
-      updateSlide(activeSlide.id, {
-        mobileImageZoom: nextZoom,
-        ...(nextZoom < 1 ? { mobileImageFit: 'contain' } : {}),
-      })
+      updateSlide(
+        activeSlide.id,
+        {
+          mobileImageZoom: nextZoom,
+          ...(nextZoom < 1 ? { mobileImageFit: 'contain' } : {}),
+        },
+        { mergeKey },
+      )
     } else {
-      updateSlide(activeSlide.id, {
-        imageZoom: nextZoom,
-        ...(nextZoom < 1 ? { imageFit: 'contain' } : {}),
-      })
+      updateSlide(
+        activeSlide.id,
+        {
+          imageZoom: nextZoom,
+          ...(nextZoom < 1 ? { imageFit: 'contain' } : {}),
+        },
+        { mergeKey },
+      )
     }
   }
 
@@ -872,6 +997,9 @@ export function HeroCarouselEditor({
     updateSlide(
       activeSlide.id,
       isMobilePreview ? { mobileImageFocalX: nextX } : { imageFocalX: nextX },
+      {
+        mergeKey: `hero-focal-x-${activeSlide.id}-${isMobilePreview ? 'm' : 'd'}`,
+      },
     )
   }
 
@@ -879,6 +1007,9 @@ export function HeroCarouselEditor({
     updateSlide(
       activeSlide.id,
       isMobilePreview ? { mobileImageFocalY: nextY } : { imageFocalY: nextY },
+      {
+        mergeKey: `hero-focal-y-${activeSlide.id}-${isMobilePreview ? 'm' : 'd'}`,
+      },
     )
   }
 
@@ -896,7 +1027,7 @@ export function HeroCarouselEditor({
 
   return (
     <div className="space-y-4">
-      {/* Hidden upload input shared with Background Popper (always mounted) */}
+      {/* Hidden upload inputs shared with Background Popper (always mounted) */}
       <input
         ref={fileInputRef}
         type="file"
@@ -908,6 +1039,19 @@ export function HeroCarouselEditor({
           const file = e.target.files?.[0]
           e.target.value = ''
           void handleUploadSlideImage(activeSlide.id, file)
+        }}
+      />
+      <input
+        ref={videoInputRef}
+        type="file"
+        accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+        aria-label="Upload slide background video"
+        className="hidden"
+        disabled={disabled || isUploadingActive}
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          void handleUploadSlideVideo(activeSlide.id, file)
         }}
       />
 
@@ -1037,6 +1181,42 @@ export function HeroCarouselEditor({
               </button>
             </div>
 
+            {onUndo && onRedo && (
+              <div
+                role="group"
+                aria-label="Hero editor history"
+                className="inline-flex items-center rounded-xl border border-stone-200 bg-white p-0.5"
+              >
+                <button
+                  type="button"
+                  disabled={disabled || !canUndo}
+                  onClick={onUndo}
+                  aria-label="Undo hero edit"
+                  title="Undo last adjustment (Ctrl+Z)"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                  <span>Undo</span>
+                  {undoCount > 0 && (
+                    <span className="text-[10px] text-stone-400">
+                      ({undoCount})
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  disabled={disabled || !canRedo}
+                  onClick={onRedo}
+                  aria-label="Redo hero edit"
+                  title="Redo adjustment (Ctrl+Shift+Z)"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                >
+                  <Redo2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Redo</span>
+                </button>
+              </div>
+            )}
+
             <button
               type="button"
               disabled={disabled}
@@ -1052,13 +1232,19 @@ export function HeroCarouselEditor({
         {/* 3. Contextual Floating Popper (Unscaled, Crisp, Never Clips or Covers Canvas) */}
         {selectedElement === 'text' && (
           <HeroTextPopper
+            slideId={activeSlide.id}
             slideNumber={activeSlideIndex + 1}
+            contentHtml={activeSlide.contentHtml}
             showText={activeSlide.showText}
             isMobilePreview={isMobilePreview}
             mobileTextScale={activeMobileTextScale}
             disabled={disabled}
             onToggleShow={() =>
-              updateSlide(activeSlide.id, { showText: !activeSlide.showText })
+              updateSlide(
+                activeSlide.id,
+                { showText: !activeSlide.showText },
+                { commit: true },
+              )
             }
             onApplyStyle={(prop, val) => {
               if (
@@ -1070,7 +1256,7 @@ export function HeroCarouselEditor({
                 )
               ) {
                 saveCurrentSelection()
-                emitInlineTextHtml()
+                emitInlineTextHtml(true)
               }
             }}
             onToggleTag={(tag) => {
@@ -1082,7 +1268,7 @@ export function HeroCarouselEditor({
                 )
               ) {
                 saveCurrentSelection()
-                emitInlineTextHtml()
+                emitInlineTextHtml(true)
               }
             }}
             onApplyAlign={(align) => {
@@ -1093,17 +1279,22 @@ export function HeroCarouselEditor({
                   align,
                 )
               ) {
-                emitInlineTextHtml()
+                emitInlineTextHtml(true)
               }
             }}
             onAppendLine={(kind) => {
               if (appendRichTextLine(textEditorRef.current, kind)) {
-                emitInlineTextHtml()
+                emitInlineTextHtml(true)
               }
             }}
             onMobileTextScaleChange={(scale) =>
-              updateSlide(activeSlide.id, { mobileTextScale: scale })
+              updateSlide(
+                activeSlide.id,
+                { mobileTextScale: scale },
+                { commit: true },
+              )
             }
+            onApplyMobileDraft={handleApplyMobileTextDraft}
             onClose={() => setSelectedElement(null)}
           />
         )}
@@ -1111,7 +1302,9 @@ export function HeroCarouselEditor({
         {selectedElement === 'background' && (
           <HeroBackgroundPopper
             slideNumber={activeSlideIndex + 1}
+            mediaType={activeSlide.mediaType ?? 'image'}
             image={activeSlide.image}
+            videoUrl={activeSlide.videoUrl ?? ''}
             isMobilePreview={isMobilePreview}
             isUploading={isUploadingActive}
             fit={activeImageFit}
@@ -1119,14 +1312,38 @@ export function HeroCarouselEditor({
             focalX={activeFocalX}
             focalY={activeFocalY}
             disabled={disabled}
+            onMediaTypeChange={(nextType) =>
+              updateSlide(
+                activeSlide.id,
+                { mediaType: nextType },
+                { commit: true },
+              )
+            }
             onTriggerUpload={() => fileInputRef.current?.click()}
+            onTriggerVideoUpload={() => videoInputRef.current?.click()}
             onRemoveImage={() => {
               bumpSlideImageVersion(activeSlide.id)
-              updateSlide(activeSlide.id, { image: '' })
+              updateSlide(activeSlide.id, { image: '' }, { commit: true })
+            }}
+            onRemoveVideo={() => {
+              bumpSlideVideoVersion(activeSlide.id)
+              updateSlide(activeSlide.id, { videoUrl: '' }, { commit: true })
             }}
             onImageUrlChange={(url) => {
               bumpSlideImageVersion(activeSlide.id)
-              updateSlide(activeSlide.id, { image: url })
+              updateSlide(
+                activeSlide.id,
+                { image: url },
+                { mergeKey: `hero-img-url-${activeSlide.id}` },
+              )
+            }}
+            onVideoUrlChange={(url) => {
+              bumpSlideVideoVersion(activeSlide.id)
+              updateSlide(
+                activeSlide.id,
+                { mediaType: 'video', videoUrl: url },
+                { mergeKey: `hero-vid-url-${activeSlide.id}` },
+              )
             }}
             onFitChange={handleActiveFitChange}
             onZoomChange={handleActiveZoomChange}
@@ -1143,7 +1360,10 @@ export function HeroCarouselEditor({
             ctaHref={ctaHref}
             disabled={disabled}
             onToggleShow={() =>
-              onChange((prev) => ({ ...prev, showCta: !prev.showCta }))
+              onChange(
+                (prev) => ({ ...prev, showCta: !prev.showCta }),
+                { commit: true },
+              )
             }
             onCtaLabelChange={onCtaLabelChange}
             onCtaHrefChange={onCtaHrefChange}
@@ -1156,10 +1376,13 @@ export function HeroCarouselEditor({
             showBookingBar={config.showBookingBar}
             disabled={disabled}
             onToggleShow={() =>
-              onChange((prev) => ({
-                ...prev,
-                showBookingBar: !prev.showBookingBar,
-              }))
+              onChange(
+                (prev) => ({
+                  ...prev,
+                  showBookingBar: !prev.showBookingBar,
+                }),
+                { commit: true },
+              )
             }
             onClose={() => setSelectedElement(null)}
           />
@@ -1271,13 +1494,13 @@ export function HeroCarouselEditor({
                       openTextEditor()
                     }}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[12px] font-semibold shadow-md transition cursor-pointer ${
-                      isEditingText
+                      selectedElement === 'text'
                         ? 'bg-amber-400 text-stone-950'
                         : 'bg-white text-stone-900 hover:bg-amber-200'
                     }`}
                   >
                     <Pencil className="w-3.5 h-3.5" />
-                    {isEditingText ? 'Editing' : 'Edit'}
+                    {selectedElement === 'text' ? 'Editing' : 'Edit'}
                   </button>
                 </div>
 
@@ -1322,10 +1545,10 @@ export function HeroCarouselEditor({
                     aria-multiline="true"
                     aria-label="Hero slide text editor"
                     onPointerDown={(e) => e.stopPropagation()}
-                    onInput={emitInlineTextHtml}
+                    onInput={() => emitInlineTextHtml(false)}
                     onBlur={() => {
                       saveCurrentSelection()
-                      emitInlineTextHtml()
+                      emitInlineTextHtml(false)
                     }}
                     onMouseUp={saveCurrentSelection}
                     onKeyUp={saveCurrentSelection}
@@ -1551,7 +1774,7 @@ export function HeroCarouselEditor({
             )}
           </div>
 
-          {/* Unscaled Top-Left Floating Edit Background Trigger */}
+          {/* Unscaled Top-Right Floating Edit Background Trigger (stays clear of left-aligned Slide Text handle) */}
           <button
             type="button"
             disabled={disabled}
@@ -1562,7 +1785,7 @@ export function HeroCarouselEditor({
                 prev === 'background' ? null : 'background',
               )
             }}
-            className={`absolute top-2.5 left-2.5 z-30 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold shadow-lg backdrop-blur-md border transition cursor-pointer disabled:opacity-50 ${
+            className={`absolute top-2.5 right-2.5 z-30 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold shadow-lg backdrop-blur-md border transition cursor-pointer disabled:opacity-50 ${
               selectedElement === 'background'
                 ? 'bg-amber-400 text-stone-950 border-amber-300'
                 : 'bg-stone-950/75 text-white border-white/20 hover:bg-stone-950/90'
@@ -1570,12 +1793,18 @@ export function HeroCarouselEditor({
           >
             {isUploadingActive ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : activeSlide.mediaType === 'video' ? (
+              <Film className="w-3.5 h-3.5" />
             ) : (
               <ImageIcon className="w-3.5 h-3.5" />
             )}
             <Pencil className="w-3 h-3" />
             <span>
-              {isUploadingActive ? 'Uploading...' : 'Edit Background'}
+              {isUploadingActive
+                ? 'Uploading...'
+                : activeSlide.mediaType === 'video'
+                  ? 'Edit Video'
+                  : 'Edit Background'}
             </span>
             {bgBadgeSummary && (
               <span className="px-1.5 py-0.5 rounded-md bg-black/20 text-[10px]">
@@ -1626,7 +1855,11 @@ export function HeroCarouselEditor({
             disabled={disabled}
             aria-pressed={activeSlide.showText}
             onClick={() =>
-              updateSlide(activeSlide.id, { showText: !activeSlide.showText })
+              updateSlide(
+                activeSlide.id,
+                { showText: !activeSlide.showText },
+                { commit: true },
+              )
             }
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
               activeSlide.showText
@@ -1647,7 +1880,10 @@ export function HeroCarouselEditor({
             disabled={disabled}
             aria-pressed={config.showCta}
             onClick={() =>
-              onChange((prev) => ({ ...prev, showCta: !prev.showCta }))
+              onChange(
+                (prev) => ({ ...prev, showCta: !prev.showCta }),
+                { commit: true },
+              )
             }
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
               config.showCta
@@ -1668,10 +1904,13 @@ export function HeroCarouselEditor({
             disabled={disabled}
             aria-pressed={config.showBookingBar}
             onClick={() =>
-              onChange((prev) => ({
-                ...prev,
-                showBookingBar: !prev.showBookingBar,
-              }))
+              onChange(
+                (prev) => ({
+                  ...prev,
+                  showBookingBar: !prev.showBookingBar,
+                }),
+                { commit: true },
+              )
             }
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
               config.showBookingBar
@@ -1696,7 +1935,10 @@ export function HeroCarouselEditor({
               disabled={disabled}
               checked={config.autoplay}
               onChange={(e) =>
-                onChange((prev) => ({ ...prev, autoplay: e.target.checked }))
+                onChange(
+                  (prev) => ({ ...prev, autoplay: e.target.checked }),
+                  { commit: true },
+                )
               }
               className="rounded border-stone-300"
             />
@@ -1709,10 +1951,13 @@ export function HeroCarouselEditor({
             disabled={disabled}
             value={config.intervalMs}
             onChange={(e) =>
-              onChange((prev) => ({
-                ...prev,
-                intervalMs: Number(e.target.value),
-              }))
+              onChange(
+                (prev) => ({
+                  ...prev,
+                  intervalMs: Number(e.target.value),
+                }),
+                { commit: true },
+              )
             }
             className="px-2.5 py-1.5 rounded-xl border border-stone-200 bg-white text-xs text-stone-900 focus:outline-none"
           >

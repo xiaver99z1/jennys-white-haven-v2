@@ -288,7 +288,13 @@ export async function putR2Object(params: {
 export async function getR2Object(params: {
   objectKey: string
   isPrivate?: boolean
-}): Promise<{ body: Uint8Array; contentType: string } | null> {
+  range?: string | null
+}): Promise<{
+  body: Uint8Array
+  contentType: string
+  contentRange?: string
+  contentLength?: number
+} | null> {
   const config = getR2Config()
   if (!config) return null
 
@@ -299,6 +305,7 @@ export async function getR2Object(params: {
     new GetObjectCommand({
       Bucket: bucket,
       Key: params.objectKey,
+      ...(params.range ? { Range: params.range } : {}),
     }),
   )
   if (!res.Body) return null
@@ -306,6 +313,8 @@ export async function getR2Object(params: {
   return {
     body: bytes,
     contentType: res.ContentType || 'image/jpeg',
+    contentRange: res.ContentRange,
+    contentLength: res.ContentLength ?? bytes.byteLength,
   }
 }
 

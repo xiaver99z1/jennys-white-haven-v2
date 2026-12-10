@@ -221,4 +221,78 @@ describe('HeroCarouselSection', () => {
       screen.queryByRole('button', { name: 'Next hero slide' }),
     ).not.toBeInTheDocument()
   })
+
+  it('fills full mobile viewport height, supports horizontal touch swipe, and renders crisp unblurred video slides', () => {
+    const hero: CmsSectionData = {
+      ...defaultHero,
+      metadata: {
+        heroConfigJson: serializeHeroConfig({
+          ...DEFAULT_HERO_CONFIG,
+          autoplay: false,
+          slides: [
+            {
+              id: 'vid-slide',
+              mediaType: 'video',
+              image: 'https://cdn.example.com/poster.webp',
+              videoUrl: '/api/media/view?key=cms%2Floop.mp4',
+              contentHtml: '<p>Video Slide One</p>',
+              showText: true,
+              textPosition: { x: 50, y: 40 },
+              mobileImageFit: 'contain',
+            },
+            {
+              id: 'photo-slide',
+              mediaType: 'image',
+              image: 'https://cdn.example.com/slide2.webp',
+              contentHtml: '<p>Photo Slide Two</p>',
+              showText: true,
+              textPosition: { x: 50, y: 40 },
+            },
+          ],
+        }),
+      },
+    }
+
+    const { container } = render(
+      <HeroCarouselSection hero={hero} onSearch={vi.fn()} />,
+    )
+
+    // Full mobile viewport height (no 600px cap) + touch-pan-y for vertical scrolling
+    const section = screen.getByLabelText('Hero showcase')
+    expect(section.className).toContain('h-[calc(100svh-4rem)]')
+    expect(section.className).toContain('touch-pan-y')
+
+    // Crisp unblurred video slide (no blur class on video and no blurred ambient duplicate)
+    const video = container.querySelector<HTMLVideoElement>('video')
+    expect(video).not.toBeNull()
+    expect(video?.getAttribute('src')).toBe(
+      '/api/media/view?key=cms%2Floop.mp4',
+    )
+    expect(video?.getAttribute('poster')).toBe(
+      'https://cdn.example.com/poster.webp',
+    )
+    expect(video?.className).not.toContain('blur')
+    expect(container.querySelectorAll('video')).toHaveLength(1)
+
+    // Touch swipe left advances to Slide 2
+    fireEvent.touchStart(section, { touches: [{ clientX: 280, clientY: 200 }] })
+    fireEvent.touchEnd(section, {
+      changedTouches: [{ clientX: 180, clientY: 205 }],
+    })
+    expect(screen.getByText('Photo Slide Two')).toBeInTheDocument()
+
+    // Vertical scroll gesture must NOT switch slides
+    fireEvent.touchStart(section, { touches: [{ clientX: 200, clientY: 320 }] })
+    fireEvent.touchEnd(section, {
+      changedTouches: [{ clientX: 210, clientY: 120 }],
+    })
+    expect(screen.getByText('Photo Slide Two')).toBeInTheDocument()
+
+    // Touch swipe right returns to Slide 1
+    fireEvent.touchStart(section, { touches: [{ clientX: 120, clientY: 200 }] })
+    fireEvent.touchEnd(section, {
+      changedTouches: [{ clientX: 240, clientY: 205 }],
+    })
+    expect(screen.getByText('Video Slide One')).toBeInTheDocument()
+  })
 })

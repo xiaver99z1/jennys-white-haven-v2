@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { CSSProperties, FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties, FormEvent, TouchEvent as ReactTouchEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowRight,
@@ -81,6 +81,7 @@ export function HeroCarouselSection({
   const [checkIn, setCheckIn] = useState('')
   const [checkOut, setCheckOut] = useState('')
   const [guests, setGuests] = useState(2)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
 
   const slideCount = config.slides.length
   const safeIndex = activeIndex < slideCount ? activeIndex : 0
@@ -129,6 +130,38 @@ export function HeroCarouselSection({
     setActiveIndex((prev) => (prev + 1) % slideCount)
   }
 
+  function handleTouchStart(e: ReactTouchEvent<HTMLElement>) {
+    if (slideCount <= 1 || e.touches.length !== 1) return
+    const target = e.target as HTMLElement | null
+    if (
+      target?.closest(
+        'button, a, input, select, textarea, label, [role="dialog"]',
+      )
+    ) {
+      touchStartRef.current = null
+      return
+    }
+    const touch = e.touches[0]
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY }
+  }
+
+  function handleTouchEnd(e: ReactTouchEvent<HTMLElement>) {
+    const start = touchStartRef.current
+    touchStartRef.current = null
+    if (!start || slideCount <= 1 || e.changedTouches.length === 0) return
+    const touch = e.changedTouches[0]
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    // Trigger only on deliberate horizontal swipes so vertical scrolling stays natural
+    if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (dx < 0) {
+        handleNextSlide()
+      } else {
+        handlePrevSlide()
+      }
+    }
+  }
+
   const showSlideText =
     activeSlide.showText && hasVisibleRichText(activeSlide.contentHtml)
   const showCta = config.showCta && Boolean(hero.ctaLabel.trim())
@@ -138,13 +171,15 @@ export function HeroCarouselSection({
       aria-label="Hero showcase"
       onMouseEnter={() => setIsHoverPaused(true)}
       onMouseLeave={() => setIsHoverPaused(false)}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
       onFocusCapture={() => setIsFocusPaused(true)}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
           setIsFocusPaused(false)
         }
       }}
-      className="relative h-[clamp(480px,calc(100svh-4rem),600px)] md:h-[calc(100svh-5rem)] md:min-h-[540px] overflow-hidden bg-stone-900"
+      className="relative h-[calc(100svh-4rem)] min-h-[480px] md:h-[calc(100svh-5rem)] md:min-h-[540px] overflow-hidden bg-stone-900 touch-pan-y"
     >
       {/* Background Carousel Slides */}
       {config.slides.map((slide, idx) => {
@@ -161,6 +196,8 @@ export function HeroCarouselSection({
               slide={slide}
               alt={`Hero slide ${idx + 1}`}
               viewport="responsive"
+              isActive={isActive}
+              prefersReducedMotion={prefersReducedMotion}
               fetchPriority={idx === 0 ? 'high' : 'auto'}
               loading={idx === 0 ? 'eager' : 'lazy'}
               sizes="100vw"
