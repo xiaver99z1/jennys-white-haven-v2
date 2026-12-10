@@ -13,9 +13,10 @@ import {
   Eye,
   EyeOff,
   GripVertical,
-  ImagePlus,
+  Image as ImageIcon,
   Loader2,
   Monitor,
+  Pencil,
   Plus,
   RotateCcw,
   Smartphone,
@@ -23,7 +24,10 @@ import {
   Users,
 } from 'lucide-react'
 import {
+  DEFAULT_HERO_IMAGE_FIT,
   DEFAULT_HERO_IMAGE_FOCAL_X,
+  DEFAULT_HERO_IMAGE_FOCAL_Y,
+  DEFAULT_HERO_IMAGE_ZOOM,
   DEFAULT_HERO_MOBILE_POSITIONS,
   DEFAULT_HERO_MOBILE_TEXT_SCALE,
   DEFAULT_HERO_MOBILE_TEXT_WIDTH,
@@ -38,16 +42,27 @@ import {
 } from '#/lib/constants/cms'
 import { uploadCompressedCmsImage } from '#/lib/cms-upload'
 import { getErrorMessage } from '#/lib/formatters'
-import { hasVisibleRichText } from '#/lib/hero-rich-text'
+import { hasVisibleRichText, sanitizeHeroRichText } from '#/lib/hero-rich-text'
 import {
   IMAGE_UPLOAD_PRESETS,
   isSupportedImageFile,
 } from '#/lib/image-compress'
+import { HeroSlideBackdrop } from '#/components/common/HeroSlideBackdrop'
 import { HeroRichTextContent } from '#/components/public/HeroRichTextContent'
-import { HeroRichTextEditor } from '#/components/admin/settings/HeroRichTextEditor'
+import {
+  HeroBackgroundPopper,
+  HeroBookingBarPopper,
+  HeroCtaPopper,
+  HeroTextPopper,
+  appendRichTextLine,
+  applyRichTextAlignment,
+  applyRichTextStyle,
+  toggleRichTextTag,
+} from '#/components/admin/settings/HeroCanvasPoppers'
 import type {
   HeroCarouselConfig,
   HeroElementPosition,
+  HeroImageFit,
   HeroSlideItem,
 } from '#/types'
 
@@ -56,16 +71,8 @@ export type HeroConfigUpdater = (
 ) => HeroCarouselConfig
 
 type DragTarget = 'text' | 'cta' | 'bookingBar'
+type EditableElement = 'background' | 'text' | 'cta' | 'bookingBar'
 type PreviewDevice = 'desktop' | 'mobile'
-
-const MOBILE_TEXT_SCALE_OPTIONS = [
-  { label: '45%', value: 0.45 },
-  { label: '55% (Auto)', value: 0.55 },
-  { label: '65%', value: 0.65 },
-  { label: '75%', value: 0.75 },
-  { label: '85%', value: 0.85 },
-  { label: '100%', value: 1 },
-]
 
 interface HeroCarouselEditorProps {
   config: HeroCarouselConfig
@@ -102,6 +109,8 @@ export function HeroCarouselEditor({
     config.slides[0]?.id ?? 'hero-slide-1',
   )
   const [previewDevice, setPreviewDevice] = useState<PreviewDevice>('desktop')
+  const [selectedElement, setSelectedElement] =
+    useState<EditableElement | null>(null)
   const [uploadingSlideIds, setUploadingSlideIds] = useState<string[]>([])
   const [draggingTarget, setDraggingTarget] = useState<DragTarget | null>(null)
   const [resizingSide, setResizingSide] = useState<'left' | 'right' | null>(
@@ -121,6 +130,12 @@ export function HeroCarouselEditor({
   const activeUploadsRef = useRef(0)
   const imageVersionRef = useRef<Map<string, number>>(new Map())
   const viewportRef = useRef<HTMLDivElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const textEditorRef = useRef<HTMLDivElement>(null)
+  const lastEmittedHtmlRef = useRef<string | null>(null)
+  const lastSyncedSlideIdRef = useRef<string | null>(null)
+  const savedRangeRef = useRef<Range | null>(null)
+
   const dragStateRef = useRef<{
     target: DragTarget
     slideId: string
@@ -128,11 +143,15 @@ export function HeroCarouselEditor({
     isMobile: boolean
     canvasWidth: number
     canvasHeight: number
+    startClientX: number
+    startClientY: number
+    hasMoved: boolean
     grabOffsetX: number
     grabOffsetY: number
     elWidth: number
     elHeight: number
   } | null>(null)
+
   const resizeStateRef = useRef<{
     side: 'left' | 'right'
     slideId: string
@@ -142,14 +161,43 @@ export function HeroCarouselEditor({
     anchorEdgePx: number
   } | null>(null)
 
-  function switchPreviewDevice(nextDevice: PreviewDevice) {
-    dragStateRef.current = null
-    resizeStateRef.current = null
-    setDraggingTarget(null)
-    setResizingSide(null)
-    setSnappedCenterX(false)
-    setPreviewDevice(nextDevice)
-  }
+  const activeSlideIndex = Math.max(
+    0,
+    config.slides.findIndex((s) => s.id === selectedSlideId),
+  )
+  const activeSlide = config.slides[activeSlideIndex] ?? config.slides[0]
+  const isUploadingActive = uploadingSlideIds.includes(activeSlide.id)
+  const isEditingText = selectedElement === 'text' && activeSlide.showText
+
+  const activeTextPos = isMobilePreview
+    ? (activeSlide.mobileTextPosition ?? DEFAULT_HERO_MOBILE_POSITIONS.text)
+    : activeSlide.textPosition
+  const activeTextWidth = isMobilePreview
+    ? (activeSlide.mobileTextWidth ?? DEFAULT_HERO_MOBILE_TEXT_WIDTH)
+    : (activeSlide.textWidth ?? DEFAULT_HERO_TEXT_WIDTH)
+  const activeMobileTextScale =
+    activeSlide.mobileTextScale ?? DEFAULT_HERO_MOBILE_TEXT_SCALE
+
+  const activeImageFit: HeroImageFit = isMobilePreview
+    ? (activeSlide.mobileImageFit ?? DEFAULT_HERO_IMAGE_FIT)
+    : (activeSlide.imageFit ?? DEFAULT_HERO_IMAGE_FIT)
+  const activeImageZoom = isMobilePreview
+    ? (activeSlide.mobileImageZoom ?? DEFAULT_HERO_IMAGE_ZOOM)
+    : (activeSlide.imageZoom ?? DEFAULT_HERO_IMAGE_ZOOM)
+  const activeFocalX = isMobilePreview
+    ? (activeSlide.mobileImageFocalX ?? DEFAULT_HERO_IMAGE_FOCAL_X)
+    : (activeSlide.imageFocalX ?? DEFAULT_HERO_IMAGE_FOCAL_X)
+  const activeFocalY = isMobilePreview
+    ? (activeSlide.mobileImageFocalY ?? DEFAULT_HERO_IMAGE_FOCAL_Y)
+    : (activeSlide.imageFocalY ?? DEFAULT_HERO_IMAGE_FOCAL_Y)
+
+  const activeCtaPos = isMobilePreview
+    ? (config.mobileCtaPosition ?? DEFAULT_HERO_MOBILE_POSITIONS.cta)
+    : config.ctaPosition
+  const activeBookingPos = isMobilePreview
+    ? (config.mobileBookingBarPosition ??
+      DEFAULT_HERO_MOBILE_POSITIONS.bookingBar)
+    : config.bookingBarPosition
 
   useEffect(() => {
     const el = viewportRef.current
@@ -167,30 +215,49 @@ export function HeroCarouselEditor({
     return () => observer.disconnect()
   }, [canvasWidth])
 
-  const activeSlideIndex = Math.max(
-    0,
-    config.slides.findIndex((s) => s.id === selectedSlideId),
-  )
-  const activeSlide = config.slides[activeSlideIndex] ?? config.slides[0]
-  const isUploadingActive = uploadingSlideIds.includes(activeSlide.id)
+  // Sync active slide HTML into the direct on-canvas contentEditable node
+  // without overwriting DOM while the admin is actively typing.
+  useEffect(() => {
+    const el = textEditorRef.current
+    if (!el || !isEditingText) return
+    const slideChanged = lastSyncedSlideIdRef.current !== activeSlide.id
+    if (
+      slideChanged ||
+      activeSlide.contentHtml !== lastEmittedHtmlRef.current
+    ) {
+      el.innerHTML = activeSlide.contentHtml
+      lastEmittedHtmlRef.current = activeSlide.contentHtml
+      lastSyncedSlideIdRef.current = activeSlide.id
+    }
+  }, [activeSlide.id, activeSlide.contentHtml, isEditingText])
 
-  const activeTextPos = isMobilePreview
-    ? (activeSlide.mobileTextPosition ?? DEFAULT_HERO_MOBILE_POSITIONS.text)
-    : activeSlide.textPosition
-  const activeTextWidth = isMobilePreview
-    ? (activeSlide.mobileTextWidth ?? DEFAULT_HERO_MOBILE_TEXT_WIDTH)
-    : (activeSlide.textWidth ?? DEFAULT_HERO_TEXT_WIDTH)
-  const activeMobileTextScale =
-    activeSlide.mobileTextScale ?? DEFAULT_HERO_MOBILE_TEXT_SCALE
-  const activeMobileFocalX =
-    activeSlide.mobileImageFocalX ?? DEFAULT_HERO_IMAGE_FOCAL_X
-  const activeCtaPos = isMobilePreview
-    ? (config.mobileCtaPosition ?? DEFAULT_HERO_MOBILE_POSITIONS.cta)
-    : config.ctaPosition
-  const activeBookingPos = isMobilePreview
-    ? (config.mobileBookingBarPosition ??
-      DEFAULT_HERO_MOBILE_POSITIONS.bookingBar)
-    : config.bookingBarPosition
+  // Close popper on Escape key for quick keyboard ergonomics
+  useEffect(() => {
+    if (!selectedElement) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedElement(null)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selectedElement])
+
+  function switchPreviewDevice(nextDevice: PreviewDevice) {
+    dragStateRef.current = null
+    resizeStateRef.current = null
+    setDraggingTarget(null)
+    setResizingSide(null)
+    setSnappedCenterX(false)
+    setPreviewDevice(nextDevice)
+  }
+
+  function selectSlide(nextSlideId: string) {
+    savedRangeRef.current = null
+    lastEmittedHtmlRef.current = null
+    lastSyncedSlideIdRef.current = null
+    setSelectedSlideId(nextSlideId)
+  }
 
   function updateSlide(slideId: string, patch: Partial<HeroSlideItem>) {
     onChange((prev) => ({
@@ -199,6 +266,43 @@ export function HeroCarouselEditor({
         s.id === slideId ? { ...s, ...patch } : s,
       ),
     }))
+  }
+
+  function saveCurrentSelection() {
+    const el = textEditorRef.current
+    if (!el) return
+    const selection = window.getSelection()
+    if (
+      selection &&
+      selection.rangeCount > 0 &&
+      el.contains(selection.anchorNode) &&
+      el.contains(selection.focusNode)
+    ) {
+      savedRangeRef.current = selection.getRangeAt(0).cloneRange()
+    }
+  }
+
+  function emitInlineTextHtml() {
+    const el = textEditorRef.current
+    if (!el) return
+    const clean = sanitizeHeroRichText(el.innerHTML)
+    lastEmittedHtmlRef.current = clean
+    lastSyncedSlideIdRef.current = activeSlide.id
+    updateSlide(activeSlide.id, { contentHtml: clean })
+  }
+
+  function openTextEditor() {
+    if (disabled) return
+    if (!activeSlide.showText) {
+      updateSlide(activeSlide.id, { showText: true })
+    }
+    savedRangeRef.current = null
+    lastEmittedHtmlRef.current = null
+    lastSyncedSlideIdRef.current = null
+    setSelectedElement('text')
+    requestAnimationFrame(() => {
+      textEditorRef.current?.focus()
+    })
   }
 
   function handleAddSlide() {
@@ -214,14 +318,22 @@ export function HeroCarouselEditor({
           showText: true,
           textPosition: { ...DEFAULT_HERO_POSITIONS.text },
           textWidth: DEFAULT_HERO_TEXT_WIDTH,
+          imageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+          imageFit: DEFAULT_HERO_IMAGE_FIT,
+          imageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+          imageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
           mobileTextPosition: { ...DEFAULT_HERO_MOBILE_POSITIONS.text },
           mobileTextWidth: DEFAULT_HERO_MOBILE_TEXT_WIDTH,
           mobileTextScale: DEFAULT_HERO_MOBILE_TEXT_SCALE,
+          mobileImageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+          mobileImageFit: DEFAULT_HERO_IMAGE_FIT,
           mobileImageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+          mobileImageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
         },
       ],
     }))
-    setSelectedSlideId(newId)
+    selectSlide(newId)
+    setSelectedElement('background')
   }
 
   function handleRemoveSlide(slideId: string) {
@@ -235,7 +347,7 @@ export function HeroCarouselEditor({
       }
     })
     if (nextFallback) {
-      setSelectedSlideId(nextFallback.id)
+      selectSlide(nextFallback.id)
     }
   }
 
@@ -292,16 +404,19 @@ export function HeroCarouselEditor({
 
   function handleDragStart(
     target: DragTarget,
-    e: ReactPointerEvent<HTMLDivElement>,
+    e: ReactPointerEvent<HTMLElement>,
+    overlayElement?: HTMLElement | null,
   ) {
     if (disabled) return
+    e.stopPropagation()
     const viewport = viewportRef.current
     if (!viewport) return
 
     const stageRect = viewport.getBoundingClientRect()
     const scale =
       stageRect.width > 0 ? stageRect.width / canvasWidth : previewScale
-    const elRect = e.currentTarget.getBoundingClientRect()
+    const targetEl = overlayElement ?? e.currentTarget
+    const elRect = targetEl.getBoundingClientRect()
 
     const elWidth = elRect.width / scale
     const elHeight = elRect.height / scale
@@ -319,6 +434,9 @@ export function HeroCarouselEditor({
       isMobile: isMobilePreview,
       canvasWidth,
       canvasHeight,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      hasMoved: false,
       grabOffsetX: pointerCanvasX - elCenterX,
       grabOffsetY: pointerCanvasY - elCenterY,
       elWidth,
@@ -330,10 +448,20 @@ export function HeroCarouselEditor({
     }
   }
 
-  function handleDragMove(e: ReactPointerEvent<HTMLDivElement>) {
+  function handleDragMove(e: ReactPointerEvent<HTMLElement>) {
     const drag = dragStateRef.current
     const viewport = viewportRef.current
     if (!drag || !viewport || drag.pointerId !== e.pointerId) return
+
+    if (
+      !drag.hasMoved &&
+      Math.hypot(
+        e.clientX - drag.startClientX,
+        e.clientY - drag.startClientY,
+      ) >= 3
+    ) {
+      drag.hasMoved = true
+    }
 
     const stageRect = viewport.getBoundingClientRect()
     const scale =
@@ -388,9 +516,11 @@ export function HeroCarouselEditor({
     }
   }
 
-  function handleDragEnd(e: ReactPointerEvent<HTMLDivElement>) {
+  function handleDragEnd(e: ReactPointerEvent<HTMLElement>) {
     const drag = dragStateRef.current
     if (!drag || drag.pointerId !== e.pointerId) return
+    const wasClick = !drag.hasMoved
+    const target = drag.target
     dragStateRef.current = null
     setDraggingTarget(null)
     setSnappedCenterX(false)
@@ -399,6 +529,13 @@ export function HeroCarouselEditor({
       e.currentTarget.hasPointerCapture(e.pointerId)
     ) {
       e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+    if (wasClick) {
+      if (target === 'text') {
+        openTextEditor()
+      } else {
+        setSelectedElement(target)
+      }
     }
   }
 
@@ -477,7 +614,7 @@ export function HeroCarouselEditor({
     )
     const nextCenterX =
       Math.round(
-        (((nextLeftPx + nextRightPx) / 2) / resize.canvasWidth) * 1000,
+        ((nextLeftPx + nextRightPx) / 2 / resize.canvasWidth) * 1000,
       ) / 10
 
     onChange((prev) => ({
@@ -521,6 +658,10 @@ export function HeroCarouselEditor({
     e: ReactKeyboardEvent<HTMLDivElement>,
   ) {
     if (disabled) return
+    // Do not hijack arrow keys while typing directly inside the text editor
+    if (target === 'text' && isEditingText && e.target === textEditorRef.current) {
+      return
+    }
     const step = e.shiftKey ? 5 : 1
     let dx = 0
     let dy = 0
@@ -662,7 +803,10 @@ export function HeroCarouselEditor({
                 mobileTextPosition: { ...DEFAULT_HERO_MOBILE_POSITIONS.text },
                 mobileTextWidth: DEFAULT_HERO_MOBILE_TEXT_WIDTH,
                 mobileTextScale: DEFAULT_HERO_MOBILE_TEXT_SCALE,
+                mobileImageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+                mobileImageFit: DEFAULT_HERO_IMAGE_FIT,
                 mobileImageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+                mobileImageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
               }
             : s,
         ),
@@ -680,35 +824,186 @@ export function HeroCarouselEditor({
               ...s,
               textPosition: { ...DEFAULT_HERO_POSITIONS.text },
               textWidth: DEFAULT_HERO_TEXT_WIDTH,
+              imageZoom: DEFAULT_HERO_IMAGE_ZOOM,
+              imageFit: DEFAULT_HERO_IMAGE_FIT,
+              imageFocalX: DEFAULT_HERO_IMAGE_FOCAL_X,
+              imageFocalY: DEFAULT_HERO_IMAGE_FOCAL_Y,
             }
           : s,
       ),
     }))
   }
 
-  const showPreviewText =
-    activeSlide.showText && hasVisibleRichText(activeSlide.contentHtml)
-  const showPreviewCta = config.showCta && Boolean(ctaLabel.trim())
+  function handleActiveFitChange(nextFit: HeroImageFit) {
+    if (isMobilePreview) {
+      updateSlide(activeSlide.id, {
+        mobileImageFit: nextFit,
+        mobileImageZoom:
+          nextFit === 'contain'
+            ? DEFAULT_HERO_IMAGE_ZOOM
+            : Math.max(DEFAULT_HERO_IMAGE_ZOOM, activeImageZoom),
+      })
+    } else {
+      updateSlide(activeSlide.id, {
+        imageFit: nextFit,
+        imageZoom:
+          nextFit === 'contain'
+            ? DEFAULT_HERO_IMAGE_ZOOM
+            : Math.max(DEFAULT_HERO_IMAGE_ZOOM, activeImageZoom),
+      })
+    }
+  }
+
+  function handleActiveZoomChange(nextZoom: number) {
+    if (isMobilePreview) {
+      updateSlide(activeSlide.id, {
+        mobileImageZoom: nextZoom,
+        ...(nextZoom < 1 ? { mobileImageFit: 'contain' } : {}),
+      })
+    } else {
+      updateSlide(activeSlide.id, {
+        imageZoom: nextZoom,
+        ...(nextZoom < 1 ? { imageFit: 'contain' } : {}),
+      })
+    }
+  }
+
+  function handleActiveFocalXChange(nextX: number) {
+    updateSlide(
+      activeSlide.id,
+      isMobilePreview ? { mobileImageFocalX: nextX } : { imageFocalX: nextX },
+    )
+  }
+
+  function handleActiveFocalYChange(nextY: number) {
+    updateSlide(
+      activeSlide.id,
+      isMobilePreview ? { mobileImageFocalY: nextY } : { imageFocalY: nextY },
+    )
+  }
+
+  const hasTextContent = hasVisibleRichText(activeSlide.contentHtml)
+  const showPreviewText = activeSlide.showText
+  const showPreviewCta = config.showCta
+  const effectiveFit: HeroImageFit =
+    activeImageFit === 'contain' || activeImageZoom < 1 ? 'contain' : 'cover'
+  const bgBadgeSummary =
+    effectiveFit === 'contain'
+      ? `Full Fit · ${Math.round(activeImageZoom * 100)}%`
+      : Math.round(activeImageZoom * 100) !== 100
+        ? `Zoom ${Math.round(activeImageZoom * 100)}%`
+        : null
 
   return (
-    <div className="space-y-6">
-      {/* 1. True 1:1 Scaled Desktop (1280×720) & Mobile (390×520) WYSIWYG Hero Canvas */}
+    <div className="space-y-4">
+      {/* Hidden upload input shared with Background Popper (always mounted) */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        aria-label="Upload slide background photo"
+        className="hidden"
+        disabled={disabled || isUploadingActive}
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          void handleUploadSlideImage(activeSlide.id, file)
+        }}
+      />
+
+      {/* 1. Top Slide Switcher & Slide Actions (zero scrolling required) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-200/80">
+        <div
+          role="tablist"
+          aria-label="Hero slides"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {config.slides.map((slide, idx) => {
+            const isSelected = slide.id === activeSlide.id
+            return (
+              <button
+                key={slide.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => selectSlide(slide.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                  isSelected
+                    ? 'bg-stone-900 text-white shadow-xs'
+                    : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                }`}
+              >
+                Slide {idx + 1}
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <div className="inline-flex items-center rounded-xl border border-stone-200 bg-white p-0.5">
+            <button
+              type="button"
+              disabled={disabled || activeSlideIndex === 0}
+              onClick={() => handleMoveSlide(activeSlide.id, -1)}
+              aria-label="Move slide left"
+              title="Move slide left"
+              className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-600 disabled:opacity-30 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={
+                disabled || activeSlideIndex === config.slides.length - 1
+              }
+              onClick={() => handleMoveSlide(activeSlide.id, 1)}
+              aria-label="Move slide right"
+              title="Move slide right"
+              className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-600 disabled:opacity-30 cursor-pointer"
+            >
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={
+                disabled || config.slides.length <= 1 || isUploadingActive
+              }
+              onClick={() => handleRemoveSlide(activeSlide.id)}
+              aria-label="Delete slide"
+              title="Delete slide"
+              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 disabled:opacity-30 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={handleAddSlide}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add Slide
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Canvas Header & Device Switcher */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-              Live Hero Canvas — Drag Elements to Position (
+              Live Hero Canvas — Slide {activeSlideIndex + 1} (
               {isMobilePreview ? 'Mobile View' : 'Desktop View'})
             </h3>
             <p className="text-[11px] text-stone-400">
-              {isMobilePreview
-                ? 'Scaled 1:1 mobile phone preview (390×520). Drag text, button, or compact 2×2 booking bar and tune mobile text scale & photo framing independently from desktop.'
-                : 'Scaled 1:1 desktop preview (1280×720). Drag slide text, Explore Rooms button, or Check-in/Check-out bar to place them accurately.'}
+              Click any element or edit icon to type directly, style text, swap
+              or zoom background, or show/hide. Drag to reposition.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Desktop / Mobile View Switcher */}
             <div
               role="group"
               aria-label="Preview device mode"
@@ -749,112 +1044,146 @@ export function HeroCarouselEditor({
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-[11px] font-semibold text-stone-600 cursor-pointer disabled:opacity-50"
             >
               <RotateCcw className="w-3 h-3" />
-              {isMobilePreview
-                ? 'Reset Mobile Layout'
-                : 'Reset Positions'}
+              {isMobilePreview ? 'Reset Mobile Layout' : 'Reset Positions'}
             </button>
           </div>
         </div>
 
-        {/* Mobile View Responsive Controls Bar (Text Scale + Photo Focal Point) */}
-        {isMobilePreview && (
-          <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3 grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
-            <div>
-              <span className="block text-[11px] font-semibold text-stone-700 mb-1.5">
-                Slide {activeSlideIndex + 1} Mobile Text Size Scale
-              </span>
-              <div
-                role="group"
-                aria-label="Mobile text size scale"
-                className="flex flex-wrap items-center gap-1"
-              >
-                {MOBILE_TEXT_SCALE_OPTIONS.map((opt) => {
-                  const isSelected =
-                    Math.abs(activeMobileTextScale - opt.value) < 0.02
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      disabled={disabled}
-                      aria-pressed={isSelected}
-                      onClick={() =>
-                        updateSlide(activeSlide.id, {
-                          mobileTextScale: opt.value,
-                        })
-                      }
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                        isSelected
-                          ? 'bg-stone-900 text-white'
-                          : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-100'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <label
-                  htmlFor="mobile-focal-x"
-                  className="text-[11px] font-semibold text-stone-700"
-                >
-                  Mobile Photo Framing (Left ↔ Right):{' '}
-                  <span className="text-amber-900 font-bold">
-                    {Math.round(activeMobileFocalX)}%
-                  </span>
-                </label>
-                <div className="flex items-center gap-1">
-                  {[
-                    { label: 'Left', val: 25 },
-                    { label: 'Center', val: 50 },
-                    { label: 'Right', val: 75 },
-                  ].map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() =>
-                        updateSlide(activeSlide.id, {
-                          mobileImageFocalX: preset.val,
-                        })
-                      }
-                      className="px-2 py-0.5 rounded-md border border-stone-200 bg-white hover:bg-stone-100 text-[10px] font-semibold text-stone-600 cursor-pointer"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <input
-                id="mobile-focal-x"
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                disabled={disabled}
-                aria-label="Mobile photo horizontal focal point"
-                value={activeMobileFocalX}
-                onChange={(e) =>
-                  updateSlide(activeSlide.id, {
-                    mobileImageFocalX: Number(e.target.value),
-                  })
-                }
-                className="w-full accent-stone-900 cursor-pointer"
-              />
-            </div>
-          </div>
+        {/* 3. Contextual Floating Popper (Unscaled, Crisp, Never Clips or Covers Canvas) */}
+        {selectedElement === 'text' && (
+          <HeroTextPopper
+            slideNumber={activeSlideIndex + 1}
+            showText={activeSlide.showText}
+            isMobilePreview={isMobilePreview}
+            mobileTextScale={activeMobileTextScale}
+            disabled={disabled}
+            onToggleShow={() =>
+              updateSlide(activeSlide.id, { showText: !activeSlide.showText })
+            }
+            onApplyStyle={(prop, val) => {
+              if (
+                applyRichTextStyle(
+                  textEditorRef.current,
+                  savedRangeRef.current,
+                  prop,
+                  val,
+                )
+              ) {
+                saveCurrentSelection()
+                emitInlineTextHtml()
+              }
+            }}
+            onToggleTag={(tag) => {
+              if (
+                toggleRichTextTag(
+                  textEditorRef.current,
+                  savedRangeRef.current,
+                  tag,
+                )
+              ) {
+                saveCurrentSelection()
+                emitInlineTextHtml()
+              }
+            }}
+            onApplyAlign={(align) => {
+              if (
+                applyRichTextAlignment(
+                  textEditorRef.current,
+                  savedRangeRef.current,
+                  align,
+                )
+              ) {
+                emitInlineTextHtml()
+              }
+            }}
+            onAppendLine={(kind) => {
+              if (appendRichTextLine(textEditorRef.current, kind)) {
+                emitInlineTextHtml()
+              }
+            }}
+            onMobileTextScaleChange={(scale) =>
+              updateSlide(activeSlide.id, { mobileTextScale: scale })
+            }
+            onClose={() => setSelectedElement(null)}
+          />
         )}
 
+        {selectedElement === 'background' && (
+          <HeroBackgroundPopper
+            slideNumber={activeSlideIndex + 1}
+            image={activeSlide.image}
+            isMobilePreview={isMobilePreview}
+            isUploading={isUploadingActive}
+            fit={activeImageFit}
+            zoom={activeImageZoom}
+            focalX={activeFocalX}
+            focalY={activeFocalY}
+            disabled={disabled}
+            onTriggerUpload={() => fileInputRef.current?.click()}
+            onRemoveImage={() => {
+              bumpSlideImageVersion(activeSlide.id)
+              updateSlide(activeSlide.id, { image: '' })
+            }}
+            onImageUrlChange={(url) => {
+              bumpSlideImageVersion(activeSlide.id)
+              updateSlide(activeSlide.id, { image: url })
+            }}
+            onFitChange={handleActiveFitChange}
+            onZoomChange={handleActiveZoomChange}
+            onFocalXChange={handleActiveFocalXChange}
+            onFocalYChange={handleActiveFocalYChange}
+            onClose={() => setSelectedElement(null)}
+          />
+        )}
+
+        {selectedElement === 'cta' && (
+          <HeroCtaPopper
+            showCta={config.showCta}
+            ctaLabel={ctaLabel}
+            ctaHref={ctaHref}
+            disabled={disabled}
+            onToggleShow={() =>
+              onChange((prev) => ({ ...prev, showCta: !prev.showCta }))
+            }
+            onCtaLabelChange={onCtaLabelChange}
+            onCtaHrefChange={onCtaHrefChange}
+            onClose={() => setSelectedElement(null)}
+          />
+        )}
+
+        {selectedElement === 'bookingBar' && (
+          <HeroBookingBarPopper
+            showBookingBar={config.showBookingBar}
+            disabled={disabled}
+            onToggleShow={() =>
+              onChange((prev) => ({
+                ...prev,
+                showBookingBar: !prev.showBookingBar,
+              }))
+            }
+            onClose={() => setSelectedElement(null)}
+          />
+        )}
+
+        {/* 4. True 1:1 Scaled Desktop (1280×720) & Mobile (390×520) WYSIWYG Canvas */}
         <div
           ref={viewportRef}
           aria-label="Interactive hero preview canvas"
+          onClick={() => {
+            if (!disabled) setSelectedElement('background')
+          }}
           className={
             isMobilePreview
-              ? 'relative w-full max-w-[360px] mx-auto aspect-[390/520] rounded-[28px] overflow-hidden border-4 border-stone-800 shadow-xl bg-stone-900 select-none touch-none'
-              : 'relative w-full aspect-[16/9] rounded-2xl overflow-hidden border border-stone-200 bg-stone-900 select-none touch-none'
+              ? `relative w-full max-w-[360px] mx-auto aspect-[390/520] rounded-[28px] overflow-hidden border-4 shadow-xl bg-stone-900 select-none touch-none ${
+                  selectedElement === 'background'
+                    ? 'border-amber-400'
+                    : 'border-stone-800'
+                }`
+              : `relative w-full aspect-[16/9] rounded-2xl overflow-hidden border bg-stone-900 select-none touch-none ${
+                  selectedElement === 'background'
+                    ? 'border-amber-400 ring-2 ring-amber-300/60'
+                    : 'border-stone-200'
+                }`
           }
         >
           {/* Scaled canonical stage matching public HeroCarouselSection 1:1 */}
@@ -867,20 +1196,11 @@ export function HeroCarouselEditor({
             }}
             className="absolute top-0 left-0 overflow-hidden bg-stone-900"
           >
-            {activeSlide.image ? (
-              <img
-                src={activeSlide.image}
-                alt={`Slide ${activeSlideIndex + 1} preview`}
-                style={
-                  isMobilePreview
-                    ? { objectPosition: `${activeMobileFocalX}% 50%` }
-                    : undefined
-                }
-                className="absolute inset-0 w-full h-full object-cover opacity-80 pointer-events-none"
-              />
-            ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-stone-800 via-stone-900 to-amber-950/80 pointer-events-none" />
-            )}
+            <HeroSlideBackdrop
+              slide={activeSlide}
+              alt={`Slide ${activeSlideIndex + 1} preview`}
+              viewport={isMobilePreview ? 'mobile' : 'desktop'}
+            />
             <div className="absolute inset-0 bg-gradient-to-t from-stone-950/80 via-stone-950/35 to-stone-950/20 pointer-events-none" />
 
             {/* Subtle Center Snap Guide Line */}
@@ -891,7 +1211,7 @@ export function HeroCarouselEditor({
               />
             )}
 
-            {/* Draggable & Resizable Slide Text Overlay */}
+            {/* Draggable, Resizable, Directly Editable Slide Text Overlay */}
             {showPreviewText && (
               <div
                 role="group"
@@ -906,21 +1226,59 @@ export function HeroCarouselEditor({
                       : '1',
                   } as CSSProperties
                 }
-                onPointerDown={(e) => handleDragStart('text', e)}
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={(e) => {
+                  if (isEditingText) return
+                  handleDragStart('text', e)
+                }}
                 onPointerMove={handleDragMove}
                 onPointerUp={handleDragEnd}
                 onKeyDown={(e) => handleNudgeTarget('text', e)}
-                className={`absolute z-20 rounded-xl border-2 border-dashed transition-colors cursor-grab active:cursor-grabbing focus:outline-none focus:ring-2 focus:ring-amber-300 ${
-                  draggingTarget === 'text' || resizingSide !== null
-                    ? 'border-amber-300 bg-stone-950/35'
-                    : 'border-white/40 hover:border-amber-300/80'
+                className={`absolute z-20 rounded-xl border-2 border-dashed transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300 ${
+                  isEditingText
+                    ? 'border-amber-300 bg-stone-950/30 select-text'
+                    : draggingTarget === 'text' || resizingSide !== null
+                      ? 'border-amber-300 bg-stone-950/35 cursor-grabbing'
+                      : 'border-white/40 hover:border-amber-300/80 cursor-grab'
                 }`}
               >
-                <div className="absolute -top-7 left-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-950/85 text-[11px] uppercase tracking-wider text-amber-200 whitespace-nowrap pointer-events-none">
-                  <GripVertical className="w-3.5 h-3.5" />
-                  Slide Text ({Math.round(activeTextPos.x)}%,{' '}
-                  {Math.round(activeTextPos.y)}%) · W{' '}
-                  {Math.round(activeTextWidth)}%
+                {/* Floating Header Handle + Edit Icon */}
+                <div className="absolute -top-9 left-0 flex items-center gap-1.5 whitespace-nowrap">
+                  <div
+                    onPointerDown={(e) =>
+                      handleDragStart(
+                        'text',
+                        e,
+                        e.currentTarget.parentElement?.parentElement,
+                      )
+                    }
+                    onPointerMove={handleDragMove}
+                    onPointerUp={handleDragEnd}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-stone-950/90 text-[12px] uppercase tracking-wider text-amber-200 cursor-grab active:cursor-grabbing shadow-md"
+                  >
+                    <GripVertical className="w-3.5 h-3.5" />
+                    Slide Text ({Math.round(activeTextPos.x)}%,{' '}
+                    {Math.round(activeTextPos.y)}%) · W{' '}
+                    {Math.round(activeTextWidth)}%
+                  </div>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-label="Edit slide text"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      openTextEditor()
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[12px] font-semibold shadow-md transition cursor-pointer ${
+                      isEditingText
+                        ? 'bg-amber-400 text-stone-950'
+                        : 'bg-white text-stone-900 hover:bg-amber-200'
+                    }`}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    {isEditingText ? 'Editing' : 'Edit'}
+                  </button>
                 </div>
 
                 {/* Left Width Resize Handle */}
@@ -953,12 +1311,44 @@ export function HeroCarouselEditor({
                   <span className="w-1.5 h-7 rounded-full bg-amber-300 border border-stone-900 shadow-sm" />
                 </div>
 
-                <div className="pointer-events-none text-[#FAF8F4]">
-                  <HeroRichTextContent
-                    html={activeSlide.contentHtml}
-                    className="drop-shadow-xs"
+                {/* Direct On-Canvas Text Surface */}
+                {isEditingText ? (
+                  <div
+                    key={activeSlide.id}
+                    ref={textEditorRef}
+                    contentEditable={!disabled}
+                    suppressContentEditableWarning
+                    role="textbox"
+                    aria-multiline="true"
+                    aria-label="Hero slide text editor"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onInput={emitInlineTextHtml}
+                    onBlur={() => {
+                      saveCurrentSelection()
+                      emitInlineTextHtml()
+                    }}
+                    onMouseUp={saveCurrentSelection}
+                    onKeyUp={saveCurrentSelection}
+                    className="min-h-[56px] px-2 py-1 text-[#FAF8F4] drop-shadow-xs leading-tight outline-none cursor-text [&_p]:mb-2 [&_p:last-child]:mb-0 [&_div]:mb-2 [&_div:last-child]:mb-0"
                   />
-                </div>
+                ) : hasTextContent ? (
+                  <div
+                    onDoubleClick={(e) => {
+                      e.stopPropagation()
+                      openTextEditor()
+                    }}
+                    className="px-2 py-1 text-[#FAF8F4] pointer-events-none"
+                  >
+                    <HeroRichTextContent
+                      html={activeSlide.contentHtml}
+                      className="drop-shadow-xs"
+                    />
+                  </div>
+                ) : (
+                  <div className="px-4 py-3 text-center text-base text-white/75 italic pointer-events-none">
+                    Click Edit to type hero headline or subtitle...
+                  </div>
+                )}
               </div>
             )}
 
@@ -969,45 +1359,69 @@ export function HeroCarouselEditor({
                 tabIndex={disabled ? -1 : 0}
                 aria-label="Draggable Explore Rooms button"
                 style={centerAnchorStyle(activeCtaPos)}
+                onClick={(e) => e.stopPropagation()}
                 onPointerDown={(e) => handleDragStart('cta', e)}
                 onPointerMove={handleDragMove}
                 onPointerUp={handleDragEnd}
                 onKeyDown={(e) => handleNudgeTarget('cta', e)}
                 className={`absolute z-20 rounded-full border-2 border-dashed cursor-grab active:cursor-grabbing focus:outline-none focus:ring-2 focus:ring-amber-300 ${
-                  draggingTarget === 'cta'
+                  selectedElement === 'cta' || draggingTarget === 'cta'
                     ? 'border-amber-300 bg-stone-950/40'
                     : 'border-white/40 hover:border-amber-300/80'
                 }`}
               >
-                <div className="absolute -top-7 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-950/85 text-[11px] uppercase tracking-wider text-amber-200 whitespace-nowrap pointer-events-none">
-                  <GripVertical className="w-3.5 h-3.5" />
-                  CTA ({Math.round(activeCtaPos.x)}%,{' '}
-                  {Math.round(activeCtaPos.y)}%)
+                <div className="absolute -top-9 left-1/2 -translate-x-1/2 flex items-center gap-1.5 whitespace-nowrap">
+                  <div className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-stone-950/90 text-[12px] uppercase tracking-wider text-amber-200 pointer-events-none shadow-md">
+                    <GripVertical className="w-3.5 h-3.5" />
+                    CTA ({Math.round(activeCtaPos.x)}%,{' '}
+                    {Math.round(activeCtaPos.y)}%)
+                  </div>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-label="Edit Explore Rooms button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setSelectedElement('cta')
+                    }}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[12px] font-semibold shadow-md transition cursor-pointer ${
+                      selectedElement === 'cta'
+                        ? 'bg-amber-400 text-stone-950'
+                        : 'bg-white text-stone-900 hover:bg-amber-200'
+                    }`}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Edit
+                  </button>
                 </div>
                 <div
-                  className={`inline-flex items-center rounded-full bg-[#FAF8F4] text-stone-900 uppercase tracking-[0.18em] font-semibold shadow-lg whitespace-nowrap pointer-events-none ${
+                  className={`inline-flex items-center rounded-full uppercase tracking-[0.18em] font-semibold shadow-lg whitespace-nowrap pointer-events-none ${
+                    ctaLabel.trim()
+                      ? 'bg-[#FAF8F4] text-stone-900'
+                      : 'bg-[#FAF8F4]/75 text-stone-500 italic'
+                  } ${
                     isMobilePreview
                       ? 'gap-2 px-5 py-2.5 text-[11px]'
                       : 'gap-2.5 px-6 py-3 text-xs'
                   }`}
                 >
-                  {ctaLabel}
+                  {ctaLabel.trim() || 'Set Button Label...'}
                   <ArrowRight
-                    className={
-                      isMobilePreview ? 'w-3.5 h-3.5' : 'w-4 h-4'
-                    }
+                    className={isMobilePreview ? 'w-3.5 h-3.5' : 'w-4 h-4'}
                   />
                 </div>
               </div>
             )}
 
-            {/* Draggable Check-in / Check-out Bar Overlay (2×2 on mobile, 4-col on desktop) */}
+            {/* Draggable Check-in / Check-out Bar Overlay */}
             {config.showBookingBar && (
               <div
                 role="group"
                 tabIndex={disabled ? -1 : 0}
                 aria-label="Draggable check-in and check-out section"
                 style={centerAnchorStyle(activeBookingPos)}
+                onClick={(e) => e.stopPropagation()}
                 onPointerDown={(e) => handleDragStart('bookingBar', e)}
                 onPointerMove={handleDragMove}
                 onPointerUp={handleDragEnd}
@@ -1015,16 +1429,38 @@ export function HeroCarouselEditor({
                 className={`absolute z-10 ${
                   isMobilePreview ? 'w-[92%]' : 'w-[88%] max-w-5xl'
                 } rounded-2xl border-2 border-dashed cursor-grab active:cursor-grabbing focus:outline-none focus:ring-2 focus:ring-amber-300 ${
+                  selectedElement === 'bookingBar' ||
                   draggingTarget === 'bookingBar'
                     ? 'border-amber-400'
                     : 'border-white/40 hover:border-amber-300/80'
                 }`}
               >
-                <div className="absolute -top-7 left-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-950/85 text-[11px] uppercase tracking-wider text-amber-200 whitespace-nowrap pointer-events-none">
-                  <GripVertical className="w-3.5 h-3.5" />
-                  Booking Bar ({Math.round(activeBookingPos.x)}%,{' '}
-                  {Math.round(activeBookingPos.y)}%)
+                <div className="absolute -top-9 left-0 flex items-center gap-1.5 whitespace-nowrap">
+                  <div className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-stone-950/90 text-[12px] uppercase tracking-wider text-amber-200 pointer-events-none shadow-md">
+                    <GripVertical className="w-3.5 h-3.5" />
+                    Booking Bar ({Math.round(activeBookingPos.x)}%,{' '}
+                    {Math.round(activeBookingPos.y)}%)
+                  </div>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-label="Edit check-in and check-out bar"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setSelectedElement('bookingBar')
+                    }}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[12px] font-semibold shadow-md transition cursor-pointer ${
+                      selectedElement === 'bookingBar'
+                        ? 'bg-amber-400 text-stone-950'
+                        : 'bg-white text-stone-900 hover:bg-amber-200'
+                    }`}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Edit
+                  </button>
                 </div>
+
                 <div
                   className={`bg-[#FAF8F4]/95 backdrop-blur-md rounded-2xl shadow-2xl border border-stone-200/60 grid items-end pointer-events-none ${
                     isMobilePreview
@@ -1041,9 +1477,7 @@ export function HeroCarouselEditor({
                       }`}
                     >
                       <Calendar
-                        className={
-                          isMobilePreview ? 'w-3 h-3' : 'w-3.5 h-3.5'
-                        }
+                        className={isMobilePreview ? 'w-3 h-3' : 'w-3.5 h-3.5'}
                       />
                       Check-in
                     </div>
@@ -1066,9 +1500,7 @@ export function HeroCarouselEditor({
                       }`}
                     >
                       <Calendar
-                        className={
-                          isMobilePreview ? 'w-3 h-3' : 'w-3.5 h-3.5'
-                        }
+                        className={isMobilePreview ? 'w-3 h-3' : 'w-3.5 h-3.5'}
                       />
                       Check-out
                     </div>
@@ -1091,9 +1523,7 @@ export function HeroCarouselEditor({
                       }`}
                     >
                       <Users
-                        className={
-                          isMobilePreview ? 'w-3 h-3' : 'w-3.5 h-3.5'
-                        }
+                        className={isMobilePreview ? 'w-3 h-3' : 'w-3.5 h-3.5'}
                       />
                       Guests
                     </div>
@@ -1121,17 +1551,51 @@ export function HeroCarouselEditor({
             )}
           </div>
 
-          {/* Preview slide switcher arrows (unscaled so buttons stay comfortable to click) */}
+          {/* Unscaled Top-Left Floating Edit Background Trigger */}
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label="Edit slide background"
+            onClick={(e) => {
+              e.stopPropagation()
+              setSelectedElement((prev) =>
+                prev === 'background' ? null : 'background',
+              )
+            }}
+            className={`absolute top-2.5 left-2.5 z-30 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold shadow-lg backdrop-blur-md border transition cursor-pointer disabled:opacity-50 ${
+              selectedElement === 'background'
+                ? 'bg-amber-400 text-stone-950 border-amber-300'
+                : 'bg-stone-950/75 text-white border-white/20 hover:bg-stone-950/90'
+            }`}
+          >
+            {isUploadingActive ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <ImageIcon className="w-3.5 h-3.5" />
+            )}
+            <Pencil className="w-3 h-3" />
+            <span>
+              {isUploadingActive ? 'Uploading...' : 'Edit Background'}
+            </span>
+            {bgBadgeSummary && (
+              <span className="px-1.5 py-0.5 rounded-md bg-black/20 text-[10px]">
+                {bgBadgeSummary}
+              </span>
+            )}
+          </button>
+
+          {/* Unscaled Preview Slide Switcher Arrows */}
           {config.slides.length > 1 && (
             <>
               <button
                 type="button"
                 aria-label="Preview previous slide"
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation()
                   const prevIdx =
                     (activeSlideIndex - 1 + config.slides.length) %
                     config.slides.length
-                  setSelectedSlideId(config.slides[prevIdx].id)
+                  selectSlide(config.slides[prevIdx].id)
                 }}
                 className="absolute left-2.5 top-1/2 -translate-y-1/2 z-30 p-1.5 rounded-full bg-stone-950/60 text-white hover:bg-stone-950/85 cursor-pointer"
               >
@@ -1140,9 +1604,10 @@ export function HeroCarouselEditor({
               <button
                 type="button"
                 aria-label="Preview next slide"
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation()
                   const nextIdx = (activeSlideIndex + 1) % config.slides.length
-                  setSelectedSlideId(config.slides[nextIdx].id)
+                  selectSlide(config.slides[nextIdx].id)
                 }}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 z-30 p-1.5 rounded-full bg-stone-950/60 text-white hover:bg-stone-950/85 cursor-pointer"
               >
@@ -1153,13 +1618,9 @@ export function HeroCarouselEditor({
         </div>
       </div>
 
-      {/* 2. Visibility Controls & Shared Hero Settings */}
-      <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 space-y-4">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-          Visibility &amp; Shared Carousel Controls
-        </h3>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+      {/* 5. Compact Visibility & Carousel Controls Strip (easy way to unhide elements & set autoplay) */}
+      <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={disabled}
@@ -1167,18 +1628,18 @@ export function HeroCarouselEditor({
             onClick={() =>
               updateSlide(activeSlide.id, { showText: !activeSlide.showText })
             }
-            className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
               activeSlide.showText
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-stone-200 bg-white text-stone-500'
+                : 'border-stone-200 bg-white text-stone-500 hover:bg-stone-100'
             }`}
           >
-            <span>Slide {activeSlideIndex + 1} Text</span>
             {activeSlide.showText ? (
               <Eye className="w-3.5 h-3.5" />
             ) : (
               <EyeOff className="w-3.5 h-3.5" />
             )}
+            Slide {activeSlideIndex + 1} Text
           </button>
 
           <button
@@ -1188,18 +1649,18 @@ export function HeroCarouselEditor({
             onClick={() =>
               onChange((prev) => ({ ...prev, showCta: !prev.showCta }))
             }
-            className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
               config.showCta
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-stone-200 bg-white text-stone-500'
+                : 'border-stone-200 bg-white text-stone-500 hover:bg-stone-100'
             }`}
           >
-            <span>Explore Rooms Button</span>
             {config.showCta ? (
               <Eye className="w-3.5 h-3.5" />
             ) : (
               <EyeOff className="w-3.5 h-3.5" />
             )}
+            Explore Rooms Button
           </button>
 
           <button
@@ -1212,263 +1673,54 @@ export function HeroCarouselEditor({
                 showBookingBar: !prev.showBookingBar,
               }))
             }
-            className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
               config.showBookingBar
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-stone-200 bg-white text-stone-500'
+                : 'border-stone-200 bg-white text-stone-500 hover:bg-stone-100'
             }`}
           >
-            <span>Check-in / Check-out Bar</span>
             {config.showBookingBar ? (
               <Eye className="w-3.5 h-3.5" />
             ) : (
               <EyeOff className="w-3.5 h-3.5" />
             )}
+            Check-in / Check-out Bar
           </button>
         </div>
 
-        {/* Shared CTA Label/Link + Autoplay Settings */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-stone-200/70">
-          <div>
-            <label
-              htmlFor="hero-cta-label"
-              className="block text-[11px] font-semibold text-stone-600 mb-1"
-            >
-              Explore Button Label
-            </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-stone-200 bg-white text-xs text-stone-700 cursor-pointer">
             <input
-              id="hero-cta-label"
-              type="text"
-              value={ctaLabel}
-              onChange={(e) => onCtaLabelChange(e.target.value)}
-              placeholder="Explore Rooms"
-              className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="hero-cta-href"
-              className="block text-[11px] font-semibold text-stone-600 mb-1"
-            >
-              Explore Button Link
-            </label>
-            <input
-              id="hero-cta-href"
-              type="text"
-              value={ctaHref}
-              onChange={(e) => onCtaHrefChange(e.target.value)}
-              placeholder="/rooms"
-              className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="hero-autoplay"
-              className="block text-[11px] font-semibold text-stone-600 mb-1"
-            >
-              Carousel Autoplay
-            </label>
-            <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs text-stone-700 cursor-pointer">
-              <input
-                id="hero-autoplay"
-                type="checkbox"
-                checked={config.autoplay}
-                onChange={(e) =>
-                  onChange((prev) => ({ ...prev, autoplay: e.target.checked }))
-                }
-                className="rounded border-stone-300"
-              />
-              <span>Auto-rotate slides</span>
-            </label>
-          </div>
-          <div>
-            <label
-              htmlFor="hero-interval"
-              className="block text-[11px] font-semibold text-stone-600 mb-1"
-            >
-              Slide Speed
-            </label>
-            <select
-              id="hero-interval"
-              value={config.intervalMs}
+              id="hero-autoplay"
+              type="checkbox"
+              disabled={disabled}
+              checked={config.autoplay}
               onChange={(e) =>
-                onChange((prev) => ({
-                  ...prev,
-                  intervalMs: Number(e.target.value),
-                }))
+                onChange((prev) => ({ ...prev, autoplay: e.target.checked }))
               }
-              className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs text-stone-900 focus:outline-none"
-            >
-              <option value={4000}>4 seconds</option>
-              <option value={6000}>6 seconds</option>
-              <option value={8000}>8 seconds</option>
-              <option value={10000}>10 seconds</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Carousel Slides Manager & Active Slide Editor */}
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {config.slides.map((slide, idx) => {
-              const isSelected = slide.id === activeSlide.id
-              return (
-                <button
-                  key={slide.id}
-                  type="button"
-                  onClick={() => setSelectedSlideId(slide.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                    isSelected
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-                  }`}
-                >
-                  Slide {idx + 1}
-                </button>
-              )
-            })}
-          </div>
-
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={handleAddSlide}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Add Slide
-          </button>
-        </div>
-
-        {/* Active Slide Settings Card */}
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 space-y-4">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-stone-100">
-            <span className="text-sm font-semibold text-stone-900">
-              Slide {activeSlideIndex + 1} Settings
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={disabled || activeSlideIndex === 0}
-                onClick={() => handleMoveSlide(activeSlide.id, -1)}
-                aria-label="Move slide left"
-                className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-600 disabled:opacity-30 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                disabled={
-                  disabled || activeSlideIndex === config.slides.length - 1
-                }
-                onClick={() => handleMoveSlide(activeSlide.id, 1)}
-                aria-label="Move slide right"
-                className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-600 disabled:opacity-30 cursor-pointer"
-              >
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                disabled={
-                  disabled || config.slides.length <= 1 || isUploadingActive
-                }
-                onClick={() => handleRemoveSlide(activeSlide.id)}
-                aria-label="Delete slide"
-                className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 disabled:opacity-30 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Slide Background Photo */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span className="block text-[11px] font-semibold text-stone-600">
-                  Slide Background Photo
-                </span>
-                <p className="text-[11px] text-stone-500">
-                  Recommended:{' '}
-                  <strong className="font-semibold text-stone-700">
-                    2560 × 1440 px (16:9 QHD)
-                  </strong>{' '}
-                  · Min{' '}
-                  <strong className="font-semibold text-stone-700">
-                    1920 × 1080 px
-                  </strong>
-                  . Static photos (JPG, PNG, WebP) are auto-optimized to
-                  high-definition WebP (88% quality, ~250–380 KB) for crisp
-                  large-screen display and fast mobile loading; GIFs and
-                  unconverted files remain in their original format.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-xs font-semibold text-stone-700 cursor-pointer transition">
-                  {isUploadingActive ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <ImagePlus className="w-3.5 h-3.5" />
-                  )}
-                  {isUploadingActive
-                    ? 'Uploading...'
-                    : activeSlide.image
-                      ? 'Replace Photo'
-                      : 'Upload Photo'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    disabled={disabled || isUploadingActive}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      e.target.value = ''
-                      void handleUploadSlideImage(activeSlide.id, file)
-                    }}
-                  />
-                </label>
-                {activeSlide.image && (
-                  <button
-                    type="button"
-                    disabled={disabled || isUploadingActive}
-                    onClick={() => {
-                      bumpSlideImageVersion(activeSlide.id)
-                      updateSlide(activeSlide.id, { image: '' })
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 cursor-pointer"
-                  >
-                    Remove Photo
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <input
-              type="text"
-              inputMode="url"
-              aria-label="Slide background image URL"
-              disabled={disabled || isUploadingActive}
-              value={activeSlide.image}
-              onChange={(e) => {
-                bumpSlideImageVersion(activeSlide.id)
-                updateSlide(activeSlide.id, { image: e.target.value })
-              }}
-              placeholder="https://... or upload an image above"
-              className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/10 disabled:opacity-60"
+              className="rounded border-stone-300"
             />
-          </div>
+            <span>Auto-rotate</span>
+          </label>
 
-          {/* Single Unified Title & Subtitle Rich-Text Editor */}
-          <HeroRichTextEditor
-            key={activeSlide.id}
-            value={activeSlide.contentHtml}
+          <select
+            id="hero-interval"
+            aria-label="Slide Speed"
             disabled={disabled}
-            onChange={(nextHtml) =>
-              updateSlide(activeSlide.id, { contentHtml: nextHtml })
+            value={config.intervalMs}
+            onChange={(e) =>
+              onChange((prev) => ({
+                ...prev,
+                intervalMs: Number(e.target.value),
+              }))
             }
-          />
+            className="px-2.5 py-1.5 rounded-xl border border-stone-200 bg-white text-xs text-stone-900 focus:outline-none"
+          >
+            <option value={4000}>4s / slide</option>
+            <option value={6000}>6s / slide</option>
+            <option value={8000}>8s / slide</option>
+            <option value={10000}>10s / slide</option>
+          </select>
         </div>
       </div>
     </div>

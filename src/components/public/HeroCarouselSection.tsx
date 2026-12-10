@@ -10,7 +10,6 @@ import {
   Users,
 } from 'lucide-react'
 import {
-  DEFAULT_HERO_IMAGE_FOCAL_X,
   DEFAULT_HERO_MOBILE_POSITIONS,
   DEFAULT_HERO_MOBILE_TEXT_SCALE,
   DEFAULT_HERO_MOBILE_TEXT_WIDTH,
@@ -19,6 +18,7 @@ import {
 } from '#/lib/constants/cms'
 import { hasVisibleRichText } from '#/lib/hero-rich-text'
 import { useI18n } from '#/lib/i18n'
+import { HeroSlideBackdrop } from '#/components/common/HeroSlideBackdrop'
 import { HeroRichTextContent } from '#/components/public/HeroRichTextContent'
 import { StayDateRangePicker } from '#/components/public/StayDateRangePicker'
 import type { CmsSectionData, HeroElementPosition } from '#/types'
@@ -149,29 +149,22 @@ export function HeroCarouselSection({
       {/* Background Carousel Slides */}
       {config.slides.map((slide, idx) => {
         const isActive = idx === safeIndex
-        const focalX = slide.mobileImageFocalX ?? DEFAULT_HERO_IMAGE_FOCAL_X
         return (
           <div
             key={slide.id}
             aria-hidden={!isActive}
-            className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+            className={`absolute inset-0 overflow-hidden transition-opacity duration-700 ease-out ${
               isActive ? 'opacity-100 z-0' : 'opacity-0 pointer-events-none z-0'
             }`}
           >
-            {slide.image ? (
-              <img
-                src={slide.image}
-                alt={`Hero slide ${idx + 1}`}
-                fetchPriority={idx === 0 ? 'high' : 'auto'}
-                loading={idx === 0 ? 'eager' : 'lazy'}
-                decoding="async"
-                sizes="100vw"
-                style={{ '--m-focal-x': `${focalX}%` } as CSSProperties}
-                className="w-full h-full object-cover object-[var(--m-focal-x)_50%] md:object-center opacity-80"
-              />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-stone-800 via-stone-900 to-amber-950/80" />
-            )}
+            <HeroSlideBackdrop
+              slide={slide}
+              alt={`Hero slide ${idx + 1}`}
+              viewport="responsive"
+              fetchPriority={idx === 0 ? 'high' : 'auto'}
+              loading={idx === 0 ? 'eager' : 'lazy'}
+              sizes="100vw"
+            />
           </div>
         )
       })}

@@ -57,10 +57,16 @@ describe('HeroCarouselSection', () => {
                 '<p><span style="font-size: 48px; font-weight: bold">Slide One Title</span></p>',
               showText: true,
               textPosition: { x: 10, y: 30 },
+              imageZoom: 1.2,
+              imageFocalX: 45,
+              imageFocalY: 55,
               mobileTextPosition: { x: 48, y: 24 },
               mobileTextWidth: 84,
               mobileTextScale: 0.6,
+              mobileImageFit: 'contain',
+              mobileImageZoom: 0.95,
               mobileImageFocalX: 35,
+              mobileImageFocalY: 40,
             },
             {
               id: 's2',
@@ -90,6 +96,11 @@ describe('HeroCarouselSection', () => {
     expect(textContainer?.getAttribute('style')).toContain('--mscale: 0.6')
     const slide1Img = screen.getByAltText('Hero slide 1')
     expect(slide1Img.getAttribute('style')).toContain('--m-focal-x: 35%')
+    expect(slide1Img.getAttribute('style')).toContain('--m-focal-y: 40%')
+    expect(slide1Img.getAttribute('style')).toContain('--m-zoom: 0.95')
+    expect(slide1Img.getAttribute('style')).toContain('--d-zoom: 1.2')
+    expect(slide1Img.className).toContain('object-contain')
+    expect(slide1Img.className).toContain('md:object-cover')
     expect(screen.getAllByRole('link', { name: /Explore Rooms/i })).toHaveLength(
       1,
     )
