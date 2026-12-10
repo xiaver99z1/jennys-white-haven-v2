@@ -37,12 +37,13 @@ async function requireRoleManagerSession() {
   )
   const rbac = await resolveRoleRbac(session.user.role)
   if (
-    !hasRbacCapability(rbac, 'manage:roles') &&
+    !rbac ||
+    !hasRbacCapability(rbac, 'manage:roles') ||
     !canViewResource(rbac, 'page.roles')
   ) {
     throw new Error('Unauthorized: Role management access required.')
   }
-  return session
+  return { session, rbac }
 }
 
 async function buildRoleManagementData(): Promise<RoleManagementData> {
@@ -179,7 +180,23 @@ export const saveRoleResourceAccessHandler = createServerOnlyFn(
   }: {
     data: SaveRoleAccessInput
   }): Promise<RoleManagementData> => {
-    const session = await requireRoleManagerSession()
+    const { session, rbac } = await requireRoleManagerSession()
+    const canEditResources = canViewResource(
+      rbac,
+      'section.roles.resource_matrix',
+    )
+    const canEditCapabilities = canViewResource(
+      rbac,
+      'section.roles.capabilities',
+    )
+    const canEditDirectory = canViewResource(rbac, 'section.roles.directory')
+
+    if (!canEditResources && !canEditCapabilities) {
+      throw new Error(
+        'Unauthorized: Insufficient role-management section permissions.',
+      )
+    }
+
     await ensureRbacCatalogSynced()
 
     const targetRole = await prisma.roleDefinition.findUnique({
@@ -189,13 +206,15 @@ export const saveRoleResourceAccessHandler = createServerOnlyFn(
       throw new Error('Role not found.')
     }
 
-    const sanitizedPermissions = Array.from(
-      new Set(
-        data.permissions.filter((p): p is Permission =>
-          VALID_PERMISSION_SET.has(p),
-        ),
-      ),
-    )
+    const sanitizedPermissions = canEditCapabilities
+      ? Array.from(
+          new Set(
+            data.permissions.filter((p): p is Permission =>
+              VALID_PERMISSION_SET.has(p),
+            ),
+          ),
+        )
+      : [...targetRole.permissions]
 
     const sanitizedResourceKeys = new Set(
       data.visibleResourceKeys.filter((k) => VALID_RESOURCE_KEY_SET.has(k)),
@@ -211,14 +230,16 @@ export const saveRoleResourceAccessHandler = createServerOnlyFn(
       }
     }
 
-    const cleanName = data.name?.trim()
+    const cleanName = canEditDirectory ? data.name?.trim() : undefined
     if (cleanName !== undefined && cleanName.length < 2) {
       throw new Error('Role display name must be at least 2 characters.')
     }
 
-    const allResources = await prisma.adminResource.findMany({
-      select: { id: true, key: true },
-    })
+    const allResources = canEditResources
+      ? await prisma.adminResource.findMany({
+          select: { id: true, key: true },
+        })
+      : []
 
     await prisma.$transaction(async (tx) => {
       await tx.roleDefinition.update({
@@ -226,31 +247,33 @@ export const saveRoleResourceAccessHandler = createServerOnlyFn(
         data: {
           name: cleanName || targetRole.name,
           description:
-            data.description !== undefined
+            canEditDirectory && data.description !== undefined
               ? data.description?.trim() || null
               : targetRole.description,
           permissions: sanitizedPermissions,
         },
       })
 
-      for (const resource of allResources) {
-        const canView = sanitizedResourceKeys.has(resource.key)
-        await tx.roleResourceAccess.upsert({
-          where: {
-            roleId_resourceId: {
+      if (canEditResources) {
+        for (const resource of allResources) {
+          const canView = sanitizedResourceKeys.has(resource.key)
+          await tx.roleResourceAccess.upsert({
+            where: {
+              roleId_resourceId: {
+                roleId: targetRole.id,
+                resourceId: resource.id,
+              },
+            },
+            create: {
               roleId: targetRole.id,
               resourceId: resource.id,
+              canView,
             },
-          },
-          create: {
-            roleId: targetRole.id,
-            resourceId: resource.id,
-            canView,
-          },
-          update: {
-            canView,
-          },
-        })
+            update: {
+              canView,
+            },
+          })
+        }
       }
     })
 
@@ -282,7 +305,12 @@ export const createCustomRoleHandler = createServerOnlyFn(
   }: {
     data: CreateCustomRoleInput
   }): Promise<{ data: RoleManagementData; createdRoleKey: string }> => {
-    const session = await requireRoleManagerSession()
+    const { session, rbac } = await requireRoleManagerSession()
+    if (!canViewResource(rbac, 'section.roles.directory')) {
+      throw new Error(
+        'Unauthorized: Role directory access required to create roles.',
+      )
+    }
     await ensureRbacCatalogSynced()
 
     const cleanName = data.name.trim()
@@ -379,34 +407,46 @@ export function validateRoleIdInput(data: RoleIdInput) {
 
 export const deleteCustomRoleHandler = createServerOnlyFn(
   async ({ data }: { data: RoleIdInput }): Promise<RoleManagementData> => {
-    const session = await requireRoleManagerSession()
-
-    const role = await prisma.roleDefinition.findUnique({
-      where: { id: data.roleId },
-    })
-    if (!role) {
-      throw new Error('Role not found.')
-    }
-    if (role.isSystem) {
-      throw new Error('System roles cannot be deleted.')
-    }
-
-    const assignedUsers = await prisma.user.count({
-      where: { role: { equals: role.key, mode: 'insensitive' } },
-    })
-    if (assignedUsers > 0) {
+    const { session, rbac } = await requireRoleManagerSession()
+    if (!canViewResource(rbac, 'section.roles.directory')) {
       throw new Error(
-        `Cannot delete "${role.name}" while ${assignedUsers} user(s) are assigned to it.`,
+        'Unauthorized: Role directory access required to delete roles.',
       )
     }
 
-    await prisma.roleDefinition.delete({ where: { id: role.id } })
+    const deletedRole = await prisma.$transaction(
+      async (tx) => {
+        const role = await tx.roleDefinition.findUnique({
+          where: { id: data.roleId },
+        })
+        if (!role) {
+          throw new Error('Role not found.')
+        }
+        if (role.isSystem) {
+          throw new Error('System roles cannot be deleted.')
+        }
+
+        const assignedUsers = await tx.user.count({
+          where: { role: { equals: role.key, mode: 'insensitive' } },
+        })
+        if (assignedUsers > 0) {
+          throw new Error(
+            `Cannot delete "${role.name}" while ${assignedUsers} user(s) are assigned to it.`,
+          )
+        }
+
+        await tx.roleDefinition.delete({ where: { id: role.id } })
+        return role
+      },
+      { isolationLevel: 'Serializable' },
+    )
+
     clearRbacCache()
 
     await logActivity({
       userId: session.user.id,
       action: 'ROLE_DELETED',
-      description: `Deleted custom role "${role.name}" (${role.key})`,
+      description: `Deleted custom role "${deletedRole.name}" (${deletedRole.key})`,
       ipAddress: session.session.ipAddress ?? null,
       userAgent: session.session.userAgent ?? null,
     })
@@ -421,7 +461,15 @@ export const deleteCustomRole = createServerFn({ method: 'POST' })
 
 export const resetSystemRoleDefaultsHandler = createServerOnlyFn(
   async ({ data }: { data: RoleIdInput }): Promise<RoleManagementData> => {
-    const session = await requireRoleManagerSession()
+    const { session, rbac } = await requireRoleManagerSession()
+    if (
+      !canViewResource(rbac, 'section.roles.resource_matrix') ||
+      !canViewResource(rbac, 'section.roles.capabilities')
+    ) {
+      throw new Error(
+        'Unauthorized: Both resource matrix and capabilities access are required to reset defaults.',
+      )
+    }
     await ensureRbacCatalogSynced()
 
     const role = await prisma.roleDefinition.findUnique({

@@ -2,8 +2,9 @@ import { createServerFn } from '@tanstack/react-start'
 import { prisma } from '#/lib/prisma'
 import { logActivity } from '#/lib/logger'
 import { authSession } from '#/lib/auth-helpers'
-import { hasPermission } from '#/lib/permissions'
+import { canViewResource, hasRbacCapability } from '#/lib/constants/rbac'
 import { requirePermission } from '#/lib/require-permission'
+import { resolveRoleRbac } from '#/server/rbac'
 import { createNotification } from '#/server/notification-actions'
 
 // Camotes Island, Cebu runs on Philippine Standard Time (UTC+8, no DST).
@@ -58,7 +59,11 @@ type RoomCountKey = 'available' | 'occupied' | 'cleaning' | 'maintenance'
 // --- 1. DASHBOARD STATS ---
 export async function getDashboardStatsHandler() {
   const user = await requirePermission('view:bookings')
-  const canUpdateBookings = hasPermission(user, 'update:bookings')
+  const rbac = await resolveRoleRbac(user.role)
+  if (!canViewResource(rbac, 'page.dashboard')) {
+    throw new Error('Unauthorized: Dashboard access denied.')
+  }
+  const canUpdateBookings = hasRbacCapability(rbac, 'update:bookings')
 
   const { start, end, monthStart, monthEnd } = getResortDayRange()
   const include = { room: true, guest: true } as const

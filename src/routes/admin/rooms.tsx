@@ -5,7 +5,11 @@ import { RoomsList } from '#/components/admin/rooms/RoomsList'
 
 export const Route = createFileRoute('/admin/rooms')({
   beforeLoad: ({ context }) => {
-    const deniedTo = resolveDeniedRedirectPath(context.rbac, 'page.rooms')
+    const deniedTo = resolveDeniedRedirectPath(
+      context.rbac,
+      'page.rooms',
+      'view:rooms',
+    )
     if (deniedTo) throw redirect({ to: deniedTo })
   },
   loader: async () => {

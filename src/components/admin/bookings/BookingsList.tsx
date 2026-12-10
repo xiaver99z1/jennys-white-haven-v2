@@ -232,9 +232,11 @@ export function BookingsList({
         <BookingCalendar
           bookings={initialBookings}
           rooms={rooms}
-          blockedDates={blockedDates}
+          blockedDates={showBlockedDates ? blockedDates : []}
           onSelectBooking={(booking) => setEditingBooking(booking)}
-          onManageBlockedDates={() => setIsBlockedDatesOpen(true)}
+          onManageBlockedDates={
+            showBlockedDates ? () => setIsBlockedDatesOpen(true) : undefined
+          }
         />
       ) : (
         <>
@@ -507,16 +509,18 @@ export function BookingsList({
       />
 
       {/* Blocked Dates Modal */}
-      <BlockedDatesModal
-        isOpen={isBlockedDatesOpen}
-        onClose={() => setIsBlockedDatesOpen(false)}
-        onSuccess={async () => {
-          await router.invalidate()
-        }}
-        rooms={rooms}
-        blockedDates={blockedDates}
-        existingBookings={initialBookings}
-      />
+      {showBlockedDates && (
+        <BlockedDatesModal
+          isOpen={isBlockedDatesOpen}
+          onClose={() => setIsBlockedDatesOpen(false)}
+          onSuccess={async () => {
+            await router.invalidate()
+          }}
+          rooms={rooms}
+          blockedDates={blockedDates}
+          existingBookings={initialBookings}
+        />
+      )}
 
       {/* Edit Booking Modal */}
       <EditBookingModal

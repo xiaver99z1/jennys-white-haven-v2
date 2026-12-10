@@ -63,6 +63,16 @@ export function UsersList({
     setCurrentPage(1)
   }
 
+  const resolveRoleDisplay = (roleKey?: string | null, fallback = 'Unassigned') => {
+    const matched = assignableRoles?.find(
+      (r) => r.key.toLowerCase() === (roleKey ?? '').toLowerCase(),
+    )
+    return {
+      label: matched?.name ?? formatRoleLabel(roleKey, fallback),
+      badgeClass: matched?.badgeClass || getRoleBadgeClass(roleKey),
+    }
+  }
+
   const handleSort = (field: string) => {
     const typedField = field as SortField
     setSortField(typedField)
@@ -192,13 +202,16 @@ export function UsersList({
             </div>
 
             <div className="shrink-0 flex items-center gap-1">
-              <span
-                className={`px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-md border ${getRoleBadgeClass(
-                  user.role,
-                )}`}
-              >
-                {formatRoleLabel(user.role, 'None')}
-              </span>
+              {(() => {
+                const roleBadge = resolveRoleDisplay(user.role, 'None')
+                return (
+                  <span
+                    className={`px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-md border ${roleBadge.badgeClass}`}
+                  >
+                    {roleBadge.label}
+                  </span>
+                )
+              })()}
               <UserActionsDropdown
                 user={user}
                 onOpen={handleDropdownOpen}
@@ -246,16 +259,12 @@ export function UsersList({
             }))),
       ],
       renderCell: (user) => {
-        const matchedRole = assignableRoles?.find(
-          (r) => r.key.toLowerCase() === (user.role ?? '').toLowerCase(),
-        )
+        const roleBadge = resolveRoleDisplay(user.role, 'Unassigned')
         return (
           <span
-            className={`inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-md border ${
-              matchedRole?.badgeClass || getRoleBadgeClass(user.role)
-            }`}
+            className={`inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-md border ${roleBadge.badgeClass}`}
           >
-            {matchedRole?.name ?? formatRoleLabel(user.role, 'Unassigned')}
+            {roleBadge.label}
           </span>
         )
       },

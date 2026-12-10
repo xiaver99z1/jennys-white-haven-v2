@@ -9,7 +9,11 @@ interface AdminChatSearch {
 
 export const Route = createFileRoute('/admin/chat')({
   beforeLoad: ({ context }) => {
-    const deniedTo = resolveDeniedRedirectPath(context.rbac, 'page.chat')
+    const deniedTo = resolveDeniedRedirectPath(
+      context.rbac,
+      'page.chat',
+      'manage:chat',
+    )
     if (deniedTo) throw redirect({ to: deniedTo })
   },
   validateSearch: (search: Record<string, unknown>): AdminChatSearch => ({

@@ -666,12 +666,18 @@ export type AdminRoutePath =
   | '/admin/profile'
 
 /**
- * Returns the first allowed Reports sub-route for a role, or null if none.
+ * Returns the first allowed Reports sub-route for a role (requiring both page/section access and `view:reports`), or null if none.
  */
 export function getFirstAllowedReportRoute(
   rbac: RoleRbacSnapshot | null | undefined,
 ): AdminRoutePath | null {
-  if (!rbac || !canViewResource(rbac, 'page.reports')) return null
+  if (
+    !rbac ||
+    !hasRbacCapability(rbac, 'view:reports') ||
+    !canViewResource(rbac, 'page.reports')
+  ) {
+    return null
+  }
   const match = REPORT_SECTION_ROUTES.find((item) =>
     canViewResource(rbac, item.key),
   )
@@ -679,29 +685,72 @@ export function getFirstAllowedReportRoute(
 }
 
 /**
- * Resolves the highest-priority landing route for a role inside `/admin`.
- * Ensures restricted roles (like `cms_only`) land directly on their allowed workspace.
+ * Resolves the highest-priority landing route for a role inside `/admin`,
+ * verifying BOTH page access AND the loader's required capability so redirects never loop.
  */
 export function getFirstAllowedAdminRoute(
   rbac: RoleRbacSnapshot | null | undefined,
 ): AdminRoutePath {
-  if (!rbac) return '/admin/login'
+  if (!rbac) return '/admin/profile'
 
-  const candidateRoutes: Array<{ pageKey: string; path: AdminRoutePath }> = [
-    { pageKey: 'page.dashboard', path: '/admin' },
-    { pageKey: 'page.bookings', path: '/admin/bookings' },
-    { pageKey: 'page.rooms', path: '/admin/rooms' },
-    { pageKey: 'page.guests', path: '/admin/guests' },
-    { pageKey: 'page.chat', path: '/admin/chat' },
-    { pageKey: 'page.settings', path: '/admin/settings' },
-    { pageKey: 'page.reviews', path: '/admin/reviews' },
-    { pageKey: 'page.users', path: '/admin/users' },
-    { pageKey: 'page.roles', path: '/admin/roles' },
+  const candidateRoutes: Array<{
+    pageKey: string
+    path: AdminRoutePath
+    requiredCapability?: Permission
+  }> = [
+    {
+      pageKey: 'page.dashboard',
+      path: '/admin',
+      requiredCapability: 'view:bookings',
+    },
+    {
+      pageKey: 'page.bookings',
+      path: '/admin/bookings',
+      requiredCapability: 'view:bookings',
+    },
+    {
+      pageKey: 'page.rooms',
+      path: '/admin/rooms',
+      requiredCapability: 'view:rooms',
+    },
+    {
+      pageKey: 'page.guests',
+      path: '/admin/guests',
+      requiredCapability: 'view:guests',
+    },
+    {
+      pageKey: 'page.chat',
+      path: '/admin/chat',
+      requiredCapability: 'manage:chat',
+    },
+    {
+      pageKey: 'page.settings',
+      path: '/admin/settings',
+      requiredCapability: 'manage:cms',
+    },
+    {
+      pageKey: 'page.reviews',
+      path: '/admin/reviews',
+      requiredCapability: 'manage:cms',
+    },
+    {
+      pageKey: 'page.users',
+      path: '/admin/users',
+      requiredCapability: 'view:users',
+    },
+    {
+      pageKey: 'page.roles',
+      path: '/admin/roles',
+      requiredCapability: 'manage:roles',
+    },
     { pageKey: 'page.notifications', path: '/admin/notifications' },
   ]
 
   for (const item of candidateRoutes) {
-    if (canViewResource(rbac, item.pageKey)) {
+    const hasCap = item.requiredCapability
+      ? hasRbacCapability(rbac, item.requiredCapability)
+      : true
+    if (canViewResource(rbac, item.pageKey) && hasCap) {
       return item.path
     }
   }
@@ -721,7 +770,7 @@ export function resolveDeniedRedirectPath(
   requiredResourceKey: string,
   requiredCapability?: Permission,
 ): AdminRoutePath | null {
-  if (!rbac) return '/admin/login'
+  if (!rbac) return '/admin/profile'
 
   const hasResource = canViewResource(rbac, requiredResourceKey)
   const hasCap = requiredCapability

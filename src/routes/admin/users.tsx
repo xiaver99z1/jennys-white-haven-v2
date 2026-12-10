@@ -18,27 +18,32 @@ const getUsersPageData = createServerFn({ method: 'GET' }).handler(async () => {
 
   if (
     !session?.user ||
-    (!hasRbacCapability(rbac, 'view:users') &&
-      !canViewResource(rbac, 'page.users'))
+    !rbac ||
+    !hasRbacCapability(rbac, 'view:users') ||
+    !canViewResource(rbac, 'page.users')
   ) {
     throw new Error('Unauthorized')
   }
 
+  const canReadDirectory = canViewResource(rbac, 'section.users.directory')
+
   const [users, assignableRoles] = await Promise.all([
-    prisma.user.findMany({
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        emailVerified: true,
-        image: true,
-        role: true,
-        banned: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    }),
+    canReadDirectory
+      ? prisma.user.findMany({
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            emailVerified: true,
+            image: true,
+            role: true,
+            banned: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+          orderBy: { createdAt: 'desc' },
+        })
+      : Promise.resolve([]),
     getAssignableRolesHandler(),
   ])
 

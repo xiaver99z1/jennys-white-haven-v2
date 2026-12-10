@@ -1,6 +1,8 @@
 import { createServerFn } from '@tanstack/react-start'
 import { prisma } from '#/lib/prisma'
 import { authSession } from '#/lib/auth-helpers'
+import { canViewResource } from '#/lib/constants/rbac'
+import { resolveRoleRbac } from '#/server/rbac'
 import type { NotificationsResponse } from '#/types'
 
 export interface CreateNotificationParams {
@@ -42,12 +44,21 @@ export function validateGetNotifications(data?: GetNotificationsInput) {
   return data ?? {}
 }
 
+async function assertNotificationFeedAccess() {
+  const session = await authSession()
+  const rbac = await resolveRoleRbac(session.user.role)
+  if (!canViewResource(rbac, 'section.notifications.feed')) {
+    throw new Error('Unauthorized: Notifications feed access denied.')
+  }
+  return session
+}
+
 export async function getNotificationsHandler({
   data,
 }: {
   data?: GetNotificationsInput
 }): Promise<NotificationsResponse> {
-  await authSession()
+  await assertNotificationFeedAccess()
 
   const filter = data?.filter ?? 'all'
   const limit = data?.limit ?? 50
@@ -83,7 +94,7 @@ export async function markNotificationReadHandler({
 }: {
   data: { id: string }
 }) {
-  await authSession()
+  await assertNotificationFeedAccess()
 
   await prisma.notification.update({
     where: { id: data.id },
@@ -101,7 +112,7 @@ export const markNotificationRead = createServerFn({ method: 'POST' })
   .handler(markNotificationReadHandler)
 
 export async function markAllNotificationsReadHandler() {
-  await authSession()
+  await assertNotificationFeedAccess()
 
   await prisma.notification.updateMany({
     where: { isRead: false },

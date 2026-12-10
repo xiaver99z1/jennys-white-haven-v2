@@ -109,18 +109,30 @@ export const createAdminUserHandler = createServerOnlyFn(
     const { rawToken, tokenHash } = generateActivationToken()
     const tokenExpires = new Date(now.getTime() + STAFF_INVITE_TOKEN_TTL_MS)
 
-    await prisma.user.update({
-      where: { id: newUser.user.id },
-      data: {
-        ...(betterAuthCreateRole !== normalizedRole
-          ? { role: normalizedRole }
-          : {}),
-        activationToken: tokenHash,
-        activationTokenExpires: tokenExpires,
-        activationEmailCount: 1,
-        lastActivationEmailSentAt: now,
-      },
-    })
+    try {
+      await prisma.user.update({
+        where: { id: newUser.user.id },
+        data: {
+          ...(betterAuthCreateRole !== normalizedRole
+            ? { role: normalizedRole }
+            : {}),
+          activationToken: tokenHash,
+          activationTokenExpires: tokenExpires,
+          activationEmailCount: 1,
+          lastActivationEmailSentAt: now,
+        },
+      })
+    } catch (provisionError) {
+      // Never leave behind a temporary default-role account if final role/token provisioning fails
+      await (
+        prisma.user as unknown as {
+          delete?: (args: { where: { id: string } }) => Promise<unknown>
+        }
+      )
+        .delete?.({ where: { id: newUser.user.id } })
+        .catch(() => {})
+      throw provisionError
+    }
 
     await logActivity({
       userId: session.user.id,

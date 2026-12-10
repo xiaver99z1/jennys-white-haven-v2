@@ -345,4 +345,21 @@ describe('review-actions', () => {
       expect.objectContaining({ action: 'REVIEW_DELETED' }),
     )
   })
+
+  it('blocks cms_only role from accessing or moderating reviews when page.reviews is not granted', async () => {
+    mockRequirePermission.mockResolvedValue({
+      id: 'cms-user',
+      role: 'cms_only',
+    })
+
+    await expect(getAdminReviewsHandler()).rejects.toThrow(
+      'Unauthorized: Reviews page access denied.',
+    )
+    await expect(
+      moderateReviewHandler({ data: { id: 'rev-1', status: 'APPROVED' } }),
+    ).rejects.toThrow('Unauthorized: Reviews moderation access denied.')
+    await expect(
+      deleteReviewHandler({ data: { id: 'rev-1' } }),
+    ).rejects.toThrow('Unauthorized: Reviews moderation access denied.')
+  })
 })

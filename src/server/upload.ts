@@ -1,7 +1,8 @@
 import { createServerFn } from '@tanstack/react-start'
 import { prisma } from '#/lib/prisma'
 import { authSession } from '#/lib/auth-helpers'
-import { hasPermission } from '#/lib/permissions'
+import { hasRbacCapability } from '#/lib/constants/rbac'
+import { resolveRoleRbac } from '#/server/rbac'
 import {
   buildObjectKey,
   createR2PresignedDownloadUrl,
@@ -118,7 +119,8 @@ export async function getPrivateMediaUrlHandler({
   data: { objectKey: string }
 }) {
   const session = await authSession()
-  if (!hasPermission(session.user, 'view:bookings')) {
+  const rbac = await resolveRoleRbac(session.user.role)
+  if (!hasRbacCapability(rbac, 'view:bookings')) {
     throw new Error('Unauthorized: Insufficient permissions.')
   }
   const key = extractObjectKey(data.objectKey)
@@ -507,9 +509,10 @@ export async function deleteUploadedMediaHandler({
   data: { keyOrUrl: string }
 }) {
   const session = await authSession()
+  const rbac = await resolveRoleRbac(session.user.role)
   if (
-    !hasPermission(session.user, 'update:rooms') &&
-    !hasPermission(session.user, 'manage:cms')
+    !hasRbacCapability(rbac, 'update:rooms') &&
+    !hasRbacCapability(rbac, 'manage:cms')
   ) {
     throw new Error('Unauthorized: Insufficient permissions.')
   }
@@ -529,9 +532,10 @@ export async function cleanupPendingMediaDeletionsHandler(): Promise<{
   failedCount: number
 }> {
   const session = await authSession()
+  const rbac = await resolveRoleRbac(session.user.role)
   if (
-    !hasPermission(session.user, 'delete:rooms') &&
-    !hasPermission(session.user, 'manage:cms')
+    !hasRbacCapability(rbac, 'delete:rooms') &&
+    !hasRbacCapability(rbac, 'manage:cms')
   ) {
     throw new Error('Unauthorized: Insufficient permissions.')
   }

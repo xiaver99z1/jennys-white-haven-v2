@@ -195,17 +195,17 @@ export function AdminChatInbox({
     setError(null)
     setActiveConversation(null)
     setMessages([])
-    if (!selectedId) {
+    if (!showThreads || !selectedId) {
       loadingThreadRef.current = false
       setLoadingThread(false)
       return
     }
     void loadThread(selectedId)
-  }, [selectedId, loadThread])
+  }, [selectedId, loadThread, showThreads])
 
   // Adaptive polling for new messages while viewing /admin/chat
   useEffect(() => {
-    if (import.meta.env.MODE === 'test') return
+    if (import.meta.env.MODE === 'test' || !showThreads) return
 
     const timer = setInterval(() => {
       if (document.visibilityState === 'hidden') return
@@ -216,7 +216,7 @@ export function AdminChatInbox({
     }, CHAT_OPEN_POLL_INTERVAL_MS)
 
     return () => clearInterval(timer)
-  }, [loadInbox, loadThread])
+  }, [loadInbox, loadThread, showThreads])
 
   useEffect(() => {
     const container = messagesListRef.current
@@ -425,9 +425,13 @@ export function AdminChatInbox({
       )}
 
       {/* 2-Pane Shopify-Style Inbox */}
+      {!showThreads ? (
+        <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center text-xs text-stone-500">
+          Visitor conversation inbox viewing is disabled for your role.
+        </div>
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch min-h-[34rem]">
         {/* Left Pane: Thread List */}
-        {showThreads && (
         <div className="lg:col-span-4 bg-white rounded-2xl border border-stone-200 shadow-xs flex flex-col overflow-hidden">
           <div className="p-3.5 border-b border-stone-100 space-y-3">
             {/* Status Filter Tabs */}
@@ -534,7 +538,6 @@ export function AdminChatInbox({
             )}
           </div>
         </div>
-        )}
 
         {/* Right Pane: Active Conversation */}
         <div className="lg:col-span-8 bg-white rounded-2xl border border-stone-200 shadow-xs flex flex-col overflow-hidden">
@@ -723,6 +726,7 @@ export function AdminChatInbox({
           )}
         </div>
       </div>
+      )}
     </div>
   )
 }

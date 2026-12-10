@@ -4,6 +4,7 @@ import { DEFAULT_ADMIN_ICON_LOGO } from '#/lib/constants/cms'
 import {
   canViewResource,
   getFirstAllowedAdminRoute,
+  hasRbacCapability,
 } from '#/lib/constants/rbac'
 import { hasPermission } from '#/lib/permissions'
 import { formatRoleLabel } from '#/lib/formatters'
@@ -45,14 +46,21 @@ export function AdminNavbar({
 }: AdminNavbarProps) {
   const showSearchBar =
     !rbac ||
-    canViewResource(rbac, 'page.bookings') ||
-    canViewResource(rbac, 'page.guests') ||
-    canViewResource(rbac, 'page.rooms')
+    (canViewResource(rbac, 'page.bookings') &&
+      hasRbacCapability(rbac, 'view:bookings')) ||
+    (canViewResource(rbac, 'page.guests') &&
+      hasRbacCapability(rbac, 'view:guests')) ||
+    (canViewResource(rbac, 'page.rooms') &&
+      hasRbacCapability(rbac, 'view:rooms'))
   const showNotificationsBell =
-    !rbac || canViewResource(rbac, 'page.notifications')
-  const showChatShortcut = !rbac || canViewResource(rbac, 'page.chat')
+    !rbac || canViewResource(rbac, 'section.notifications.feed')
+  const showChatShortcut =
+    !rbac ||
+    (canViewResource(rbac, 'page.chat') &&
+      hasRbacCapability(rbac, 'manage:chat'))
   const showSettingsShortcut = rbac
-    ? canViewResource(rbac, 'page.settings')
+    ? canViewResource(rbac, 'page.settings') &&
+      hasRbacCapability(rbac, 'manage:cms')
     : hasPermission(user, 'manage:cms')
   const brandTarget = rbac ? getFirstAllowedAdminRoute(rbac) : '/admin'
   const [searchQuery, setSearchQuery] = useState('')

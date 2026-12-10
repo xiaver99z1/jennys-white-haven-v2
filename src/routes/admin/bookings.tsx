@@ -5,7 +5,11 @@ import { BookingsList } from '#/components/admin/bookings/BookingsList'
 
 export const Route = createFileRoute('/admin/bookings')({
   beforeLoad: ({ context }) => {
-    const deniedTo = resolveDeniedRedirectPath(context.rbac, 'page.bookings')
+    const deniedTo = resolveDeniedRedirectPath(
+      context.rbac,
+      'page.bookings',
+      'view:bookings',
+    )
     if (deniedTo) throw redirect({ to: deniedTo })
   },
   head: () => ({

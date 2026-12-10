@@ -10,7 +10,10 @@ import { authClient } from '#/lib/auth-client'
 import { AdminAccessProvider } from '#/lib/admin-access'
 import { ADMIN_PRESENCE_HEARTBEAT_MS } from '#/lib/constants/chat'
 import { DEFAULT_ADMIN_ICON_LOGO } from '#/lib/constants/cms'
-import { hasRbacCapability } from '#/lib/constants/rbac'
+import {
+  getFirstAllowedAdminRoute,
+  hasRbacCapability,
+} from '#/lib/constants/rbac'
 import { hasPermission } from '#/lib/permissions'
 import { logUserLogout } from '#/server/auth-actions'
 import { heartbeatAdminPresence } from '#/server/chat-actions'
@@ -66,18 +69,24 @@ export const Route = createFileRoute('/admin')({
     }
 
     if (isSetupPage) {
-      throw redirect({ to: session ? '/admin' : '/admin/login' })
+      throw redirect({
+        to: session ? getFirstAllowedAdminRoute(rbac) : '/admin/login',
+      })
     }
 
     if (isLoginPage) {
       if (session) {
-        throw redirect({ to: '/admin' })
+        throw redirect({ to: getFirstAllowedAdminRoute(rbac) })
       }
       return { rbac: null as RoleRbacSnapshot | null }
     }
 
     if (!session) {
       throw redirect({ to: '/admin/login' })
+    }
+
+    if (!rbac && normalizedPath !== '/admin/profile') {
+      throw redirect({ to: '/admin/profile' })
     }
 
     return { rbac }

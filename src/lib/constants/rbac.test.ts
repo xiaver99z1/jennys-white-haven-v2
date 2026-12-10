@@ -7,6 +7,7 @@ import {
   canViewResource,
   getAllowedCmsSectionKeys,
   getFirstAllowedAdminRoute,
+  getFirstAllowedReportRoute,
   resolveDeniedRedirectPath,
   slugifyRoleKey,
 } from './rbac'
@@ -81,5 +82,32 @@ describe('RBAC resource catalog and CMS-only defaults', () => {
       'content_brand_lead',
     )
     expect(slugifyRoleKey('CMS-Editor 2')).toBe('cms_editor_2')
+  })
+
+  it('checks required capabilities when picking fallback and report routes to avoid redirect loops', () => {
+    const missingCapsRbac = {
+      roleKey: 'misconfigured',
+      roleName: 'Misconfigured',
+      permissions: [] as any,
+      allowedResources: [
+        'page.settings',
+        'page.reports',
+        'section.reports.revenue',
+        'page.bookings',
+      ],
+    }
+
+    expect(getFirstAllowedReportRoute(missingCapsRbac)).toBeNull()
+    expect(getFirstAllowedAdminRoute(missingCapsRbac)).toBe('/admin/profile')
+    expect(
+      resolveDeniedRedirectPath(
+        missingCapsRbac,
+        'page.settings',
+        'manage:cms',
+      ),
+    ).toBe('/admin/profile')
+    expect(resolveDeniedRedirectPath(null, 'page.dashboard')).toBe(
+      '/admin/profile',
+    )
   })
 })

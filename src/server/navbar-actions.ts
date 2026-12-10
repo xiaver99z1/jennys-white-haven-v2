@@ -23,21 +23,22 @@ export async function globalAdminSearchHandler({
     return { bookings: [], guests: [], rooms: [] }
   }
 
-  const rbac = session.user.role
-    ? await resolveRoleRbac(session.user.role)
-    : null
-  const allowBookings =
-    !rbac ||
-    canViewResource(rbac, 'page.bookings') ||
-    hasRbacCapability(rbac, 'view:bookings')
-  const allowGuests =
-    !rbac ||
-    canViewResource(rbac, 'page.guests') ||
-    hasRbacCapability(rbac, 'view:guests')
-  const allowRooms =
-    !rbac ||
-    canViewResource(rbac, 'page.rooms') ||
-    hasRbacCapability(rbac, 'view:rooms')
+  const rbac = await resolveRoleRbac(session.user.role)
+  const allowBookings = Boolean(
+    rbac &&
+      canViewResource(rbac, 'page.bookings') &&
+      hasRbacCapability(rbac, 'view:bookings'),
+  )
+  const allowGuests = Boolean(
+    rbac &&
+      canViewResource(rbac, 'page.guests') &&
+      hasRbacCapability(rbac, 'view:guests'),
+  )
+  const allowRooms = Boolean(
+    rbac &&
+      canViewResource(rbac, 'page.rooms') &&
+      hasRbacCapability(rbac, 'view:rooms'),
+  )
 
   const tokens = q.split(/\s+/).filter(Boolean)
   const guestNameFilter = {
@@ -138,7 +139,15 @@ export const globalAdminSearch = createServerFn({ method: 'GET' })
   .handler(globalAdminSearchHandler)
 
 export async function getAdminNotificationsHandler(): Promise<AdminNotificationsData> {
-  await authSession()
+  const session = await authSession()
+  const rbac = await resolveRoleRbac(session.user.role)
+  if (
+    !rbac ||
+    !canViewResource(rbac, 'section.notifications.feed') ||
+    !hasRbacCapability(rbac, 'view:bookings')
+  ) {
+    throw new Error('Unauthorized: Notifications access denied.')
+  }
 
   const { start, end } = getResortDayRange()
 

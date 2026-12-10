@@ -1,6 +1,8 @@
 import { createServerFn } from '@tanstack/react-start'
 import { prisma } from '#/lib/prisma'
 import { requirePermission } from '#/lib/require-permission'
+import { canViewResource } from '#/lib/constants/rbac'
+import { resolveRoleRbac } from '#/server/rbac'
 import { formatFullName, isValidCalendarDate } from '#/lib/formatters'
 import type {
   BookingStatus,
@@ -117,7 +119,11 @@ export async function getRevenueReportHandler({
 }: {
   data?: ReportDateRangeInput
 }): Promise<RevenueReportData> {
-  await requirePermission('view:reports')
+  const admin = await requirePermission('view:reports')
+  const rbac = await resolveRoleRbac(admin.role)
+  if (!canViewResource(rbac, 'section.reports.revenue')) {
+    throw new Error('Unauthorized: Revenue report access denied.')
+  }
   const range = resolveReportDateRange(data)
 
   const [payments, bookingsInPeriod, outstandingRows] = await Promise.all([
@@ -273,7 +279,11 @@ export async function getOccupancyReportHandler({
 }: {
   data?: ReportDateRangeInput
 }): Promise<OccupancyReportData> {
-  await requirePermission('view:reports')
+  const admin = await requirePermission('view:reports')
+  const rbac = await resolveRoleRbac(admin.role)
+  if (!canViewResource(rbac, 'section.reports.occupancy')) {
+    throw new Error('Unauthorized: Occupancy report access denied.')
+  }
   const range = resolveReportDateRange(data)
 
   const [rooms, bookings] = await Promise.all([
@@ -450,7 +460,11 @@ export async function getBookingsReportHandler({
 }: {
   data?: ReportDateRangeInput
 }): Promise<BookingsReportData> {
-  await requirePermission('view:reports')
+  const admin = await requirePermission('view:reports')
+  const rbac = await resolveRoleRbac(admin.role)
+  if (!canViewResource(rbac, 'section.reports.bookings')) {
+    throw new Error('Unauthorized: Bookings report access denied.')
+  }
   const range = resolveReportDateRange(data)
 
   const bookings = await prisma.booking.findMany({
@@ -548,7 +562,11 @@ export async function getGuestsReportHandler({
 }: {
   data?: ReportDateRangeInput
 }): Promise<GuestsReportData> {
-  await requirePermission('view:reports')
+  const admin = await requirePermission('view:reports')
+  const rbac = await resolveRoleRbac(admin.role)
+  if (!canViewResource(rbac, 'section.reports.guests')) {
+    throw new Error('Unauthorized: Guests report access denied.')
+  }
   const range = resolveReportDateRange(data)
 
   const guests = await prisma.guest.findMany({

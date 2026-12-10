@@ -5,6 +5,8 @@ import { logActivity } from '#/lib/logger'
 import { phonesMatch } from '#/lib/phone'
 import { createNotification } from '#/server/notification-actions'
 import { requirePermission } from '#/lib/require-permission'
+import { canViewResource } from '#/lib/constants/rbac'
+import { resolveRoleRbac } from '#/server/rbac'
 import {
   validateBookingReferenceField,
   validateLocationField,
@@ -310,7 +312,11 @@ export const submitPublicReview = createServerFn({ method: 'POST' })
 
 export const getAdminReviewsHandler = createServerOnlyFn(
   async (): Promise<AdminReviewItem[]> => {
-    await requirePermission('manage:cms')
+    const admin = await requirePermission('manage:cms')
+    const rbac = await resolveRoleRbac(admin.role)
+    if (!canViewResource(rbac, 'page.reviews')) {
+      throw new Error('Unauthorized: Reviews page access denied.')
+    }
 
     try {
       const rows = await prisma.review.findMany({
@@ -355,6 +361,10 @@ export const moderateReviewHandler = createServerOnlyFn(
     data: ModerateReviewInput
   }): Promise<{ success: true; review: AdminReviewItem }> => {
     const admin = await requirePermission('manage:cms')
+    const rbac = await resolveRoleRbac(admin.role)
+    if (!canViewResource(rbac, 'section.reviews.moderation')) {
+      throw new Error('Unauthorized: Reviews moderation access denied.')
+    }
 
     if (!data.id.trim()) {
       throw new Error('Review ID is required.')
@@ -421,6 +431,10 @@ export function validateDeleteReview(data: { id: string }) {
 export const deleteReviewHandler = createServerOnlyFn(
   async ({ data }: { data: { id: string } }): Promise<{ success: true }> => {
     const admin = await requirePermission('manage:cms')
+    const rbac = await resolveRoleRbac(admin.role)
+    if (!canViewResource(rbac, 'section.reviews.moderation')) {
+      throw new Error('Unauthorized: Reviews moderation access denied.')
+    }
     if (!data.id.trim()) {
       throw new Error('Review ID is required.')
     }

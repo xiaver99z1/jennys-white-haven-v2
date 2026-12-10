@@ -42,11 +42,15 @@ export function AdminSidebar({
 
   const canShowPage = (
     pageKey: string,
+    requiredCapability?: Permission,
     fallbackPermission?: Permission,
     defaultVisibleWhenUnconfigured = true,
   ) => {
     if (rbac) {
-      return canViewResource(rbac, pageKey)
+      const hasCap = requiredCapability
+        ? hasRbacCapability(rbac, requiredCapability)
+        : true
+      return canViewResource(rbac, pageKey) && hasCap
     }
     const roleSlug = currentUser?.role?.toLowerCase?.()
     if (roleSlug === 'cms_only') {
@@ -62,21 +66,31 @@ export function AdminSidebar({
     ? REPORT_SECTION_ROUTES.filter((item) => canViewResource(rbac, item.key))
     : REPORT_SECTION_ROUTES
 
-  const showDashboard = canShowPage('page.dashboard')
-  const showBookings = canShowPage('page.bookings')
-  const showRooms = canShowPage('page.rooms')
-  const showGuests = canShowPage('page.guests')
-  const showChat = canShowPage('page.chat')
+  const showDashboard = canShowPage('page.dashboard', 'view:bookings')
+  const showBookings = canShowPage('page.bookings', 'view:bookings')
+  const showRooms = canShowPage('page.rooms', 'view:rooms')
+  const showGuests = canShowPage('page.guests', 'view:guests')
+  const showChat = canShowPage('page.chat', 'manage:chat')
   const showReports =
-    canShowPage('page.reports', 'view:reports', false) &&
+    canShowPage('page.reports', 'view:reports', 'view:reports', false) &&
     visibleReportRoutes.length > 0
-  const showUsers = canShowPage('page.users', 'view:users', false)
+  const showUsers = canShowPage('page.users', 'view:users', 'view:users', false)
   const showRoles = rbac
-    ? canViewResource(rbac, 'page.roles') ||
+    ? canViewResource(rbac, 'page.roles') &&
       hasRbacCapability(rbac, 'manage:roles')
     : hasPermission(currentUser, 'manage:roles')
-  const showReviews = canShowPage('page.reviews', 'manage:cms', false)
-  const showSettings = canShowPage('page.settings', 'manage:cms', false)
+  const showReviews = canShowPage(
+    'page.reviews',
+    'manage:cms',
+    'manage:cms',
+    false,
+  )
+  const showSettings = canShowPage(
+    'page.settings',
+    'manage:cms',
+    'manage:cms',
+    false,
+  )
   return (
     <>
       {/* Mobile Backdrop Overlay */}

@@ -213,7 +213,7 @@ export const resolveRoleRbac = createServerOnlyFn(
               (entry) => entry.resource.key,
             ),
           }
-        : buildStaticRbacSnapshot(normalized)
+        : null
 
       if (rbacCacheGeneration === readGeneration) {
         roleSnapshotCache.set(normalized, {
@@ -224,11 +224,11 @@ export const resolveRoleRbac = createServerOnlyFn(
 
       return snapshot
     } catch (err) {
-      console.warn(
-        `Failed to resolve DB RBAC for role "${normalized}", using static fallback:`,
+      console.error(
+        `Failed to resolve DB RBAC for role "${normalized}"; failing closed:`,
         err,
       )
-      return buildStaticRbacSnapshot(normalized)
+      return null
     }
   },
 )
