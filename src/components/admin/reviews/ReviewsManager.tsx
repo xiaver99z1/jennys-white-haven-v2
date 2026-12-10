@@ -18,6 +18,7 @@ import {
   getReviewStatusMeta,
 } from '#/lib/formatters'
 import { deleteReview, moderateReview } from '#/server/review-actions'
+import { useCanViewResource } from '#/lib/admin-access'
 import type { AdminReviewItem, ReviewStatus } from '#/types'
 
 interface ReviewsManagerProps {
@@ -28,6 +29,8 @@ type FilterTab = 'ALL' | ReviewStatus
 
 export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
   const router = useRouter()
+  const showKpis = useCanViewResource('section.reviews.kpis')
+  const showModeration = useCanViewResource('section.reviews.moderation')
   const [reviews, setReviews] = useState<AdminReviewItem[]>(initialReviews)
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL')
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -178,6 +181,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
       </div>
 
       {/* KPI Summary Cards */}
+      {showKpis && (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-2xl border border-stone-200 p-4">
           <p className="text-xs font-medium text-stone-500">Total Reviews</p>
@@ -221,6 +225,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
           </div>
         </div>
       </div>
+      )}
 
       {/* Status Notice */}
       {notice && (
@@ -236,6 +241,8 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
       )}
 
       {/* Filter Tabs */}
+      {showModeration ? (
+      <>
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
@@ -502,6 +509,12 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
               </div>
             )
           })}
+        </div>
+      )}
+      </>
+      ) : (
+        <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center text-xs text-stone-500">
+          Review moderation list is disabled for your role.
         </div>
       )}
 

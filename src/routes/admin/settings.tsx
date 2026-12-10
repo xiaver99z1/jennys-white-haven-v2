@@ -1,22 +1,17 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { createServerFn } from '@tanstack/react-start'
-import { auth } from '#/lib/auth'
-import { hasPermission } from '#/lib/permissions'
+import { resolveDeniedRedirectPath } from '#/lib/constants/rbac'
 import { getAdminCmsSections } from '#/server/cms-actions'
 import { CmsSettings } from '#/components/admin/settings/CmsSettings'
 import { getErrorMessage } from '#/lib/formatters'
 
-const checkCmsAccess = createServerFn({ method: 'GET' }).handler(async () => {
-  const { getRequestHeaders } = await import('@tanstack/react-start/server')
-  const session = await auth.api.getSession({ headers: getRequestHeaders() })
-  return session?.user ?? null
-})
-
 export const Route = createFileRoute('/admin/settings')({
-  beforeLoad: async () => {
-    const user = await checkCmsAccess()
-    if (!user) throw redirect({ to: '/admin/login' })
-    if (!hasPermission(user, 'manage:cms')) throw redirect({ to: '/admin' })
+  beforeLoad: ({ context }) => {
+    const deniedTo = resolveDeniedRedirectPath(
+      context.rbac,
+      'page.settings',
+      'manage:cms',
+    )
+    if (deniedTo) throw redirect({ to: deniedTo })
   },
   loader: async () => await getAdminCmsSections(),
   pendingComponent: () => (

@@ -1,8 +1,16 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import { resolveDeniedRedirectPath } from '#/lib/constants/rbac'
 import { getNotifications } from '#/server/notification-actions'
 import { NotificationsList } from '#/components/admin/notifications/NotificationsList'
 
 export const Route = createFileRoute('/admin/notifications')({
+  beforeLoad: ({ context }) => {
+    const deniedTo = resolveDeniedRedirectPath(
+      context.rbac,
+      'page.notifications',
+    )
+    if (deniedTo) throw redirect({ to: deniedTo })
+  },
   loader: async () => {
     const [allRes, unreadRes] = await Promise.all([
       getNotifications({ data: { filter: 'all', limit: 100 } }),

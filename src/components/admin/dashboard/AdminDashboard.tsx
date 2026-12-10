@@ -21,6 +21,7 @@ import { EmptyState } from '#/components/common/EmptyState'
 import { Panel } from '#/components/common/Panel'
 import { StatCard } from '#/components/common/StatCard'
 import { StatusBadge } from '#/components/common/StatusBadge'
+import { useCanViewResource } from '#/lib/admin-access'
 import {
   formatDate,
   formatFullName,
@@ -40,6 +41,16 @@ const guestName = (b: DashboardBooking) =>
   formatFullName(b.guest.firstName, b.guest.lastName)
 
 export function AdminDashboard({ stats, router }: AdminDashboardProps) {
+  const showOccupancyKpis = useCanViewResource(
+    'section.dashboard.occupancy_kpis',
+  )
+  const showRevenueKpis = useCanViewResource('section.dashboard.revenue_kpis')
+  const showArrivalsDepartures = useCanViewResource(
+    'section.dashboard.arrivals_departures',
+  )
+  const showRecentAndBalances = useCanViewResource(
+    'section.dashboard.recent_and_balances',
+  )
   const [pendingAction, setPendingAction] = useState<QuickAction | null>(null)
   const [processingId, setProcessingId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -93,6 +104,7 @@ export function AdminDashboard({ stats, router }: AdminDashboardProps) {
       )}
 
       {/* Today & Rooms KPIs */}
+      {showOccupancyKpis && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Today's Arrivals"
@@ -123,8 +135,10 @@ export function AdminDashboard({ stats, router }: AdminDashboardProps) {
           accent="bg-stone-50 text-stone-700 border-stone-200"
         />
       </div>
+      )}
 
       {/* Revenue KPIs */}
+      {showRevenueKpis && (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
           title="Booked Revenue (This Month)"
@@ -148,8 +162,10 @@ export function AdminDashboard({ stats, router }: AdminDashboardProps) {
           accent="bg-rose-50 text-rose-700 border-rose-200"
         />
       </div>
+      )}
 
       {/* Today's Arrivals & Departures */}
+      {showArrivalsDepartures && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Panel title="Today's Arrivals" count={stats.arrivals.length}>
           {stats.arrivals.length === 0 ? (
@@ -210,8 +226,10 @@ export function AdminDashboard({ stats, router }: AdminDashboardProps) {
           )}
         </Panel>
       </div>
+      )}
 
       {/* Recent Bookings & Outstanding Balances */}
+      {showRecentAndBalances && (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2">
           <Panel
@@ -279,6 +297,7 @@ export function AdminDashboard({ stats, router }: AdminDashboardProps) {
           )}
         </Panel>
       </div>
+      )}
 
       <ConfirmModal
         isOpen={pendingAction !== null}

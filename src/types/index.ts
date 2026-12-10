@@ -51,19 +51,87 @@ export type ResortRole =
   | 'OWNER'
   | 'MANAGER'
   | 'RECEPTIONIST'
+  | 'CMS_ONLY'
   | 'super_admin'
   | 'owner'
   | 'manager'
   | 'receptionist'
+  | 'cms_only'
+  | (string & {})
 
-export type StaffRoleValue = Extract<
-  ResortRole,
-  'RECEPTIONIST' | 'MANAGER' | 'OWNER' | 'SUPER_ADMIN'
->
+export type StaffRoleValue = string
 
 export interface StaffRoleOption {
   value: StaffRoleValue
   label: string
+}
+
+export interface RoleRbacSnapshot {
+  roleKey: string
+  roleName: string
+  badgeClass?: string | null
+  permissions: Permission[]
+  allowedResources: string[]
+}
+
+export interface AdminResourceSectionItem {
+  id: string
+  key: string
+  label: string
+  description: string | null
+  routePath: string | null
+  sortOrder: number
+}
+
+export interface AdminResourcePageNode {
+  id: string
+  key: string
+  label: string
+  description: string | null
+  routePath: string | null
+  sortOrder: number
+  sections: AdminResourceSectionItem[]
+}
+
+export interface DbRoleRecord {
+  id: string
+  key: string
+  name: string
+  description: string | null
+  badgeClass: string | null
+  isSystem: boolean
+  permissions: string[]
+  visibleResourceKeys: string[]
+  assignedUserCount: number
+}
+
+export interface RoleManagementData {
+  roles: DbRoleRecord[]
+  resources: AdminResourcePageNode[]
+}
+
+export interface SaveRoleAccessInput {
+  roleId: string
+  name?: string
+  description?: string | null
+  permissions: string[]
+  visibleResourceKeys: string[]
+}
+
+export interface CreateCustomRoleInput {
+  name: string
+  description?: string
+  cloneFromRoleKey?: string
+}
+
+export interface RoleIdInput {
+  roleId: string
+}
+
+export interface AssignableRoleOption {
+  key: string
+  name: string
+  badgeClass: string | null
 }
 
 export interface StatusMessage {

@@ -113,4 +113,23 @@ describe('navbar-actions', () => {
     expect(res.items[1].type).toBe('departure')
     expect(res.items[2].title).toBe('Balance Due: ₱2,000')
   })
+
+  it('fails closed on global search and notifications for cms_only or unknown roles', async () => {
+    mockAuthSession.mockResolvedValueOnce({
+      user: { id: 'u-cms', role: 'cms_only' },
+    })
+
+    const searchRes = await globalAdminSearchHandler({ data: { query: 'Maria' } })
+    expect(searchRes).toEqual({ bookings: [], guests: [], rooms: [] })
+    expect(mockBookingFindMany).not.toHaveBeenCalled()
+    expect(mockGuestFindMany).not.toHaveBeenCalled()
+    expect(mockRoomFindMany).not.toHaveBeenCalled()
+
+    mockAuthSession.mockResolvedValueOnce({
+      user: { id: 'u-unknown', role: 'deleted_role' },
+    })
+    await expect(getAdminNotificationsHandler()).rejects.toThrow(
+      'Unauthorized: Notifications access denied.',
+    )
+  })
 })

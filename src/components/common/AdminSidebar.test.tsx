@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import { AdminSidebar } from './AdminSidebar'
+import { buildStaticRbacSnapshot } from '#/lib/constants/rbac'
 import { hasPermission } from '#/lib/permissions'
 
 // Mock TanStack Router Link component
@@ -168,5 +169,37 @@ describe('AdminSidebar', () => {
     await user.click(logoutBtn)
 
     expect(handleLogout).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows only Settings for cms_only DB RBAC snapshot and Roles & Access for super_admin', () => {
+    const cmsRbac = buildStaticRbacSnapshot('cms_only')
+    const { rerender } = render(
+      <AdminSidebar
+        {...defaultProps}
+        currentUser={{ id: 'u-cms', role: 'cms_only' }}
+        rbac={cmsRbac}
+      />,
+    )
+
+    expect(screen.getByText('Settings')).toBeInTheDocument()
+    expect(screen.queryByText('Dashboard')).not.toBeInTheDocument()
+    expect(screen.queryByText('Bookings')).not.toBeInTheDocument()
+    expect(screen.queryByText('Rooms')).not.toBeInTheDocument()
+    expect(screen.queryByText('Guests')).not.toBeInTheDocument()
+    expect(screen.queryByText('Users')).not.toBeInTheDocument()
+    expect(screen.queryByText('Roles & Access')).not.toBeInTheDocument()
+
+    const superRbac = buildStaticRbacSnapshot('super_admin')
+    rerender(
+      <AdminSidebar
+        {...defaultProps}
+        currentUser={{ id: 'u-super', role: 'super_admin' }}
+        rbac={superRbac}
+      />,
+    )
+
+    expect(screen.getByText('Dashboard')).toBeInTheDocument()
+    expect(screen.getByText('Roles & Access')).toBeInTheDocument()
+    expect(screen.getByText('Settings')).toBeInTheDocument()
   })
 })

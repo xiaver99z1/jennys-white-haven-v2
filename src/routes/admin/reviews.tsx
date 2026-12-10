@@ -1,18 +1,8 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
-import { createServerFn } from '@tanstack/react-start'
-import { auth } from '#/lib/auth'
-import { hasPermission } from '#/lib/permissions'
+import { resolveDeniedRedirectPath } from '#/lib/constants/rbac'
 import { getErrorMessage } from '#/lib/formatters'
 import { getAdminReviews } from '#/server/review-actions'
 import { ReviewsManager } from '#/components/admin/reviews/ReviewsManager'
-
-const checkReviewsAccess = createServerFn({ method: 'GET' }).handler(
-  async () => {
-    const { getRequestHeaders } = await import('@tanstack/react-start/server')
-    const session = await auth.api.getSession({ headers: getRequestHeaders() })
-    return session?.user ?? null
-  },
-)
 
 function AdminReviewsError({
   error,
@@ -45,10 +35,13 @@ function AdminReviewsError({
 }
 
 export const Route = createFileRoute('/admin/reviews')({
-  beforeLoad: async () => {
-    const user = await checkReviewsAccess()
-    if (!user) throw redirect({ to: '/admin/login' })
-    if (!hasPermission(user, 'manage:cms')) throw redirect({ to: '/admin' })
+  beforeLoad: ({ context }) => {
+    const deniedTo = resolveDeniedRedirectPath(
+      context.rbac,
+      'page.reviews',
+      'manage:cms',
+    )
+    if (deniedTo) throw redirect({ to: deniedTo })
   },
   loader: async () => await getAdminReviews(),
   head: () => ({

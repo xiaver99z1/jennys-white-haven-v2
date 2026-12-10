@@ -1,4 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { resolveDeniedRedirectPath } from '#/lib/constants/rbac'
 import { AdminChatInbox } from '#/components/admin/chat/AdminChatInbox'
 import { getAdminChatInbox } from '#/server/chat-actions'
 
@@ -7,6 +8,14 @@ interface AdminChatSearch {
 }
 
 export const Route = createFileRoute('/admin/chat')({
+  beforeLoad: ({ context }) => {
+    const deniedTo = resolveDeniedRedirectPath(
+      context.rbac,
+      'page.chat',
+      'manage:chat',
+    )
+    if (deniedTo) throw redirect({ to: deniedTo })
+  },
   validateSearch: (search: Record<string, unknown>): AdminChatSearch => ({
     thread:
       typeof search.thread === 'string' && search.thread.trim()

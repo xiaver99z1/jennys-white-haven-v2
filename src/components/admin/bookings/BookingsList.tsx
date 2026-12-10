@@ -16,6 +16,7 @@ import { ConfirmModal } from '#/components/common/ConfirmModal'
 import { EmptyState } from '#/components/common/EmptyState'
 import { StatusBadge } from '#/components/common/StatusBadge'
 import { restoreBooking } from '#/server/booking-actions'
+import { useCanViewResource } from '#/lib/admin-access'
 import { BOOKING_STATUSES } from '#/lib/constants/rooms'
 import { ADMIN_LABELS } from '#/lib/constants/labels'
 import {
@@ -56,6 +57,9 @@ export function BookingsList({
   blockedDates = [],
   router,
 }: BookingsListProps) {
+  const showListCalendar = useCanViewResource('section.bookings.list_calendar')
+  const showBlockedDates = useCanViewResource('section.bookings.blocked_dates')
+  const showCreateAction = useCanViewResource('section.bookings.create_action')
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | BookingStatus>('ALL')
   const [showDeleted, setShowDeleted] = useState(false)
@@ -129,55 +133,61 @@ export function BookingsList({
           </p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <div className="inline-flex rounded-xl border border-stone-200 bg-white p-0.5 shadow-2xs">
+          {showListCalendar && (
+            <div className="inline-flex rounded-xl border border-stone-200 bg-white p-0.5 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                  viewMode === 'list'
+                    ? 'bg-stone-900 text-white'
+                    : 'text-stone-600 hover:bg-stone-100'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+                List
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('calendar')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                  viewMode === 'calendar'
+                    ? 'bg-stone-900 text-white'
+                    : 'text-stone-600 hover:bg-stone-100'
+                }`}
+              >
+                <CalendarDays className="w-3.5 h-3.5" />
+                Calendar
+              </button>
+            </div>
+          )}
+          {showBlockedDates && (
             <button
               type="button"
-              onClick={() => setViewMode('list')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                viewMode === 'list'
-                  ? 'bg-stone-900 text-white'
-                  : 'text-stone-600 hover:bg-stone-100'
-              }`}
+              onClick={() => setIsBlockedDatesOpen(true)}
+              className="px-3.5 py-2.5 bg-white hover:bg-rose-50 text-stone-700 hover:text-rose-800 border border-stone-200 hover:border-rose-300 font-semibold rounded-xl shadow-2xs flex items-center gap-2 text-xs transition cursor-pointer"
             >
-              <List className="w-3.5 h-3.5" />
-              List
+              <CalendarOff className="w-4 h-4 text-rose-700" />
+              <span>Block Dates</span>
+              {blockedDates.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                  {blockedDates.length}
+                </span>
+              )}
             </button>
+          )}
+          {showCreateAction && (
             <button
-              type="button"
-              onClick={() => setViewMode('calendar')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                viewMode === 'calendar'
-                  ? 'bg-stone-900 text-white'
-                  : 'text-stone-600 hover:bg-stone-100'
-              }`}
+              onClick={() => setIsAddModalOpen(true)}
+              className="px-4 py-2.5 bg-amber-800 hover:bg-amber-900 text-white font-semibold rounded-xl shadow-xs flex items-center gap-2 text-xs transition cursor-pointer"
             >
-              <CalendarDays className="w-3.5 h-3.5" />
-              Calendar
+              <Plus className="w-4 h-4" /> New Booking
             </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsBlockedDatesOpen(true)}
-            className="px-3.5 py-2.5 bg-white hover:bg-rose-50 text-stone-700 hover:text-rose-800 border border-stone-200 hover:border-rose-300 font-semibold rounded-xl shadow-2xs flex items-center gap-2 text-xs transition cursor-pointer"
-          >
-            <CalendarOff className="w-4 h-4 text-rose-700" />
-            <span>Block Dates</span>
-            {blockedDates.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
-                {blockedDates.length}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => setIsAddModalOpen(true)}
-            className="px-4 py-2.5 bg-amber-800 hover:bg-amber-900 text-white font-semibold rounded-xl shadow-xs flex items-center gap-2 text-xs transition cursor-pointer"
-          >
-            <Plus className="w-4 h-4" /> New Booking
-          </button>
+          )}
         </div>
       </div>
 
-      {blockedDates.length > 0 && (
+      {showBlockedDates && blockedDates.length > 0 && (
         <div className="p-3.5 rounded-2xl bg-rose-50/60 border border-rose-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-2.5 text-xs">
             <CalendarOff className="w-4 h-4 text-rose-700 shrink-0 mt-0.5 sm:mt-0" />
@@ -214,13 +224,19 @@ export function BookingsList({
         </div>
       )}
 
-      {viewMode === 'calendar' ? (
+      {!showListCalendar ? (
+        <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center text-xs text-stone-500">
+          Reservations list and calendar viewing is disabled for your role.
+        </div>
+      ) : viewMode === 'calendar' ? (
         <BookingCalendar
           bookings={initialBookings}
           rooms={rooms}
-          blockedDates={blockedDates}
+          blockedDates={showBlockedDates ? blockedDates : []}
           onSelectBooking={(booking) => setEditingBooking(booking)}
-          onManageBlockedDates={() => setIsBlockedDatesOpen(true)}
+          onManageBlockedDates={
+            showBlockedDates ? () => setIsBlockedDatesOpen(true) : undefined
+          }
         />
       ) : (
         <>
@@ -493,16 +509,18 @@ export function BookingsList({
       />
 
       {/* Blocked Dates Modal */}
-      <BlockedDatesModal
-        isOpen={isBlockedDatesOpen}
-        onClose={() => setIsBlockedDatesOpen(false)}
-        onSuccess={async () => {
-          await router.invalidate()
-        }}
-        rooms={rooms}
-        blockedDates={blockedDates}
-        existingBookings={initialBookings}
-      />
+      {showBlockedDates && (
+        <BlockedDatesModal
+          isOpen={isBlockedDatesOpen}
+          onClose={() => setIsBlockedDatesOpen(false)}
+          onSuccess={async () => {
+            await router.invalidate()
+          }}
+          rooms={rooms}
+          blockedDates={blockedDates}
+          existingBookings={initialBookings}
+        />
+      )}
 
       {/* Edit Booking Modal */}
       <EditBookingModal

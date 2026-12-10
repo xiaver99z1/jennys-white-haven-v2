@@ -6,7 +6,9 @@ import { EditUserProfileModal } from '#/components/admin/users/EditUserProfileMo
 import { UserActionsDropdown } from '#/components/admin/users/UserActionsDropdown'
 import { ResendVerificationModal } from '#/components/admin/users/ResendVerificationModal'
 
-import type { AdminRouter, User } from '#/types'
+import type { AdminRouter, AssignableRoleOption, User } from '#/types'
+import { useCanViewResource } from '#/lib/admin-access'
+import { STAFF_ROLE_OPTIONS } from '#/lib/constants/auth'
 import {
   formatRoleLabel,
   formatShortDate,
@@ -20,10 +22,17 @@ type SortOrder = 'asc' | 'desc'
 
 interface UsersListProps {
   initialUsers: User[]
+  assignableRoles?: AssignableRoleOption[]
   router: AdminRouter
 }
 
-export function UsersList({ initialUsers, router }: UsersListProps) {
+export function UsersList({
+  initialUsers,
+  assignableRoles,
+  router,
+}: UsersListProps) {
+  const canViewDirectory = useCanViewResource('section.users.directory')
+  const canViewCreateAction = useCanViewResource('section.users.create_action')
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<User | null>(null)
   const [resendTargetUser, setResendTargetUser] = useState<User | null>(null)
@@ -52,6 +61,16 @@ export function UsersList({ initialUsers, router }: UsersListProps) {
     setSortField('createdAt')
     setSortOrder('desc')
     setCurrentPage(1)
+  }
+
+  const resolveRoleDisplay = (roleKey?: string | null, fallback = 'Unassigned') => {
+    const matched = assignableRoles?.find(
+      (r) => r.key.toLowerCase() === (roleKey ?? '').toLowerCase(),
+    )
+    return {
+      label: matched?.name ?? formatRoleLabel(roleKey, fallback),
+      badgeClass: matched?.badgeClass || getRoleBadgeClass(roleKey),
+    }
   }
 
   const handleSort = (field: string) => {
@@ -183,13 +202,16 @@ export function UsersList({ initialUsers, router }: UsersListProps) {
             </div>
 
             <div className="shrink-0 flex items-center gap-1">
-              <span
-                className={`px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-md border ${getRoleBadgeClass(
-                  user.role,
-                )}`}
-              >
-                {formatRoleLabel(user.role, 'None')}
-              </span>
+              {(() => {
+                const roleBadge = resolveRoleDisplay(user.role, 'None')
+                return (
+                  <span
+                    className={`px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-md border ${roleBadge.badgeClass}`}
+                  >
+                    {roleBadge.label}
+                  </span>
+                )
+              })()}
               <UserActionsDropdown
                 user={user}
                 onOpen={handleDropdownOpen}
@@ -229,18 +251,23 @@ export function UsersList({ initialUsers, router }: UsersListProps) {
       filterType: 'select',
       filterOptions: [
         { label: 'Role...', value: 'ALL' },
-        { label: 'Super Admin', value: 'super_admin' },
-        { label: 'Owner', value: 'owner' },
-        { label: 'Manager', value: 'manager' },
-        { label: 'Receptionist', value: 'receptionist' },
+        ...(assignableRoles && assignableRoles.length > 0
+          ? assignableRoles.map((r) => ({ label: r.name, value: r.key }))
+          : STAFF_ROLE_OPTIONS.map((r) => ({
+              label: r.label,
+              value: r.value.toLowerCase(),
+            }))),
       ],
-      renderCell: (user) => (
-        <span
-          className={`inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-md border ${getRoleBadgeClass(user.role)}`}
-        >
-          {formatRoleLabel(user.role, 'Unassigned')}
-        </span>
-      ),
+      renderCell: (user) => {
+        const roleBadge = resolveRoleDisplay(user.role, 'Unassigned')
+        return (
+          <span
+            className={`inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-md border ${roleBadge.badgeClass}`}
+          >
+            {roleBadge.label}
+          </span>
+        )
+      },
     },
     {
       key: 'status',
@@ -304,33 +331,54 @@ export function UsersList({ initialUsers, router }: UsersListProps) {
 
   return (
     <>
-      <AdminDataTable
-        title="Users"
-        data={paginatedUsers}
-        columns={columns}
-        keyField="id"
-        sortField={sortField}
-        sortOrder={sortOrder}
-        onSort={handleSort}
-        searchValues={searchValues}
-        onSearchChange={handleSearchChange}
-        onResetFilters={handleResetFilters}
-        currentPage={currentPage}
-        pageSize={pageSize}
-        totalItems={filteredAndSortedUsers.length}
-        onPageChange={setCurrentPage}
-        onPageSizeChange={(size) => {
-          setPageSize(size)
-          setCurrentPage(1)
-        }}
-        addLabel="Add User"
-        onAddClick={() => setIsAddModalOpen(true)}
-      />
+      {canViewDirectory ? (
+        <AdminDataTable
+          title="Users"
+          data={paginatedUsers}
+          columns={columns}
+          keyField="id"
+          sortField={sortField}
+          sortOrder={sortOrder}
+          onSort={handleSort}
+          searchValues={searchValues}
+          onSearchChange={handleSearchChange}
+          onResetFilters={handleResetFilters}
+          currentPage={currentPage}
+          pageSize={pageSize}
+          totalItems={filteredAndSortedUsers.length}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size)
+            setCurrentPage(1)
+          }}
+          addLabel={canViewCreateAction ? 'Add User' : undefined}
+          onAddClick={
+            canViewCreateAction ? () => setIsAddModalOpen(true) : undefined
+          }
+        />
+      ) : (
+        <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center space-y-2">
+          <h1 className="text-lg font-bold text-stone-900">Users</h1>
+          <p className="text-xs text-stone-500">
+            Staff directory viewing is disabled for your role.
+          </p>
+          {canViewCreateAction && (
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="mt-2 px-4 py-2 rounded-xl bg-amber-800 text-white text-xs font-semibold cursor-pointer"
+            >
+              Add User
+            </button>
+          )}
+        </div>
+      )}
 
       <AddUserModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onSuccess={() => router.invalidate()}
+        assignableRoles={assignableRoles}
       />
 
       <EditUserProfileModal
@@ -338,6 +386,7 @@ export function UsersList({ initialUsers, router }: UsersListProps) {
         onClose={() => setEditingUser(null)}
         onSuccess={() => router.invalidate()}
         user={editingUser}
+        assignableRoles={assignableRoles}
       />
       <ResendVerificationModal
         isOpen={Boolean(resendTargetUser)}

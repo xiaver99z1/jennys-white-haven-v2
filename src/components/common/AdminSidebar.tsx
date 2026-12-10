@@ -6,12 +6,20 @@ import {
   ChevronRight,
   MessageSquare,
   Settings,
+  ShieldCheck,
   Star,
 } from 'lucide-react'
+import {
+  REPORT_SECTION_ROUTES,
+  canViewResource,
+  hasRbacCapability,
+} from '#/lib/constants/rbac'
 import { hasPermission } from '#/lib/permissions'
+import type { Permission, RoleRbacSnapshot } from '#/types'
 
 interface AdminSidebarProps {
   currentUser: any
+  rbac?: RoleRbacSnapshot | null
   sidebarOpen: boolean
   setSidebarOpen: (open: boolean) => void
   handleLogout: () => void
@@ -20,6 +28,7 @@ interface AdminSidebarProps {
 
 export function AdminSidebar({
   currentUser,
+  rbac,
   sidebarOpen,
   setSidebarOpen,
   handleLogout,
@@ -29,6 +38,58 @@ export function AdminSidebar({
     typeof window !== 'undefined'
       ? window.location.pathname.startsWith('/admin/reports')
       : false,
+  )
+
+  const canShowPage = (
+    pageKey: string,
+    requiredCapability?: Permission,
+    fallbackPermission?: Permission,
+    defaultVisibleWhenUnconfigured = true,
+  ) => {
+    if (rbac) {
+      const hasCap = requiredCapability
+        ? hasRbacCapability(rbac, requiredCapability)
+        : true
+      return canViewResource(rbac, pageKey) && hasCap
+    }
+    const roleSlug = currentUser?.role?.toLowerCase?.()
+    if (roleSlug === 'cms_only') {
+      return pageKey === 'page.settings'
+    }
+    if (fallbackPermission) {
+      return hasPermission(currentUser, fallbackPermission)
+    }
+    return defaultVisibleWhenUnconfigured
+  }
+
+  const visibleReportRoutes = rbac
+    ? REPORT_SECTION_ROUTES.filter((item) => canViewResource(rbac, item.key))
+    : REPORT_SECTION_ROUTES
+
+  const showDashboard = canShowPage('page.dashboard', 'view:bookings')
+  const showBookings = canShowPage('page.bookings', 'view:bookings')
+  const showRooms = canShowPage('page.rooms', 'view:rooms')
+  const showGuests = canShowPage('page.guests', 'view:guests')
+  const showChat = canShowPage('page.chat', 'manage:chat')
+  const showReports =
+    canShowPage('page.reports', 'view:reports', 'view:reports', false) &&
+    visibleReportRoutes.length > 0
+  const showUsers = canShowPage('page.users', 'view:users', 'view:users', false)
+  const showRoles = rbac
+    ? canViewResource(rbac, 'page.roles') &&
+      hasRbacCapability(rbac, 'manage:roles')
+    : hasPermission(currentUser, 'manage:roles')
+  const showReviews = canShowPage(
+    'page.reviews',
+    'manage:cms',
+    'manage:cms',
+    false,
+  )
+  const showSettings = canShowPage(
+    'page.settings',
+    'manage:cms',
+    'manage:cms',
+    false,
   )
   return (
     <>
@@ -77,92 +138,102 @@ export function AdminSidebar({
 
           {/* Navigation Items */}
           <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto mt-2">
-            <NavItem
-              to="/admin"
-              label="Dashboard"
-              exact={true}
-              icon={
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-                  />
-                </svg>
-              }
-            />
-            <NavItem
-              to="/admin/bookings"
-              label="Bookings"
-              icon={
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                  />
-                </svg>
-              }
-            />
-            <NavItem
-              to="/admin/rooms"
-              label="Rooms"
-              icon={
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m0 0v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
-                  />
-                </svg>
-              }
-            />
-            <NavItem
-              to="/admin/guests"
-              label="Guests"
-              icon={
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                  />
-                </svg>
-              }
-            />
-            <NavItem
-              to="/admin/chat"
-              label="Chat Support"
-              badgeCount={unreadChatCount}
-              icon={<MessageSquare className="w-5 h-5" />}
-            />
+            {showDashboard && (
+              <NavItem
+                to="/admin"
+                label="Dashboard"
+                exact={true}
+                icon={
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+                    />
+                  </svg>
+                }
+              />
+            )}
+            {showBookings && (
+              <NavItem
+                to="/admin/bookings"
+                label="Bookings"
+                icon={
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                    />
+                  </svg>
+                }
+              />
+            )}
+            {showRooms && (
+              <NavItem
+                to="/admin/rooms"
+                label="Rooms"
+                icon={
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m0 0v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+                    />
+                  </svg>
+                }
+              />
+            )}
+            {showGuests && (
+              <NavItem
+                to="/admin/guests"
+                label="Guests"
+                icon={
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
+                    />
+                  </svg>
+                }
+              />
+            )}
+            {showChat && (
+              <NavItem
+                to="/admin/chat"
+                label="Chat Support"
+                badgeCount={unreadChatCount}
+                icon={<MessageSquare className="w-5 h-5" />}
+              />
+            )}
 
             {/* Conditionally show Reports submenu based on RBAC permissions */}
-            {hasPermission(currentUser, 'view:reports') && (
+            {showReports && (
               <div className="space-y-1">
                 <button
                   type="button"
@@ -182,33 +253,20 @@ export function AdminSidebar({
                 </button>
                 {reportsOpen && (
                   <div className="pl-8 space-y-1">
-                    <SubNavItem
-                      to="/admin/reports/revenue"
-                      label="Revenue & Payments"
-                    />
-                    <SubNavItem
-                      to="/admin/reports/occupancy"
-                      label="Occupancy & Rooms"
-                    />
-                    <SubNavItem
-                      to="/admin/reports/bookings"
-                      label="Bookings & Ops"
-                    />
-                    <SubNavItem
-                      to="/admin/reports/guests"
-                      label="Guests & Insights"
-                    />
-                    <SubNavItem
-                      to="/admin/reports/analytics"
-                      label="Website Analytics"
-                    />
+                    {visibleReportRoutes.map((subItem) => (
+                      <SubNavItem
+                        key={subItem.key}
+                        to={subItem.to}
+                        label={subItem.label}
+                      />
+                    ))}
                   </div>
                 )}
               </div>
             )}
 
             {/* Conditionally show Users based on RBAC permissions */}
-            {hasPermission(currentUser, 'view:users') && (
+            {showUsers && (
               <NavItem
                 to="/admin/users"
                 label="Users"
@@ -230,20 +288,28 @@ export function AdminSidebar({
               />
             )}
 
+            {showRoles && (
+              <NavItem
+                to="/admin/roles"
+                label="Roles & Access"
+                icon={<ShieldCheck className="w-5 h-5" />}
+              />
+            )}
+
             {/* Conditionally show Guest Reviews & Settings (Website CMS) based on RBAC permissions */}
-            {hasPermission(currentUser, 'manage:cms') && (
-              <>
-                <NavItem
-                  to="/admin/reviews"
-                  label="Reviews"
-                  icon={<Star className="w-5 h-5" />}
-                />
-                <NavItem
-                  to="/admin/settings"
-                  label="Settings"
-                  icon={<Settings className="w-5 h-5" />}
-                />
-              </>
+            {showReviews && (
+              <NavItem
+                to="/admin/reviews"
+                label="Reviews"
+                icon={<Star className="w-5 h-5" />}
+              />
+            )}
+            {showSettings && (
+              <NavItem
+                to="/admin/settings"
+                label="Settings"
+                icon={<Settings className="w-5 h-5" />}
+              />
             )}
           </nav>
 

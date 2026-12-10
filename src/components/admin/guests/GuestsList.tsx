@@ -5,6 +5,7 @@ import type { AdminRouter, GuestItem } from '#/types'
 import { ConfirmModal } from '#/components/common/ConfirmModal'
 import { EmptyState } from '#/components/common/EmptyState'
 import { StatusBadge } from '#/components/common/StatusBadge'
+import { useCanViewResource } from '#/lib/admin-access'
 import { GUEST_ID_TYPES } from '#/lib/constants/rooms'
 import { ADMIN_LABELS } from '#/lib/constants/labels'
 import { formatFullName } from '#/lib/formatters'
@@ -29,6 +30,9 @@ interface GuestsListProps {
 }
 
 export function GuestsList({ initialGuests, router }: GuestsListProps) {
+  const showDirectory = useCanViewResource('section.guests.directory')
+  const showArchivedControl = useCanViewResource('section.guests.archived')
+  const showCreateAction = useCanViewResource('section.guests.create_action')
   const [searchQuery, setSearchQuery] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [selectedIdTypeFilter, setSelectedIdTypeFilter] =
@@ -126,18 +130,20 @@ export function GuestsList({ initialGuests, router }: GuestsListProps) {
         </div>
 
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => setShowArchived(!showArchived)}
-            className={`px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
-              showArchived
-                ? 'bg-amber-100 text-amber-900 border-amber-300 shadow-2xs'
-                : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
-            }`}
-          >
-            <Archive className="w-4 h-4" />
-            {showArchived ? 'View Guests' : 'View Archived Guests'}
-          </button>
-          {!showArchived && (
+          {showArchivedControl && (
+            <button
+              onClick={() => setShowArchived(!showArchived)}
+              className={`px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
+                showArchived
+                  ? 'bg-amber-100 text-amber-900 border-amber-300 shadow-2xs'
+                  : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+              }`}
+            >
+              <Archive className="w-4 h-4" />
+              {showArchived ? 'View Guests' : 'View Archived Guests'}
+            </button>
+          )}
+          {!showArchived && showCreateAction && (
             <button
               onClick={() => setIsAddModalOpen(true)}
               className="px-4 py-2 bg-amber-800 hover:bg-amber-900 text-white font-semibold rounded-xl shadow-md flex items-center gap-2 transition cursor-pointer text-xs"
@@ -150,6 +156,8 @@ export function GuestsList({ initialGuests, router }: GuestsListProps) {
       </div>
 
       {/* Filters and Search Bar */}
+      {showDirectory ? (
+      <>
       <div className="bg-white p-4 rounded-2xl border border-stone-200 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="relative w-full md:w-80">
           <Search className="w-4 h-4 absolute left-3 top-3 text-stone-400" />
@@ -336,6 +344,12 @@ export function GuestsList({ initialGuests, router }: GuestsListProps) {
           </div>
         )}
       </div>
+      </>
+      ) : (
+        <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center text-xs text-stone-500">
+          Guests directory viewing is disabled for your role.
+        </div>
+      )}
 
       {/* Add Guest Modal */}
       <AddGuestModal

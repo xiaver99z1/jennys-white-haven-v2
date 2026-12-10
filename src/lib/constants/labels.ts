@@ -126,6 +126,7 @@ export const ROLE_BADGE_CLASSES: Record<string, string> = {
   owner: 'bg-amber-100 text-amber-900 border-amber-300',
   manager: 'bg-sky-100 text-sky-900 border-sky-300',
   receptionist: 'bg-teal-100 text-teal-900 border-teal-300',
+  cms_only: 'bg-indigo-100 text-indigo-900 border-indigo-300',
 }
 
 export const DEFAULT_ROLE_BADGE_CLASS =

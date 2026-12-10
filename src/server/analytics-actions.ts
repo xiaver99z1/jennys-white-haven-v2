@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
 import { prisma } from '#/lib/prisma'
 import { requirePermission } from '#/lib/require-permission'
+import { canViewResource } from '#/lib/constants/rbac'
+import { resolveRoleRbac } from '#/server/rbac'
 import {
   resolveReportDateRange,
   validateReportInput,
@@ -202,7 +204,11 @@ export const getAnalyticsReportHandler = createServerOnlyFn(
   }: {
     data?: ReportDateRangeInput
   }): Promise<AnalyticsReportData> => {
-    await requirePermission('view:reports')
+    const admin = await requirePermission('view:reports')
+    const rbac = await resolveRoleRbac(admin.role)
+    if (!canViewResource(rbac, 'section.reports.analytics')) {
+      throw new Error('Unauthorized: Website analytics access denied.')
+    }
     const range = resolveReportDateRange(data)
 
     let views: Array<{

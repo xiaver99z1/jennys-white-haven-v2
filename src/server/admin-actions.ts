@@ -13,16 +13,37 @@ import {
   STAFF_INVITE_TOKEN_TTL_MS,
   resolveUserDisplayIdentifier,
 } from '#/lib/constants/auth'
+import { hasRbacCapability } from '#/lib/constants/rbac'
 import { generateActivationToken, sendVerificationEmail } from '#/lib/email'
 import { logActivity } from '#/lib/logger'
 import { prisma } from '#/lib/prisma'
 import { validateEmailField, validatePersonName } from '#/lib/validation'
+import { resolveRoleRbac } from '#/server/rbac'
 import type {
   AdminUserIdInput,
   CreateAdminUserInput,
+  Permission,
   ResortRole,
   UpdateAdminUserInput,
 } from '#/types'
+
+const BETTER_AUTH_REGISTERED_ROLES = new Set([
+  'super_admin',
+  'owner',
+  'manager',
+  'receptionist',
+  'cms_only',
+])
+
+async function assertUserPermission(
+  session: { user: { role?: string | null } },
+  permission: Permission,
+) {
+  const rbac = await resolveRoleRbac(session.user.role)
+  if (!hasRbacCapability(rbac, permission)) {
+    throw new Error('Unauthorized: Insufficient permissions.')
+  }
+}
 
 export type {
   AdminUserIdInput,
@@ -38,9 +59,15 @@ export function validateCreateAdminUser(data: CreateAdminUserInput) {
 
 export const createAdminUserHandler = createServerOnlyFn(
   async ({ data }: { data: CreateAdminUserInput }) => {
-  const normalizedRole = data.role.toLowerCase()
+  const normalizedRole = data.role.trim().toLowerCase()
   const now = new Date()
   const session = await authSession()
+  await assertUserPermission(session, 'create:users')
+
+  const assignedRoleDef = await resolveRoleRbac(normalizedRole)
+  if (!assignedRoleDef) {
+    throw new Error('Selected role does not exist.')
+  }
 
   const nameValidationError = validatePersonName(data.name, { label: 'Full name' })
   if (nameValidationError) {
@@ -60,12 +87,18 @@ export const createAdminUserHandler = createServerOnlyFn(
       throw new Error('This email address is already registered.')
     }
 
+    const betterAuthCreateRole = BETTER_AUTH_REGISTERED_ROLES.has(
+      normalizedRole,
+    )
+      ? normalizedRole
+      : 'receptionist'
+
     const newUser = (await auth.api.createUser({
       body: {
         email: data.email,
         password: DEFAULT_TEMP_STAFF_PASSWORD,
         name: data.name,
-        role: normalizedRole as any,
+        role: betterAuthCreateRole as any,
       },
     })) as Partial<Awaited<ReturnType<typeof auth.api.createUser>>>
 
@@ -76,15 +109,30 @@ export const createAdminUserHandler = createServerOnlyFn(
     const { rawToken, tokenHash } = generateActivationToken()
     const tokenExpires = new Date(now.getTime() + STAFF_INVITE_TOKEN_TTL_MS)
 
-    await prisma.user.update({
-      where: { id: newUser.user.id },
-      data: {
-        activationToken: tokenHash,
-        activationTokenExpires: tokenExpires,
-        activationEmailCount: 1,
-        lastActivationEmailSentAt: now,
-      },
-    })
+    try {
+      await prisma.user.update({
+        where: { id: newUser.user.id },
+        data: {
+          ...(betterAuthCreateRole !== normalizedRole
+            ? { role: normalizedRole }
+            : {}),
+          activationToken: tokenHash,
+          activationTokenExpires: tokenExpires,
+          activationEmailCount: 1,
+          lastActivationEmailSentAt: now,
+        },
+      })
+    } catch (provisionError) {
+      // Never leave behind a temporary default-role account if final role/token provisioning fails
+      await (
+        prisma.user as unknown as {
+          delete?: (args: { where: { id: string } }) => Promise<unknown>
+        }
+      )
+        .delete?.({ where: { id: newUser.user.id } })
+        .catch(() => {})
+      throw provisionError
+    }
 
     await logActivity({
       userId: session.user.id,
@@ -155,12 +203,18 @@ export function validateUpdateAdminUser(data: UpdateAdminUserInput) {
 
 export const updateAdminUserHandler = createServerOnlyFn(
   async ({ data }: { data: UpdateAdminUserInput }) => {
-  const normalizedRole = data.role.toLowerCase()
+  const normalizedRole = data.role.trim().toLowerCase()
 
   try {
     const session = await authSession(
       'Unauthorized: You must be logged in to update user profiles.',
     )
+    await assertUserPermission(session, 'update:users')
+
+    const assignedRoleDef = await resolveRoleRbac(normalizedRole)
+    if (!assignedRoleDef) {
+      throw new Error('Selected role does not exist.')
+    }
 
     const currentAdmin = await prisma.user.findUnique({
       where: { id: session.user.id },
@@ -327,6 +381,7 @@ export const blockAdminUserHandler = createServerOnlyFn(
   async ({ data }: { data: AdminUserIdInput }) => {
   try {
     const session = await authSession()
+    await assertUserPermission(session, 'block-user:users')
     const currentAdmin = await prisma.user.findUnique({
       where: { id: session.user.id },
     })
@@ -379,6 +434,7 @@ export const unblockAdminUserHandler = createServerOnlyFn(
   async ({ data }: { data: AdminUserIdInput }) => {
   try {
     const session = await authSession()
+    await assertUserPermission(session, 'block-user:users')
     const currentAdmin = await prisma.user.findUnique({
       where: { id: session.user.id },
     })
@@ -427,6 +483,7 @@ export const resendVerificationEmailHandler = createServerOnlyFn(
   async ({ data }: { data: AdminUserIdInput }) => {
   const now = new Date()
   const session = await authSession()
+  await assertUserPermission(session, 'resend-email:users')
 
   try {
     const user = await prisma.user.findUnique({
