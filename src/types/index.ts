@@ -237,8 +237,14 @@ export interface User {
   image: string | null
   role: string | null
   banned: boolean | null
+  lastSeenAt?: Date | string | null
   createdAt: Date | string
   updatedAt: Date | string
+}
+
+export interface UserPresenceItem {
+  id: string
+  lastSeenAt: Date | string | null
 }
 
 export interface RoomItem {
@@ -918,6 +924,31 @@ export interface PublicReviewItem {
 export interface AdminReviewItem extends PublicReviewItem {
   bookingReference: string | null
   status: ReviewStatus
+}
+
+export type ReviewInviteStatus = 'ACTIVE' | 'USED' | 'EXPIRED' | 'REVOKED'
+
+export interface AdminReviewInviteItem {
+  id: string
+  guestName: string | null
+  roomName: string | null
+  stayLabel: string | null
+  autoApprove: boolean
+  status: ReviewInviteStatus
+  expiresAt: Date | string
+  usedAt: Date | string | null
+  revokedAt: Date | string | null
+  createdAt: Date | string
+  createdByName: string | null
+  reviewId: string | null
+}
+
+export interface PublicReviewInviteValidation {
+  valid: boolean
+  reason?: 'invalid' | 'expired' | 'used' | 'revoked'
+  guestName?: string | null
+  roomName?: string | null
+  stayLabel?: string | null
 }
 
 export interface PublicReviewsSummary {

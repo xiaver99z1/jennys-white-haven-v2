@@ -1,7 +1,10 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 import { resolveDeniedRedirectPath } from '#/lib/constants/rbac'
 import { getErrorMessage } from '#/lib/formatters'
-import { getAdminReviews } from '#/server/review-actions'
+import {
+  getAdminReviewInvites,
+  getAdminReviews,
+} from '#/server/review-actions'
 import { ReviewsManager } from '#/components/admin/reviews/ReviewsManager'
 
 function AdminReviewsError({
@@ -43,7 +46,17 @@ export const Route = createFileRoute('/admin/reviews')({
     )
     if (deniedTo) throw redirect({ to: deniedTo })
   },
-  loader: async () => await getAdminReviews(),
+  loader: async () => {
+    const [initialReviews, inviteData] = await Promise.all([
+      getAdminReviews(),
+      getAdminReviewInvites(),
+    ])
+    return {
+      initialReviews,
+      initialInvites: inviteData.invites,
+      roomNames: inviteData.roomNames,
+    }
+  },
   head: () => ({
     meta: [{ title: "Guest Reviews | Jenny's White Haven" }],
   }),
@@ -57,6 +70,12 @@ export const Route = createFileRoute('/admin/reviews')({
 })
 
 function AdminReviewsPage() {
-  const initialReviews = Route.useLoaderData()
-  return <ReviewsManager initialReviews={initialReviews} />
+  const { initialReviews, initialInvites, roomNames } = Route.useLoaderData()
+  return (
+    <ReviewsManager
+      initialReviews={initialReviews}
+      initialInvites={initialInvites}
+      roomNames={roomNames}
+    />
+  )
 }

@@ -18,14 +18,17 @@ import {
   generateActivationToken,
   hashActivationToken,
   sendPasswordResetEmail,
+  sendStaffLoginAlertEmail,
   sendVerificationEmail,
 } from '#/lib/email'
+import { createNotification } from '#/server/notification-actions'
 
 vi.mock('#/lib/prisma', () => ({
   prisma: {
     user: {
       findFirst: vi.fn(),
       findUnique: vi.fn(),
+      findMany: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
     },
@@ -48,6 +51,10 @@ vi.mock('#/lib/logger', () => ({
   logActivity: vi.fn(),
 }))
 
+vi.mock('#/server/notification-actions', () => ({
+  createNotification: vi.fn(),
+}))
+
 vi.mock('#/lib/auth-helpers', () => ({
   authSession: vi.fn(),
   getServerHeaders: vi.fn(),
@@ -57,6 +64,7 @@ vi.mock('#/lib/email', () => ({
   generateActivationToken: vi.fn(),
   hashActivationToken: vi.fn((t: string) => `hash:${t}`),
   sendPasswordResetEmail: vi.fn(),
+  sendStaffLoginAlertEmail: vi.fn(),
   sendVerificationEmail: vi.fn(),
 }))
 
@@ -613,6 +621,58 @@ describe('auth-actions handlers and validators', () => {
           userId: 'user-1',
           ipAddress: '127.0.0.1',
           userAgent: 'Vitest',
+        }),
+      )
+    })
+
+    it('stamps lastSeenAt and notifies active super admins when a staff member logs in', async () => {
+      const mockSession = {
+        user: {
+          id: 'staff-1',
+          name: 'Ana Cruz',
+          email: 'ana@resort.com',
+          role: 'cms_editor',
+        },
+        session: {
+          ipAddress: '203.0.113.10',
+          userAgent:
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0',
+        },
+      }
+      vi.mocked(authSession).mockResolvedValueOnce(mockSession as any)
+      vi.mocked(logActivity).mockResolvedValueOnce({} as any)
+      vi.mocked(prisma.user.update).mockResolvedValueOnce({} as any)
+      vi.mocked(prisma.user.findMany).mockResolvedValueOnce([
+        {
+          id: 'sa-1',
+          name: 'Jenny Owner',
+          email: 'owner@resort.com',
+        },
+      ] as any)
+      vi.mocked(createNotification).mockResolvedValueOnce({} as any)
+      vi.mocked(sendStaffLoginAlertEmail).mockResolvedValueOnce(null)
+
+      const result = await logUserLoginHandler()
+
+      expect(result).toEqual({ success: true })
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'staff-1' },
+        data: { lastSeenAt: expect.any(Date) },
+      })
+      expect(createNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'USER_LOGIN',
+          userId: 'sa-1',
+          href: '/admin/users',
+          title: 'Staff Sign-In: Ana Cruz',
+        }),
+      )
+      expect(sendStaffLoginAlertEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'owner@resort.com',
+          staffName: 'Ana Cruz',
+          staffEmail: 'ana@resort.com',
+          ipAddress: '203.0.113.10',
         }),
       )
     })

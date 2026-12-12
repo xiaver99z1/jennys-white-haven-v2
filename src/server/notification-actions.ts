@@ -58,11 +58,15 @@ export async function getNotificationsHandler({
 }: {
   data?: GetNotificationsInput
 }): Promise<NotificationsResponse> {
-  await assertNotificationFeedAccess()
+  const session = await assertNotificationFeedAccess()
 
   const filter = data?.filter ?? 'all'
   const limit = data?.limit ?? 50
-  const where = filter === 'unread' ? { isRead: false } : {}
+  const scopeWhere = {
+    OR: [{ userId: null }, { userId: session.user.id }],
+  }
+  const where =
+    filter === 'unread' ? { ...scopeWhere, isRead: false } : scopeWhere
 
   const [items, unreadCount] = await Promise.all([
     prisma.notification.findMany({
@@ -71,7 +75,7 @@ export async function getNotificationsHandler({
       take: limit,
     }),
     prisma.notification.count({
-      where: { isRead: false },
+      where: { ...scopeWhere, isRead: false },
     }),
   ])
 
@@ -94,10 +98,13 @@ export async function markNotificationReadHandler({
 }: {
   data: { id: string }
 }) {
-  await assertNotificationFeedAccess()
+  const session = await assertNotificationFeedAccess()
 
-  await prisma.notification.update({
-    where: { id: data.id },
+  await prisma.notification.updateMany({
+    where: {
+      id: data.id,
+      OR: [{ userId: null }, { userId: session.user.id }],
+    },
     data: {
       isRead: true,
       readAt: new Date(),
@@ -112,10 +119,13 @@ export const markNotificationRead = createServerFn({ method: 'POST' })
   .handler(markNotificationReadHandler)
 
 export async function markAllNotificationsReadHandler() {
-  await assertNotificationFeedAccess()
+  const session = await assertNotificationFeedAccess()
 
   await prisma.notification.updateMany({
-    where: { isRead: false },
+    where: {
+      isRead: false,
+      OR: [{ userId: null }, { userId: session.user.id }],
+    },
     data: {
       isRead: true,
       readAt: new Date(),

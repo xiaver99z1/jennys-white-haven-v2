@@ -2,7 +2,7 @@
 
 - `src/routes/` — file-based routes (TanStack Router)
   - `__root.tsx` → Root HTML shell, global styles, `I18nProvider`, and `CurrencyProvider`
-  - `index.tsx`, `rooms/index.tsx`, `rooms/$id.tsx`, `explore.tsx`, `about.tsx`, `gallery.tsx`, `reviews.tsx`, `contact.tsx`, `booking-status.tsx` → Public visitor site (homepage, rooms & availability search, room reservation form, Camotes Island tourist spots guide, about us editorial page, photo gallery, verified guest reviews, contact & Google Map, booking status & post-stay review submission)
+  - `index.tsx`, `rooms/index.tsx`, `rooms/$id.tsx`, `explore.tsx`, `about.tsx`, `gallery.tsx`, `reviews.tsx`, `review-invite.$token.tsx`, `contact.tsx`, `booking-status.tsx` → Public visitor site (homepage, rooms & availability search, room reservation form, Camotes Island tourist spots guide, about us editorial page, photo gallery, verified guest reviews, secret one-time past-guest review invitation page, contact & Google Map, booking status & post-stay review submission)
   - `verify-activation.tsx`, `reset-password.tsx` → Staff email activation and password reset pages
   - `api/auth/$.ts`, `api/media/$.ts` → Better Auth handler and media proxy/signed-access endpoint
 - `src/routes/admin/` — Admin section

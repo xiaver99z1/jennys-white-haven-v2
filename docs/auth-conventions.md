@@ -14,6 +14,9 @@ We use **Better Auth** for authentication and role-based access control (`src/li
 - Login page: `/admin/login` (full page, **no sidebar**)
 - Method: Email + Password only (all password fields across `/admin/login`, `/admin/setup`, `/reset-password`, `/admin/profile`, staff edit modals, and step-up password prompts use the shared `<PasswordInput>` / `<PasswordField>` eye-icon visibility toggle, resetting to hidden on close/cancel)
 - After successful login or initial setup → redirect to `/admin` using `window.location.replace()`
+- Super Admin login alerts & real-time staff presence:
+  - Signing in via `logUserLogin` updates `User.lastSeenAt`, creates targeted `USER_LOGIN` notifications (`userId = superAdmin.id`, private to each Super Admin via user-scoped notification queries), and sends non-blocking security sign-in alert emails (`sendStaffLoginAlertEmail`).
+  - All authenticated admin routes send a 30s visibility-aware presence heartbeat (`heartbeatAdminPresence` or `heartbeatUserPresence`) and clear `lastSeenAt` on logout; `/admin/users` polls `getUsersPresence` every 15s to show real-time **Online** / **Last seen** status.
 - Logout → `window.location.replace("/admin/login")`
 - All `/admin/*` routes (except `/admin/login` and `/admin/setup`) are protected
 

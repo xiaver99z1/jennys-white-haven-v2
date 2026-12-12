@@ -151,3 +151,48 @@ export function formatCooldownDuration(totalSeconds: number): string {
   if (minutes === 0) return `${seconds}s`
   return `${minutes}m ${String(seconds).padStart(2, '0')}s`
 }
+
+/** Window within which a staff user's lastSeenAt heartbeat counts as real-time Online. */
+export const USER_ONLINE_WINDOW_MS = 90 * 1000
+/** Polling interval for refreshing real-time user presence in User Management. */
+export const USER_PRESENCE_POLL_MS = 15 * 1000
+
+/**
+ * Returns true if the staff member sent a presence heartbeat within `USER_ONLINE_WINDOW_MS`.
+ */
+export function isUserOnline(
+  lastSeenAt?: Date | string | null,
+  nowMs: number = Date.now(),
+): boolean {
+  if (!lastSeenAt) return false
+  const ts =
+    lastSeenAt instanceof Date
+      ? lastSeenAt.getTime()
+      : new Date(lastSeenAt).getTime()
+  if (Number.isNaN(ts)) return false
+  return nowMs - ts <= USER_ONLINE_WINDOW_MS
+}
+
+/**
+ * Formats a concise human-readable presence label ("Online", "3m ago", "2h ago", "Offline").
+ */
+export function formatLastSeenLabel(
+  lastSeenAt?: Date | string | null,
+  nowMs: number = Date.now(),
+): string {
+  if (!lastSeenAt) return 'Offline'
+  const ts =
+    lastSeenAt instanceof Date
+      ? lastSeenAt.getTime()
+      : new Date(lastSeenAt).getTime()
+  if (Number.isNaN(ts)) return 'Offline'
+  const diffMs = Math.max(0, nowMs - ts)
+  if (diffMs <= USER_ONLINE_WINDOW_MS) return 'Online'
+  const mins = Math.floor(diffMs / 60_000)
+  if (mins < 60) return `${mins}m ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d ago`
+  return 'Offline'
+}

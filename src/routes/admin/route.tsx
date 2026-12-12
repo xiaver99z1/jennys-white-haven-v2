@@ -15,7 +15,7 @@ import {
   hasRbacCapability,
 } from '#/lib/constants/rbac'
 import { hasPermission } from '#/lib/permissions'
-import { logUserLogout } from '#/server/auth-actions'
+import { heartbeatUserPresence, logUserLogout } from '#/server/auth-actions'
 import { heartbeatAdminPresence } from '#/server/chat-actions'
 import { getPublicBrandLogos } from '#/server/cms-actions'
 import { resolveRoleRbac } from '#/server/rbac'
@@ -232,34 +232,48 @@ function AdminLayout() {
     })
   }, [isAuthPage])
 
-  // Live chat staff online presence heartbeat & unread count sync
+  // Real-time staff presence heartbeat (all authenticated roles) + live chat unread count sync
   useEffect(() => {
+    if (isAuthPage) return
     const canUseChat = rbacSnapshot
       ? hasRbacCapability(rbacSnapshot, 'manage:chat')
       : hasPermission(sessionData?.user, 'manage:chat')
-    if (isAuthPage || !canUseChat) return
     let active = true
 
     const syncPresence = () => {
       if (document.visibilityState === 'hidden') return
-      heartbeatAdminPresence({ data: {} })
-        .then((res) => {
-          if (active) {
-            setUnreadChatCount(res.unreadThreadsCount)
-          }
-        })
-        .catch(() => {
+      if (canUseChat) {
+        heartbeatAdminPresence({ data: {} })
+          .then((res) => {
+            if (active) {
+              setUnreadChatCount(res.unreadThreadsCount)
+            }
+          })
+          .catch(() => {
+            /* ignore transient network errors */
+          })
+      } else {
+        heartbeatUserPresence().catch(() => {
           /* ignore transient network errors */
         })
+      }
+    }
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncPresence()
+      }
     }
 
     syncPresence()
     const interval = setInterval(syncPresence, ADMIN_PRESENCE_HEARTBEAT_MS)
     window.addEventListener('admin-chat-refresh', syncPresence)
+    document.addEventListener('visibilitychange', handleVisibility)
     return () => {
       active = false
       clearInterval(interval)
       window.removeEventListener('admin-chat-refresh', syncPresence)
+      document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [isAuthPage, rbacSnapshot, sessionData?.user])
 

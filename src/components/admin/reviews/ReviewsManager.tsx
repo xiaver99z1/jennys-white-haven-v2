@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { ConfirmModal } from '#/components/common/ConfirmModal'
 import { StatusBadge } from '#/components/common/StatusBadge'
+import { ReviewInvitesPanel } from '#/components/admin/reviews/ReviewInvitesPanel'
 import {
   formatDate,
   getErrorMessage,
@@ -19,15 +20,25 @@ import {
 } from '#/lib/formatters'
 import { deleteReview, moderateReview } from '#/server/review-actions'
 import { useCanViewResource } from '#/lib/admin-access'
-import type { AdminReviewItem, ReviewStatus } from '#/types'
+import type {
+  AdminReviewInviteItem,
+  AdminReviewItem,
+  ReviewStatus,
+} from '#/types'
 
 interface ReviewsManagerProps {
   initialReviews: AdminReviewItem[]
+  initialInvites?: AdminReviewInviteItem[]
+  roomNames?: string[]
 }
 
 type FilterTab = 'ALL' | ReviewStatus
 
-export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
+export function ReviewsManager({
+  initialReviews,
+  initialInvites = [],
+  roomNames = [],
+}: ReviewsManagerProps) {
   const router = useRouter()
   const showKpis = useCanViewResource('section.reviews.kpis')
   const showModeration = useCanViewResource('section.reviews.moderation')
@@ -179,6 +190,13 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
           <ExternalLink className="w-3.5 h-3.5" />
         </Link>
       </div>
+
+      {/* Secret Review Invite Links for Past Guests */}
+      <ReviewInvitesPanel
+        initialInvites={initialInvites}
+        roomNames={roomNames}
+        canManage={showModeration}
+      />
 
       {/* KPI Summary Cards */}
       {showKpis && (

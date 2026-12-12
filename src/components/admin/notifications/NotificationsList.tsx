@@ -25,6 +25,8 @@ function getTypeBadgeClass(type: string) {
       return 'bg-amber-50 text-amber-800 border-amber-200'
     case 'BOOKING_CREATED':
       return 'bg-sky-50 text-sky-700 border-sky-200'
+    case 'USER_LOGIN':
+      return 'bg-indigo-50 text-indigo-700 border-indigo-200'
     case 'BOOKING_CHECKIN':
     case 'BOOKING_CHECKOUT':
       return 'bg-amber-50 text-amber-800 border-amber-200'

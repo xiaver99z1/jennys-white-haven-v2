@@ -115,9 +115,15 @@ export function AdminNavbar({
       }
     }
     loadNotifications()
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadNotifications()
+      }
+    }, 30_000)
     window.addEventListener('admin-notifications-refresh', loadNotifications)
     return () => {
       isMountedRef.current = false
+      window.clearInterval(poll)
       window.removeEventListener(
         'admin-notifications-refresh',
         loadNotifications,
