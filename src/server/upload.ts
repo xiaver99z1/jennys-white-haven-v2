@@ -9,6 +9,7 @@ import {
   createR2PresignedUploadUrl,
   deleteR2Object,
   extractObjectKey,
+  headR2Object,
   isBase64DataUrl,
   isR2ManagedObjectKey,
   putR2Object,
@@ -79,9 +80,13 @@ export async function getPresignedUploadUrlHandler({
       throw new Error('Unauthorized: Insufficient permissions.')
     }
     if (
-      typeof data.sizeBytes === 'number' &&
-      data.sizeBytes > MAX_HERO_VIDEO_BYTES
+      typeof data.sizeBytes !== 'number' ||
+      !Number.isFinite(data.sizeBytes) ||
+      data.sizeBytes <= 0
     ) {
+      throw new Error('Valid video file size is required.')
+    }
+    if (data.sizeBytes > MAX_HERO_VIDEO_BYTES) {
       throw new Error('Video exceeds the maximum 25 MB upload limit.')
     }
   }
@@ -112,6 +117,10 @@ export async function getPresignedUploadUrlHandler({
   const presigned = await createR2PresignedUploadUrl({
     objectKey,
     mimeType,
+    contentLength:
+      typeof data.sizeBytes === 'number' && data.sizeBytes > 0
+        ? data.sizeBytes
+        : undefined,
     isPrivate,
   })
 
@@ -144,6 +153,32 @@ export async function markPresignedMediaReadyHandler({
   if (!key || !isR2ManagedObjectKey(key)) {
     throw new Error('Valid object key is required')
   }
+
+  const isPrivate = key.startsWith('private/')
+  const mediaRecord = await prisma.media.findUnique({
+    where: { objectKey: key },
+    select: { mimeType: true, uploadedById: true, status: true },
+  })
+  if (
+    !mediaRecord ||
+    mediaRecord.uploadedById !== session.user.id ||
+    mediaRecord.status !== 'PENDING_UPLOAD'
+  ) {
+    throw new Error('Pending media upload not found.')
+  }
+
+  let verifiedSizeBytes: number | undefined
+  if (ALLOWED_PUBLIC_VIDEO_MIME_TYPES.has(mediaRecord.mimeType)) {
+    const head = await headR2Object({ objectKey: key, isPrivate })
+    if (head) {
+      if (head.contentLength <= 0 || head.contentLength > MAX_HERO_VIDEO_BYTES) {
+        await deleteSingleR2Media(key, isPrivate)
+        throw new Error('Uploaded video exceeds the maximum 25 MB size limit.')
+      }
+      verifiedSizeBytes = head.contentLength
+    }
+  }
+
   await prisma.media.updateMany({
     where: {
       objectKey: key,
@@ -153,11 +188,14 @@ export async function markPresignedMediaReadyHandler({
     data: {
       status: 'READY',
       deletedAt: null,
+      ...(verifiedSizeBytes !== undefined
+        ? { sizeBytes: verifiedSizeBytes }
+        : {}),
     },
   })
   return {
     objectKey: key,
-    publicUrl: key.startsWith('private/') ? key : resolvePublicMediaUrl(key),
+    publicUrl: isPrivate ? key : resolvePublicMediaUrl(key),
   }
 }
 

@@ -8,6 +8,7 @@ import {
   Settings,
   ShieldCheck,
   Star,
+  Tag,
 } from 'lucide-react'
 import {
   REPORT_SECTION_ROUTES,
@@ -69,6 +70,12 @@ export function AdminSidebar({
   const showDashboard = canShowPage('page.dashboard', 'view:bookings')
   const showBookings = canShowPage('page.bookings', 'view:bookings')
   const showRooms = canShowPage('page.rooms', 'view:rooms')
+  const showDiscounts = canShowPage(
+    'page.discounts',
+    'view:rooms',
+    'update:rooms',
+    false,
+  )
   const showGuests = canShowPage('page.guests', 'view:guests')
   const showChat = canShowPage('page.chat', 'manage:chat')
   const showReports =
@@ -200,6 +207,13 @@ export function AdminSidebar({
                     />
                   </svg>
                 }
+              />
+            )}
+            {showDiscounts && (
+              <NavItem
+                to="/admin/discounts"
+                label="Discounts"
+                icon={<Tag className="w-5 h-5" />}
               />
             )}
             {showGuests && (

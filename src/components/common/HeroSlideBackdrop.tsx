@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import {
   DEFAULT_HERO_IMAGE_FIT,
@@ -33,15 +33,34 @@ export function HeroSlideBackdrop({
   alt,
   viewport,
   isActive = true,
-  prefersReducedMotion = false,
+  prefersReducedMotion,
   fetchPriority,
   loading,
   sizes,
 }: HeroSlideBackdropProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const [systemReducedMotion, setSystemReducedMotion] = useState(false)
+
+  useEffect(() => {
+    if (
+      prefersReducedMotion !== undefined ||
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      return
+    }
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    setSystemReducedMotion(mq.matches)
+    const onChange = (e: MediaQueryListEvent) =>
+      setSystemReducedMotion(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [prefersReducedMotion])
+
+  const effectiveReducedMotion = prefersReducedMotion ?? systemReducedMotion
   const videoUrl = slide.videoUrl?.trim() ?? ''
   const isVideoSlide = slide.mediaType === 'video' && Boolean(videoUrl)
-  const shouldPlayVideo = isVideoSlide && isActive && !prefersReducedMotion
+  const shouldPlayVideo = isVideoSlide && isActive && !effectiveReducedMotion
 
   useEffect(() => {
     const video = videoRef.current

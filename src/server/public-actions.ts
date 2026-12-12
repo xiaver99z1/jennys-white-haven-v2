@@ -8,6 +8,7 @@ import {
   isWholeHouseRoom,
 } from '#/lib/constants/rooms'
 import { isValidCalendarDate, formatPeso } from '#/lib/formatters'
+import { nextIsoDay, UNAVAILABLE_ROOM_DAY_STATUSES } from '#/lib/pricing'
 import { normalizePhoneForStorage, phonesMatch } from '#/lib/phone'
 import { isBase64DataUrl, resolvePublicMediaUrl } from '#/lib/r2'
 import {
@@ -102,32 +103,49 @@ export async function getPublicRoomsHandler({
   let anyRoomBooked = false
   if (hasValidDates) {
     const bounds = getStayOverlapBounds(data.checkIn!, data.checkOut!)
-    const [overlapping, overlappingBlocks] = await Promise.all([
-      prisma.booking.findMany({
-        where: {
-          deletedAt: null,
-          room: { deletedAt: null },
-          status: { in: ['CONFIRMED', 'CHECKED_IN'] },
-          checkIn: { lt: bounds.ltUpperBound },
-          checkOut: { gt: bounds.gtLowerBound },
-        },
-        select: {
-          roomId: true,
-          room: { select: { type: true } },
-        },
-      }),
-      prisma.blockedDate.findMany({
-        where: {
-          startDate: { lt: bounds.ltUpperBound },
-          endDate: { gt: bounds.gtLowerBound },
-          OR: [{ roomId: null }, { room: { deletedAt: null } }],
-        },
-        select: {
-          roomId: true,
-          room: { select: { type: true, deletedAt: true } },
-        },
-      }),
-    ])
+    const overrideClient = (
+      prisma as { roomDateOverride?: typeof prisma.roomDateOverride }
+    ).roomDateOverride
+    const [overlapping, overlappingBlocks, overlappingOverrides] =
+      await Promise.all([
+        prisma.booking.findMany({
+          where: {
+            deletedAt: null,
+            room: { deletedAt: null },
+            status: { in: ['CONFIRMED', 'CHECKED_IN'] },
+            checkIn: { lt: bounds.ltUpperBound },
+            checkOut: { gt: bounds.gtLowerBound },
+          },
+          select: {
+            roomId: true,
+            room: { select: { type: true } },
+          },
+        }),
+        prisma.blockedDate.findMany({
+          where: {
+            startDate: { lt: bounds.ltUpperBound },
+            endDate: { gt: bounds.gtLowerBound },
+            OR: [{ roomId: null }, { room: { deletedAt: null } }],
+          },
+          select: {
+            roomId: true,
+            room: { select: { type: true, deletedAt: true } },
+          },
+        }),
+        overrideClient?.findMany
+          ? overrideClient.findMany({
+              where: {
+                date: { gte: bounds.startDay, lt: bounds.endDay },
+                status: { in: UNAVAILABLE_ROOM_DAY_STATUSES },
+                room: { deletedAt: null },
+              },
+              select: {
+                roomId: true,
+                room: { select: { type: true } },
+              },
+            })
+          : Promise.resolve([]),
+      ])
     for (const b of overlapping) {
       anyRoomBooked = true
       unavailableRoomIds.add(b.roomId)
@@ -142,6 +160,13 @@ export async function getPublicRoomsHandler({
         wholeHouseBooked = true
       } else {
         unavailableRoomIds.add(block.roomId)
+      }
+    }
+    for (const ov of overlappingOverrides) {
+      anyRoomBooked = true
+      unavailableRoomIds.add(ov.roomId)
+      if (isWholeHouseRoom(ov.room)) {
+        wholeHouseBooked = true
       }
     }
   }
@@ -201,53 +226,84 @@ export async function getPublicRoomByIdHandler({
   let bookedRanges: Array<{ checkIn: string; checkOut: string }> = []
   try {
     const isWholeHouse = isWholeHouseRoom(room)
-    const [activeBookings, activeBlockedDates] = await Promise.all([
-      prisma.booking.findMany({
-        where: {
-          deletedAt: null,
-          status: { in: ['CONFIRMED', 'CHECKED_IN'] },
-          checkOut: { gt: startOfToday },
-          ...(isWholeHouse
-            ? { room: { deletedAt: null } }
-            : {
-                OR: [
-                  { roomId: room.id },
-                  {
-                    room: {
-                      deletedAt: null,
-                      type: { equals: 'Whole House', mode: 'insensitive' },
+    const todayPhIso = toPhIsoDate(startOfToday)
+    const overrideClient = (
+      prisma as { roomDateOverride?: typeof prisma.roomDateOverride }
+    ).roomDateOverride
+    const [activeBookings, activeBlockedDates, activeOverrides] =
+      await Promise.all([
+        prisma.booking.findMany({
+          where: {
+            deletedAt: null,
+            status: { in: ['CONFIRMED', 'CHECKED_IN'] },
+            checkOut: { gt: startOfToday },
+            ...(isWholeHouse
+              ? { room: { deletedAt: null } }
+              : {
+                  OR: [
+                    { roomId: room.id },
+                    {
+                      room: {
+                        deletedAt: null,
+                        type: { equals: 'Whole House', mode: 'insensitive' },
+                      },
                     },
-                  },
-                ],
-              }),
-        },
-        select: { checkIn: true, checkOut: true },
-        orderBy: { checkIn: 'asc' },
-      }),
-      prisma.blockedDate.findMany({
-        where: {
-          endDate: { gt: startOfToday },
-          ...(isWholeHouse
-            ? {
-                OR: [{ roomId: null }, { room: { deletedAt: null } }],
-              }
-            : {
-                OR: [
-                  { roomId: null },
-                  { roomId: room.id, room: { deletedAt: null } },
-                  {
-                    room: {
-                      deletedAt: null,
-                      type: { equals: 'Whole House', mode: 'insensitive' },
+                  ],
+                }),
+          },
+          select: { checkIn: true, checkOut: true },
+          orderBy: { checkIn: 'asc' },
+        }),
+        prisma.blockedDate.findMany({
+          where: {
+            endDate: { gt: startOfToday },
+            ...(isWholeHouse
+              ? {
+                  OR: [{ roomId: null }, { room: { deletedAt: null } }],
+                }
+              : {
+                  OR: [
+                    { roomId: null },
+                    { roomId: room.id, room: { deletedAt: null } },
+                    {
+                      room: {
+                        deletedAt: null,
+                        type: { equals: 'Whole House', mode: 'insensitive' },
+                      },
                     },
-                  },
-                ],
-              }),
-        },
-        select: { startDate: true, endDate: true },
-        orderBy: { startDate: 'asc' },
-      }),
-    ])
+                  ],
+                }),
+          },
+          select: { startDate: true, endDate: true },
+          orderBy: { startDate: 'asc' },
+        }),
+        overrideClient?.findMany
+          ? overrideClient.findMany({
+              where: {
+                date: { gte: todayPhIso },
+                status: { in: UNAVAILABLE_ROOM_DAY_STATUSES },
+                ...(isWholeHouse
+                  ? { room: { deletedAt: null } }
+                  : {
+                      OR: [
+                        { roomId: room.id },
+                        {
+                          room: {
+                            deletedAt: null,
+                            type: {
+                              equals: 'Whole House',
+                              mode: 'insensitive',
+                            },
+                          },
+                        },
+                      ],
+                    }),
+              },
+              select: { date: true },
+              orderBy: { date: 'asc' },
+            })
+          : Promise.resolve([]),
+      ])
     bookedRanges = [
       ...activeBookings.map((b) => ({
         checkIn: toPhIsoDate(new Date(b.checkIn)),
@@ -256,6 +312,10 @@ export async function getPublicRoomByIdHandler({
       ...activeBlockedDates.map((b) => ({
         checkIn: toPhIsoDate(new Date(b.startDate)),
         checkOut: toPhIsoDate(new Date(b.endDate)),
+      })),
+      ...activeOverrides.map((ov) => ({
+        checkIn: ov.date,
+        checkOut: nextIsoDay(ov.date),
       })),
     ]
   } catch {
@@ -397,6 +457,37 @@ export async function createPublicBookingHandler({
         if (overlappingBlock) {
           throw new Error(
             'Sorry, the property is unavailable for the selected dates.',
+          )
+        }
+      }
+
+      const txOverrideClient = (
+        tx as { roomDateOverride?: typeof prisma.roomDateOverride }
+      ).roomDateOverride
+      if (txOverrideClient?.findFirst) {
+        const overlappingOverride = await txOverrideClient.findFirst({
+          where: {
+            date: { gte: bounds.startDay, lt: bounds.endDay },
+            status: { in: UNAVAILABLE_ROOM_DAY_STATUSES },
+            ...(isWholeHouse
+              ? { room: { deletedAt: null } }
+              : {
+                  OR: [
+                    { roomId: data.roomId },
+                    {
+                      room: {
+                        deletedAt: null,
+                        type: { equals: 'Whole House', mode: 'insensitive' },
+                      },
+                    },
+                  ],
+                }),
+          },
+          select: { id: true },
+        })
+        if (overlappingOverride) {
+          throw new Error(
+            'Sorry, this room is unavailable for the selected dates.',
           )
         }
       }

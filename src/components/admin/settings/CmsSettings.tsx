@@ -139,6 +139,10 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
   const current =
     visibleSections.find((s) => s.key === activeKey) ?? visibleSections.at(0)
 
+  const [savedBaselineDraft, setSavedBaselineDraft] = useState<CmsSectionDraft>(
+    () => buildSectionDraft(current),
+  )
+
   const {
     present: draft,
     canUndo,
@@ -153,6 +157,8 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
     coalesceMs: 650,
     isEqual: isCmsDraftEqual,
   })
+
+  const hasUnsavedChanges = !isCmsDraftEqual(draft, savedBaselineDraft)
 
   const {
     title,
@@ -236,7 +242,7 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
   // Global Ctrl/Cmd+Z (Undo) & Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo) outside text inputs
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isSaving || isResetting) return
+      if (isSaving || isResetting || isUploading) return
       const isMod = e.ctrlKey || e.metaKey
       if (!isMod) return
 
@@ -264,11 +270,13 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [canUndo, canRedo, isSaving, isResetting, undo, redo])
+  }, [canUndo, canRedo, isSaving, isResetting, isUploading, undo, redo])
 
   function loadSectionIntoForm(section: CmsSectionData) {
     setActiveKey(section.key)
-    resetDraftHistory(buildSectionDraft(section))
+    const nextDraft = buildSectionDraft(section)
+    setSavedBaselineDraft(nextDraft)
+    resetDraftHistory(nextDraft)
     setNewImageUrl('')
     setError(null)
     setSuccessMsg(null)
@@ -315,6 +323,8 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
             if (currentIdx !== -1) {
               return prev.map((item, idx) => (idx === currentIdx ? url : item))
             }
+            // Original image was removed before upload completed: append safely instead of overwriting another image
+            return prev.includes(url) ? prev : [...prev, url]
           }
           return prev.map((item, idx) => (idx === targetIndex ? url : item))
         })
@@ -735,7 +745,7 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 self-start">
-                {canUndo && (
+                {hasUnsavedChanges && (
                   <span className="inline-flex items-center px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800">
                     Unsaved draft
                   </span>
@@ -748,7 +758,7 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
                 >
                   <button
                     type="button"
-                    disabled={!canUndo || isSaving || isResetting}
+                    disabled={!canUndo || isSaving || isResetting || isUploading}
                     onClick={undo}
                     aria-label="Undo change"
                     title="Undo last change (Ctrl+Z)"
@@ -764,7 +774,7 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
                   </button>
                   <button
                     type="button"
-                    disabled={!canRedo || isSaving || isResetting}
+                    disabled={!canRedo || isSaving || isResetting || isUploading}
                     onClick={redo}
                     aria-label="Redo change"
                     title="Redo change (Ctrl+Shift+Z)"
@@ -877,8 +887,8 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
                 ctaLabel={ctaLabel}
                 ctaHref={ctaHref}
                 disabled={isSaving || isResetting}
-                canUndo={canUndo}
-                canRedo={canRedo}
+                canUndo={canUndo && !isUploading}
+                canRedo={canRedo && !isUploading}
                 undoCount={undoCount}
                 onUndo={undo}
                 onRedo={redo}

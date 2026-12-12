@@ -18,6 +18,16 @@ vi.mock('#/components/admin/bookings/BookingCalendar', () => ({
   ),
 }))
 
+vi.mock('#/components/admin/bookings/MonthlyRateCalendar', () => ({
+  MonthlyRateCalendar: ({ bookings, onSelectBooking }: any) => (
+    <div data-testid="mock-monthly-calendar">
+      <button onClick={() => onSelectBooking(bookings[0])}>
+        Select Monthly Booking
+      </button>
+    </div>
+  ),
+}))
+
 vi.mock('#/components/admin/bookings/PaymentHistoryModal', () => ({
   PaymentHistoryModal: ({ isOpen, booking, onClose, onSuccess }: any) => {
     if (!isOpen || !booking) return null
@@ -403,13 +413,18 @@ describe('BookingsList', () => {
     await user.click(screen.getByRole('button', { name: /close payment/i }))
     expect(screen.queryByTestId('mock-payment-modal')).not.toBeInTheDocument()
 
-    // Toggle to Calendar view and select booking
-    await user.click(screen.getByRole('button', { name: /calendar/i }))
+    // Toggle to Weekly view (14-day room timeline) and select booking
+    await user.click(screen.getByRole('button', { name: /^weekly$/i }))
     expect(screen.getByTestId('mock-booking-calendar')).toBeInTheDocument()
     await user.click(
       screen.getByRole('button', { name: /select calendar booking/i }),
     )
     expect(screen.getByTestId('mock-edit-booking-modal')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /close edit/i }))
+
+    // Toggle to Calendar view (Monthly rate & availability calendar)
+    await user.click(screen.getByRole('button', { name: /^calendar$/i }))
+    expect(screen.getByTestId('mock-monthly-calendar')).toBeInTheDocument()
 
     // Toggle back to List view
     await user.click(screen.getByRole('button', { name: /^list$/i }))

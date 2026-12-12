@@ -16,6 +16,7 @@ const {
   mockBookingFindMany,
   mockBookingFindFirst,
   mockBlockedDateFindMany,
+  mockRoomDateOverrideFindMany,
   mockTransaction,
   mockCreateNotification,
   mockSendBookingConfirmationEmail,
@@ -25,6 +26,7 @@ const {
   mockBookingFindMany: vi.fn(),
   mockBookingFindFirst: vi.fn(),
   mockBlockedDateFindMany: vi.fn().mockResolvedValue([]),
+  mockRoomDateOverrideFindMany: vi.fn().mockResolvedValue([]),
   mockTransaction: vi.fn(),
   mockCreateNotification: vi.fn(),
   mockSendBookingConfirmationEmail: vi.fn(),
@@ -42,6 +44,9 @@ vi.mock('#/lib/prisma', () => ({
     },
     blockedDate: {
       findMany: mockBlockedDateFindMany,
+    },
+    roomDateOverride: {
+      findMany: mockRoomDateOverrideFindMany,
     },
     $transaction: mockTransaction,
   },
@@ -481,5 +486,115 @@ describe('public-actions', () => {
         take: 3,
       }),
     )
+  })
+
+  it('excludes rooms blocked via daily roomDateOverride in search, room detail, and guest booking', async () => {
+    // 1. Search hides overridden room r1 and Whole House
+    mockBookingFindMany.mockResolvedValueOnce([])
+    mockBlockedDateFindMany.mockResolvedValueOnce([])
+    mockRoomDateOverrideFindMany.mockResolvedValueOnce([
+      { roomId: 'r1', room: { type: 'Deluxe' } },
+    ])
+    mockRoomFindMany.mockResolvedValueOnce([
+      {
+        id: 'r1',
+        roomNumber: '101',
+        name: 'Blocked via Override',
+        type: 'Deluxe',
+        description: null,
+        capacity: 2,
+        pricePerNight: 3500,
+        amenities: [],
+        images: [],
+        status: 'AVAILABLE',
+      },
+      {
+        id: 'r2',
+        roomNumber: '102',
+        name: 'Available Room',
+        type: 'Deluxe',
+        description: null,
+        capacity: 2,
+        pricePerNight: 3500,
+        amenities: [],
+        images: [],
+        status: 'AVAILABLE',
+      },
+      {
+        id: 'r-wh',
+        roomNumber: 'WH-01',
+        name: 'Whole House',
+        type: 'Whole House',
+        description: null,
+        capacity: 12,
+        pricePerNight: 15000,
+        amenities: [],
+        images: [],
+        status: 'AVAILABLE',
+      },
+    ])
+
+    const availableRooms = await getPublicRoomsHandler({
+      data: { checkIn: '2026-08-10', checkOut: '2026-08-12' },
+    })
+    expect(availableRooms.map((r) => r.id)).toEqual(['r2'])
+
+    // 2. Room detail exposes unavailable override day in bookedRanges
+    mockRoomFindFirst.mockResolvedValueOnce({
+      id: 'r1',
+      roomNumber: '101',
+      name: 'Blocked via Override',
+      type: 'Deluxe',
+      description: null,
+      capacity: 2,
+      pricePerNight: 3500,
+      amenities: [],
+      images: [],
+      status: 'AVAILABLE',
+    })
+    mockBookingFindMany.mockResolvedValueOnce([])
+    mockBlockedDateFindMany.mockResolvedValueOnce([])
+    mockRoomDateOverrideFindMany.mockResolvedValueOnce([{ date: '2026-08-11' }])
+
+    const detail = await getPublicRoomByIdHandler({ data: { id: 'r1' } })
+    expect(detail?.bookedRanges).toEqual([
+      { checkIn: '2026-08-11', checkOut: '2026-08-12' },
+    ])
+
+    // 3. Guest booking rejects stays overlapping an unavailable override
+    const tx = {
+      room: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'r1',
+          roomNumber: '101',
+          capacity: 2,
+          pricePerNight: 3500,
+          type: 'Deluxe',
+          deletedAt: null,
+          status: 'AVAILABLE',
+        }),
+      },
+      blockedDate: { findFirst: vi.fn().mockResolvedValue(null) },
+      roomDateOverride: { findFirst: vi.fn().mockResolvedValue({ id: 'ov-1' }) },
+      booking: { findFirst: vi.fn(), create: vi.fn() },
+    }
+    mockTransaction.mockImplementationOnce(
+      async (cb: (t: typeof tx) => unknown) => cb(tx),
+    )
+
+    await expect(
+      createPublicBookingHandler({
+        data: {
+          roomId: 'r1',
+          checkIn: '2026-08-10',
+          checkOut: '2026-08-12',
+          guestsCount: 2,
+          firstName: 'Juan',
+          lastName: 'Cruz',
+          phone: '09171234567',
+        },
+      }),
+    ).rejects.toThrow(/unavailable for the selected dates/i)
+    expect(tx.booking.create).not.toHaveBeenCalled()
   })
 })

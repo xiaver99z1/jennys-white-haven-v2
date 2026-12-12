@@ -66,6 +66,15 @@ describe('validateHeroVideoFile', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:hero-video-test')
   })
 
+  it('rejects unknown or zero video durations instead of treating them as 0s', async () => {
+    const { revokeObjectURL } = mockVideoMetadata(Number.NaN)
+    const unknownClip = new File(['mp4'], 'stream.mp4', { type: 'video/mp4' })
+    await expect(validateHeroVideoFile(unknownClip)).rejects.toThrow(
+      /Could not determine video duration/i,
+    )
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:hero-video-test')
+  })
+
   it('accepts valid 12-second MP4 video and returns metadata', async () => {
     const { revokeObjectURL } = mockVideoMetadata(12, 1920, 1080)
     const goodClip = new File(['mp4'], 'sunrise.mp4', { type: 'video/mp4' })

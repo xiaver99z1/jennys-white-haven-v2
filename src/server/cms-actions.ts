@@ -31,6 +31,7 @@ import {
   normalizeImageMimeType,
   purgeReplacedR2Objects,
 } from '#/server/upload'
+import { normalizeMediaMimeType } from '#/lib/constants/media'
 import type { BrandLogosConfig, CmsSectionData, CmsSectionKey } from '#/types'
 
 const VALID_KEYS = new Set<string>(DEFAULT_CMS_SECTIONS.map((s) => s.key))
@@ -400,16 +401,31 @@ export const upsertCmsSectionHandler = createServerOnlyFn(
           'Binary Base64 image data is not allowed in PostgreSQL. Upload via Cloudflare R2 instead.',
         )
       }
+      if (
+        parsedHero.slides.some((slide) => isBase64DataUrl(slide.videoUrl ?? ''))
+      ) {
+        throw new Error(
+          'Binary Base64 video data is not allowed in PostgreSQL. Upload via Cloudflare R2 instead.',
+        )
+      }
+      const heroImageKeys: string[] = []
       const normalizedSlides = parsedHero.slides.map((slide) => {
-        const key = extractObjectKey(slide.image)
-        if (key) extraMediaKeys.push(key)
-        return { ...slide, image: key }
+        const imageKey = extractObjectKey(slide.image)
+        const videoKey = extractObjectKey(slide.videoUrl ?? '')
+        if (imageKey) {
+          heroImageKeys.push(imageKey)
+          extraMediaKeys.push(imageKey)
+        }
+        if (videoKey) {
+          extraMediaKeys.push(videoKey)
+        }
+        return { ...slide, image: imageKey, videoUrl: videoKey }
       })
       cleanMeta.heroConfigJson = serializeHeroConfig({
         ...parsedHero,
         slides: normalizedSlides,
       })
-      cleanImages = Array.from(new Set(extraMediaKeys))
+      cleanImages = Array.from(new Set(heroImageKeys))
     }
 
     if (data.key === 'explore' && cleanMeta.spotsJson) {
@@ -536,7 +552,10 @@ export const upsertCmsSectionHandler = createServerOnlyFn(
           create: {
             objectKey,
             bucket: 'public',
-            mimeType: normalizeImageMimeType('', objectKey) || 'image/webp',
+            mimeType:
+              normalizeMediaMimeType('', objectKey, { allowVideo: true }) ||
+              normalizeImageMimeType('', objectKey) ||
+              'image/webp',
             status: 'READY',
             uploadedById: admin.id,
           },

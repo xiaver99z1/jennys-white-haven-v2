@@ -4,6 +4,7 @@ import { normalizeMediaMimeType } from '#/lib/constants/media'
 import { validateHeroVideoFile } from '#/lib/hero-video'
 import type { ValidatedHeroVideoMeta } from '#/lib/hero-video'
 import {
+  deleteUploadedMedia,
   getPresignedUploadUrl,
   markPresignedMediaReady,
   uploadAvatar,
@@ -67,6 +68,12 @@ export async function uploadCmsHeroVideo(
       })
       return { url: ready.publicUrl || presigned.publicUrl, meta }
     } catch (directErr) {
+      // Queue the abandoned presigned upload for cleanup before falling back or failing
+      await deleteUploadedMedia({
+        data: { keyOrUrl: presigned.objectKey },
+      }).catch(() => {
+        // Best-effort cleanup; background cleanup job also handles PENDING_DELETE rows
+      })
       if (file.size > DIRECT_FORMDATA_FALLBACK_MAX_BYTES) {
         throw new Error(
           directErr instanceof Error
@@ -75,6 +82,11 @@ export async function uploadCmsHeroVideo(
         )
       }
     }
+  } else {
+    // No presigned upload URL configured (local dev fallback): remove the unused PENDING_UPLOAD row
+    await deleteUploadedMedia({
+      data: { keyOrUrl: presigned.objectKey },
+    }).catch(() => {})
   }
 
   const formData = new FormData()

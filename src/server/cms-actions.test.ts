@@ -623,4 +623,120 @@ describe('cms-actions', () => {
     await getPublicCmsSectionsHandler()
     expect(mockFindMany).toHaveBeenCalledTimes(2)
   })
+
+  it('rejects Base64 hero videoUrl, normalizes R2 videoUrl to object key, and retains it in purgeReplacedR2Objects', async () => {
+    const heroWithBase64Video = serializeHeroConfig({
+      ...DEFAULT_HERO_CONFIG,
+      slides: [
+        {
+          ...DEFAULT_HERO_CONFIG.slides[0],
+          mediaType: 'video',
+          image: '',
+          videoUrl: 'data:video/mp4;base64,AAAA',
+        },
+      ],
+    })
+
+    await expect(
+      upsertCmsSectionHandler({
+        data: {
+          key: 'hero',
+          title: '',
+          images: [],
+          metadata: { heroConfigJson: heroWithBase64Video },
+          isPublished: true,
+        },
+      }),
+    ).rejects.toThrow(
+      'Binary Base64 video data is not allowed in PostgreSQL. Upload via Cloudflare R2 instead.',
+    )
+
+    const { prisma } = await import('#/lib/prisma')
+    const uploadModule = await import('#/server/upload')
+    const purgeSpy = vi
+      .spyOn(uploadModule, 'purgeReplacedR2Objects')
+      .mockResolvedValueOnce(undefined)
+
+    vi.mocked(prisma.siteSection.findUnique).mockResolvedValueOnce({
+      images: [],
+      metadata: {
+        heroConfigJson: serializeHeroConfig({
+          ...DEFAULT_HERO_CONFIG,
+          slides: [
+            {
+              ...DEFAULT_HERO_CONFIG.slides[0],
+              mediaType: 'video',
+              image: 'cms/poster.webp',
+              videoUrl: 'cms/loop.mp4',
+            },
+          ],
+        }),
+      },
+    } as never)
+
+    const validHeroWithVideo = serializeHeroConfig({
+      ...DEFAULT_HERO_CONFIG,
+      slides: [
+        {
+          ...DEFAULT_HERO_CONFIG.slides[0],
+          mediaType: 'video',
+          image: '/api/media/view?key=cms%2Fposter.webp',
+          videoUrl: '/api/media/view?key=cms%2Floop.mp4',
+        },
+      ],
+    })
+
+    mockUpsert.mockResolvedValueOnce({
+      id: 'sec-hero',
+      key: 'hero',
+      title: '',
+      subtitle: null,
+      body: null,
+      ctaLabel: 'Explore Rooms',
+      ctaHref: '/rooms',
+      images: ['cms/poster.webp'],
+      metadata: {
+        heroConfigJson: serializeHeroConfig({
+          ...DEFAULT_HERO_CONFIG,
+          slides: [
+            {
+              ...DEFAULT_HERO_CONFIG.slides[0],
+              mediaType: 'video',
+              image: 'cms/poster.webp',
+              videoUrl: 'cms/loop.mp4',
+            },
+          ],
+        }),
+      },
+      isPublished: true,
+      sortOrder: 0,
+      updatedAt: new Date('2026-03-06T00:00:00Z'),
+      updatedBy: { name: 'Jenny Owner' },
+    })
+
+    const saved = await upsertCmsSectionHandler({
+      data: {
+        key: 'hero',
+        title: '',
+        images: [],
+        metadata: { heroConfigJson: validHeroWithVideo },
+        isPublished: true,
+      },
+    })
+
+    expect(saved.success).toBe(true)
+    // DB payload stores normalized object key (not resolved /api/media/view URL)
+    const upsertArg = mockUpsert.mock.lastCall?.[0] as {
+      update: { metadata: { heroConfigJson: string } }
+    }
+    expect(upsertArg.update.metadata.heroConfigJson).toContain(
+      '"videoUrl":"cms/loop.mp4"',
+    )
+    // Both poster and video keys are retained in purgeReplacedR2Objects
+    expect(purgeSpy).toHaveBeenCalledWith(
+      expect.arrayContaining(['cms/poster.webp', 'cms/loop.mp4']),
+      expect.arrayContaining(['cms/poster.webp', 'cms/loop.mp4']),
+    )
+    purgeSpy.mockRestore()
+  })
 })

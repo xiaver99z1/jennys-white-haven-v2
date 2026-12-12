@@ -1,15 +1,18 @@
-import { useState, useEffect } from 'react'
-import { X, Check, Search, Sparkles } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { X, Check, Copy, Search, Sparkles } from 'lucide-react'
 import {
   RESORT_AMENITY_CATEGORIES,
   normalizeAmenitiesList,
 } from '#/lib/constants/rooms'
+import type { RoomAmenityCopyOption } from '#/types'
 
 interface AmenitySelectorModalProps {
   isOpen: boolean
   onClose: () => void
   selectedAmenities: string[]
   onSave: (amenities: string[]) => void
+  copyFromRooms?: RoomAmenityCopyOption[]
+  currentRoomId?: string
 }
 
 export function AmenitySelectorModal({
@@ -17,22 +20,39 @@ export function AmenitySelectorModal({
   onClose,
   selectedAmenities,
   onSave,
+  copyFromRooms = [],
+  currentRoomId,
 }: AmenitySelectorModalProps) {
   const [tempSelected, setTempSelected] = useState<string[]>(() =>
     normalizeAmenitiesList(selectedAmenities),
   )
   const [searchQuery, setSearchQuery] = useState('')
+  const [copiedNotice, setCopiedNotice] = useState<string | null>(null)
+
+  const copyableRooms = useMemo(
+    () =>
+      copyFromRooms
+        .filter((room) => room.id !== currentRoomId)
+        .map((room) => ({
+          ...room,
+          amenities: normalizeAmenitiesList(room.amenities),
+        }))
+        .filter((room) => room.amenities.length > 0),
+    [copyFromRooms, currentRoomId],
+  )
 
   useEffect(() => {
     if (isOpen) {
       setTempSelected(normalizeAmenitiesList(selectedAmenities))
       setSearchQuery('')
+      setCopiedNotice(null)
     }
   }, [isOpen, selectedAmenities])
 
   if (!isOpen) return null
 
   const handleToggle = (amenity: string) => {
+    setCopiedNotice(null)
     setTempSelected((prev) =>
       prev.includes(amenity)
         ? prev.filter((item) => item !== amenity)
@@ -41,6 +61,7 @@ export function AmenitySelectorModal({
   }
 
   const handleSelectAllCategory = (items: readonly string[]) => {
+    setCopiedNotice(null)
     const allSelected = items.every((item) => tempSelected.includes(item))
     if (allSelected) {
       setTempSelected((prev) => prev.filter((item) => !items.includes(item)))
@@ -49,55 +70,110 @@ export function AmenitySelectorModal({
     }
   }
 
+  const handleCopyFromRoom = (roomId: string) => {
+    if (!roomId) return
+    const source = copyableRooms.find((r) => r.id === roomId)
+    if (!source) return
+    setTempSelected(source.amenities)
+    setCopiedNotice(
+      `Copied ${source.amenities.length} amenities from Room ${source.roomNumber} (${source.name})`,
+    )
+  }
+
   const handleApply = () => {
     onSave(normalizeAmenitiesList(tempSelected))
     onClose()
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-60 p-4 sm:p-6">
-      <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-60 p-3 sm:p-6">
+      <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-stone-100 p-5 bg-stone-50/50 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-900 flex items-center justify-center border border-amber-200 shadow-2xs">
-              <Sparkles className="w-5 h-5" />
+        <div className="flex flex-col gap-3 border-b border-stone-100 p-4 sm:p-5 bg-stone-50/50 shrink-0">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3 min-w-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-900 flex items-center justify-center border border-amber-200 shadow-2xs shrink-0">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold text-stone-900 truncate">
+                    Select Resort Amenities
+                  </h3>
+                  <p className="text-xs text-stone-500">
+                    Check off all available amenities for this room (
+                    {tempSelected.length} selected)
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                aria-label="Close amenities selector"
+                onClick={onClose}
+                className="p-2 text-stone-400 hover:text-stone-600 rounded-xl hover:bg-stone-200/60 transition cursor-pointer md:hidden shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-            <div>
-              <h3 className="text-lg font-bold text-stone-900">
-                Select Resort Amenities
-              </h3>
-              <p className="text-xs text-stone-500">
-                Check off all available amenities for this room (
-                {tempSelected.length} selected)
-              </p>
+
+            {/* Responsive Copy From Room + Search Bar (single DOM instance) */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              {copyableRooms.length > 0 && (
+                <div className="relative sm:w-56">
+                  <Copy className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-amber-800 pointer-events-none" />
+                  <select
+                    aria-label="Copy amenities from room"
+                    value=""
+                    onChange={(e) => handleCopyFromRoom(e.target.value)}
+                    className="w-full pl-8 pr-3 py-2 sm:py-1.5 text-xs font-medium rounded-xl border border-amber-200 bg-amber-50/70 text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 cursor-pointer"
+                  >
+                    <option value="">Copy from room...</option>
+                    {copyableRooms.map((room) => (
+                      <option key={room.id} value={room.id}>
+                        Room {room.roomNumber} — {room.name} (
+                        {room.amenities.length})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="relative sm:w-52">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+                <input
+                  type="text"
+                  placeholder="Search amenities..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 sm:py-1.5 text-xs rounded-xl border border-stone-200 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                />
+              </div>
+
+              <button
+                type="button"
+                aria-label="Close amenities selector"
+                onClick={onClose}
+                className="hidden md:inline-flex p-2 text-stone-400 hover:text-stone-600 rounded-xl hover:bg-stone-200/60 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Search Filter */}
-            <div className="relative w-64 hidden sm:block">
-              <Search className="w-4 h-4 absolute left-3 top-2.5 text-stone-400" />
-              <input
-                type="text"
-                placeholder="Search amenities..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
-              />
-            </div>
-
-            <button
-              onClick={onClose}
-              className="p-2 text-stone-400 hover:text-stone-600 rounded-xl hover:bg-stone-200/60 transition cursor-pointer"
+          {copiedNotice && (
+            <div
+              role="status"
+              className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium"
             >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span>{copiedNotice}</span>
+            </div>
+          )}
         </div>
 
         {/* Scrollable Categories Grid */}
-        <div className="p-6 overflow-y-auto flex-1 space-y-6">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {RESORT_AMENITY_CATEGORIES.map((group) => {
               const filteredItems = group.items.filter((item) =>
@@ -178,7 +254,10 @@ export function AmenitySelectorModal({
             {tempSelected.length > 0 && (
               <button
                 type="button"
-                onClick={() => setTempSelected([])}
+                onClick={() => {
+                  setCopiedNotice(null)
+                  setTempSelected([])
+                }}
                 className="text-[11px] font-semibold text-stone-500 hover:text-rose-700 underline underline-offset-2 cursor-pointer transition"
               >
                 Clear All

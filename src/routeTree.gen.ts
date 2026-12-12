@@ -22,6 +22,7 @@ import { Route as VerifyActivationRouteImport } from './routes/verify-activation
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminBookingsRouteImport } from './routes/admin/bookings'
 import { Route as AdminChatRouteImport } from './routes/admin/chat'
+import { Route as AdminDiscountsRouteImport } from './routes/admin/discounts'
 import { Route as AdminGuestsRouteImport } from './routes/admin/guests'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
 import { Route as AdminNotificationsRouteImport } from './routes/admin/notifications'
@@ -106,6 +107,11 @@ const AdminBookingsRoute = AdminBookingsRouteImport.update({
 const AdminChatRoute = AdminChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminDiscountsRoute = AdminDiscountsRouteImport.update({
+  id: '/discounts',
+  path: '/discounts',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminGuestsRoute = AdminGuestsRouteImport.update({
@@ -222,6 +228,7 @@ export interface FileRoutesByFullPath {
   '/verify-activation': typeof VerifyActivationRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/chat': typeof AdminChatRoute
+  '/admin/discounts': typeof AdminDiscountsRoute
   '/admin/guests': typeof AdminGuestsRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/notifications': typeof AdminNotificationsRoute
@@ -256,6 +263,7 @@ export interface FileRoutesByTo {
   '/verify-activation': typeof VerifyActivationRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/chat': typeof AdminChatRoute
+  '/admin/discounts': typeof AdminDiscountsRoute
   '/admin/guests': typeof AdminGuestsRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/notifications': typeof AdminNotificationsRoute
@@ -292,6 +300,7 @@ export interface FileRoutesById {
   '/verify-activation': typeof VerifyActivationRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/chat': typeof AdminChatRoute
+  '/admin/discounts': typeof AdminDiscountsRoute
   '/admin/guests': typeof AdminGuestsRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/notifications': typeof AdminNotificationsRoute
@@ -329,6 +338,7 @@ export interface FileRouteTypes {
     | '/verify-activation'
     | '/admin/bookings'
     | '/admin/chat'
+    | '/admin/discounts'
     | '/admin/guests'
     | '/admin/login'
     | '/admin/notifications'
@@ -363,6 +373,7 @@ export interface FileRouteTypes {
     | '/verify-activation'
     | '/admin/bookings'
     | '/admin/chat'
+    | '/admin/discounts'
     | '/admin/guests'
     | '/admin/login'
     | '/admin/notifications'
@@ -398,6 +409,7 @@ export interface FileRouteTypes {
     | '/verify-activation'
     | '/admin/bookings'
     | '/admin/chat'
+    | '/admin/discounts'
     | '/admin/guests'
     | '/admin/login'
     | '/admin/notifications'
@@ -529,6 +541,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/admin/chat'
       preLoaderRoute: typeof AdminChatRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/discounts': {
+      id: '/admin/discounts'
+      path: '/discounts'
+      fullPath: '/admin/discounts'
+      preLoaderRoute: typeof AdminDiscountsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/guests': {
@@ -677,6 +696,7 @@ declare module '@tanstack/react-router' {
 interface AdminRouteRouteChildren {
   AdminBookingsRoute: typeof AdminBookingsRoute
   AdminChatRoute: typeof AdminChatRoute
+  AdminDiscountsRoute: typeof AdminDiscountsRoute
   AdminGuestsRoute: typeof AdminGuestsRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminNotificationsRoute: typeof AdminNotificationsRoute
@@ -699,6 +719,7 @@ interface AdminRouteRouteChildren {
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminBookingsRoute: AdminBookingsRoute,
   AdminChatRoute: AdminChatRoute,
+  AdminDiscountsRoute: AdminDiscountsRoute,
   AdminGuestsRoute: AdminGuestsRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminNotificationsRoute: AdminNotificationsRoute,
