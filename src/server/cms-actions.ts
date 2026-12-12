@@ -9,12 +9,14 @@ import {
   DEFAULT_CMS_SECTIONS,
   getSpotImages,
   parseAboutConfig,
+  parseCmsAmenities,
   parseFeaturedGalleryFlags,
   parseHeroConfig,
   parseImageCaptions,
   parseTouristSpots,
   resolveBrandLogos,
   serializeAboutConfig,
+  serializeCmsAmenities,
   serializeFeaturedGalleryFlags,
   serializeHeroConfig,
   serializeImageCaptions,
@@ -32,7 +34,12 @@ import {
   purgeReplacedR2Objects,
 } from '#/server/upload'
 import { normalizeMediaMimeType } from '#/lib/constants/media'
-import type { BrandLogosConfig, CmsSectionData, CmsSectionKey } from '#/types'
+import type {
+  BrandLogosConfig,
+  CmsSectionData,
+  CmsSectionKey,
+  RoomAmenityCopyOption,
+} from '#/types'
 
 const VALID_KEYS = new Set<string>(DEFAULT_CMS_SECTIONS.map((s) => s.key))
 
@@ -466,6 +473,12 @@ export const upsertCmsSectionHandler = createServerOnlyFn(
       cleanMeta.spotsJson = serializeTouristSpots(normalizedSpots)
     }
 
+    if (data.key === 'amenities' && 'selectedAmenitiesJson' in cleanMeta) {
+      cleanMeta.selectedAmenitiesJson = serializeCmsAmenities(
+        parseCmsAmenities(cleanMeta.selectedAmenitiesJson),
+      )
+    }
+
     if (data.key === 'about') {
       const paragraphs = splitAboutParagraphs(data.body ?? '')
       cleanMeta.aboutConfigJson = serializeAboutConfig(
@@ -683,3 +696,24 @@ export const resetCmsSectionHandler = createServerOnlyFn(
 export const resetCmsSection = createServerFn({ method: 'POST' })
   .validator(validateResetCmsSection)
   .handler(resetCmsSectionHandler)
+
+export const getCmsRoomAmenityOptionsHandler = createServerOnlyFn(
+  async (): Promise<RoomAmenityCopyOption[]> => {
+    await requirePermission('manage:cms')
+    const rooms = await prisma.room.findMany({
+      where: { deletedAt: null },
+      select: {
+        id: true,
+        roomNumber: true,
+        name: true,
+        amenities: true,
+      },
+      orderBy: { roomNumber: 'asc' },
+    })
+    return rooms
+  },
+)
+
+export const getCmsRoomAmenityOptions = createServerFn({
+  method: 'GET',
+}).handler(getCmsRoomAmenityOptionsHandler)

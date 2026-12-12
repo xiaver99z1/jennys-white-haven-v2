@@ -7,12 +7,17 @@ import {
   Sparkles,
   Star,
 } from 'lucide-react'
-import { getFeaturedGalleryPhotos } from '#/lib/constants/cms'
+import {
+  getFeaturedGalleryPhotos,
+  parseCmsAmenities,
+} from '#/lib/constants/cms'
+import { normalizeAmenitiesList } from '#/lib/constants/rooms'
 import { buildPublicSeoHead } from '#/lib/constants/seo'
 import { getPublicCmsSections } from '#/server/cms-actions'
 import { getPublicRooms } from '#/server/public-actions'
 import { getPublicReviews } from '#/server/review-actions'
 import { AboutEditorialContent } from '#/components/public/AboutEditorialContent'
+import { AmenitiesListModal } from '#/components/public/AmenitiesListModal'
 import { HeroCarouselSection } from '#/components/public/HeroCarouselSection'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { SectionPhotoGalleryModal } from '#/components/public/SectionPhotoGalleryModal'
@@ -43,6 +48,7 @@ function LandingPage() {
   const [selectedTopPhotoIdx, setSelectedTopPhotoIdx] = useState<number | null>(
     null,
   )
+  const [amenitiesModalOpen, setAmenitiesModalOpen] = useState(false)
 
   const byKey = new Map(sections.map((s) => [s.key, s]))
   const branding = byKey.get('branding')
@@ -55,10 +61,23 @@ function LandingPage() {
   const contact = byKey.get('contact')
 
   const featuredRooms = rooms.slice(0, 3)
-  const amenityItems = (amenities?.metadata.items ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
+  const amenityItems = normalizeAmenitiesList(
+    (amenities?.metadata.items ?? '').split(','),
+  )
+  const selectedResortAmenities = parseCmsAmenities(
+    amenities?.metadata.selectedAmenitiesJson,
+  )
+  const previewAmenityItems =
+    amenityItems.length > 0
+      ? amenityItems.slice(0, 6)
+      : selectedResortAmenities.slice(0, 6)
+  const totalAmenitiesCount = normalizeAmenitiesList([
+    ...amenityItems,
+    ...selectedResortAmenities,
+  ]).length
+  const hasMoreAmenities =
+    selectedResortAmenities.length > 0 ||
+    totalAmenitiesCount > previewAmenityItems.length
 
   const topSixGalleryPhotos = getFeaturedGalleryPhotos(
     gallery?.images ?? [],
@@ -124,7 +143,9 @@ function LandingPage() {
       )}
 
       {/* Sanctuary Section: Left Top 6 Gallery Photos + Right Sanctuary Image + Included With Every Stay Below */}
-      {(story || topSixGalleryPhotos.length > 0 || amenityItems.length > 0) && (
+      {(story ||
+        topSixGalleryPhotos.length > 0 ||
+        previewAmenityItems.length > 0) && (
         <section className="max-w-7xl mx-auto px-6 lg:px-10 py-12 sm:py-16 lg:py-20 space-y-10 lg:space-y-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
             {/* Left Column: Top 6 Selected Gallery Photos (3x2 Grid) + Included With Every Stay */}
@@ -189,14 +210,28 @@ function LandingPage() {
                 )}
               </div>
 
-              {/* Included With Every Stay (Moved directly below Top 6 images per Image 2) */}
-              {amenities && amenityItems.length > 0 && (
+              {/* Included With Every Stay (Moved directly below Top 6 images) */}
+              {amenities && previewAmenityItems.length > 0 && (
                 <div className="pt-6 border-t border-stone-200/80 space-y-4">
-                  <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-                    {t.home.includedWithEveryStay}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+                      {t.home.includedWithEveryStay}
+                    </p>
+                    {hasMoreAmenities && (
+                      <button
+                        type="button"
+                        onClick={() => setAmenitiesModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.16em] font-semibold text-stone-700 hover:text-amber-900 transition cursor-pointer"
+                      >
+                        <span>
+                          {t.home.seeMoreAmenities(totalAmenitiesCount)}
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                   <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {amenityItems.map((item) => (
+                    {previewAmenityItems.map((item) => (
                       <li
                         key={item}
                         className="flex items-center gap-2.5 text-sm text-stone-800"
@@ -493,6 +528,20 @@ function LandingPage() {
         initialMode="lightbox"
         initialIndex={selectedTopPhotoIdx ?? 0}
         onClose={() => setSelectedTopPhotoIdx(null)}
+      />
+
+      <AmenitiesListModal
+        isOpen={amenitiesModalOpen}
+        onClose={() => setAmenitiesModalOpen(false)}
+        eyebrow={t.home.includedWithEveryStay}
+        title={t.home.sanctuaryAmenitiesTitle}
+        highlights={amenityItems}
+        highlightsLabel={t.home.stayHighlights}
+        amenities={selectedResortAmenities}
+        customCategoryLabel={t.home.moreAmenitiesCategory}
+        searchPlaceholder={t.home.searchAmenitiesPlaceholder}
+        emptySearchMessage={t.home.noAmenitiesMatch}
+        closeLabel={t.home.closeAmenitiesModal}
       />
     </PublicLayout>
   )

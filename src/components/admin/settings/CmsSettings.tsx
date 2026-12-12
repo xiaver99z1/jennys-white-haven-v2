@@ -24,11 +24,13 @@ import {
   CMS_SECTION_META,
   MAX_HOME_FEATURED_GALLERY_PHOTOS,
   parseAboutConfig,
+  parseCmsAmenities,
   parseFeaturedGalleryFlags,
   parseHeroConfig,
   parseImageCaptions,
   parseTouristSpots,
   serializeAboutConfig,
+  serializeCmsAmenities,
   serializeFeaturedGalleryFlags,
   serializeHeroConfig,
   serializeImageCaptions,
@@ -45,12 +47,18 @@ import { resetCmsSection, upsertCmsSection } from '#/server/cms-actions'
 import { ConfirmModal } from '#/components/common/ConfirmModal'
 import { AboutSectionEditor } from '#/components/admin/settings/AboutSectionEditor'
 import { BrandLogosEditor } from '#/components/admin/settings/BrandLogosEditor'
+import { CmsAmenitiesEditor } from '#/components/admin/settings/CmsAmenitiesEditor'
 import { HeroCarouselEditor } from '#/components/admin/settings/HeroCarouselEditor'
 import { TouristSpotsEditor } from '#/components/admin/settings/TouristSpotsEditor'
-import type { CmsSectionData, CmsSectionKey } from '#/types'
+import type {
+  CmsSectionData,
+  CmsSectionKey,
+  RoomAmenityCopyOption,
+} from '#/types'
 
 interface CmsSettingsProps {
   initialSections: CmsSectionData[]
+  availableRooms?: RoomAmenityCopyOption[]
 }
 
 interface CmsSectionDraft {
@@ -121,7 +129,10 @@ function isCmsDraftEqual(a: CmsSectionDraft, b: CmsSectionDraft): boolean {
   return true
 }
 
-export function CmsSettings({ initialSections }: CmsSettingsProps) {
+export function CmsSettings({
+  initialSections,
+  availableRooms = [],
+}: CmsSettingsProps) {
   const router = useRouter()
   const uploadInputRef = useRef<HTMLInputElement>(null)
   const allowedSectionKeys = useAllowedCmsSections()
@@ -565,6 +576,11 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
       setIsResetting(false)
     }
   }
+
+  const selectedCmsAmenities = useMemo(
+    () => parseCmsAmenities(metadata.selectedAmenitiesJson),
+    [metadata.selectedAmenitiesJson],
+  )
 
   if (!current) {
     return (
@@ -1060,6 +1076,22 @@ export function CmsSettings({ initialSections }: CmsSettingsProps) {
                       ))}
                     </div>
                   </div>
+                )}
+
+                {/* Full Sanctuary Resort Amenities Selector (Amenities section) */}
+                {current.key === 'amenities' && (
+                  <CmsAmenitiesEditor
+                    selectedAmenities={selectedCmsAmenities}
+                    availableRooms={availableRooms}
+                    disabled={isSaving || isResetting}
+                    onChange={(nextAmenities) =>
+                      setMetadata((prev) => ({
+                        ...prev,
+                        selectedAmenitiesJson:
+                          serializeCmsAmenities(nextAmenities),
+                      }))
+                    }
+                  />
                 )}
 
                 {/* Tourist Spots List Editor (Explore Camotes section) */}

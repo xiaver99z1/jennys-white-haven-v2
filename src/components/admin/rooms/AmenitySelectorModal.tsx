@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { X, Check, Copy, Search, Sparkles } from 'lucide-react'
 import {
   RESORT_AMENITY_CATEGORIES,
@@ -13,6 +14,9 @@ interface AmenitySelectorModalProps {
   onSave: (amenities: string[]) => void
   copyFromRooms?: RoomAmenityCopyOption[]
   currentRoomId?: string
+  title?: string
+  subtitle?: string
+  applyLabel?: string
 }
 
 export function AmenitySelectorModal({
@@ -22,12 +26,18 @@ export function AmenitySelectorModal({
   onSave,
   copyFromRooms = [],
   currentRoomId,
+  title = 'Select Resort Amenities',
+  subtitle = 'Check off all available amenities for this room',
+  applyLabel = 'Apply Amenities',
 }: AmenitySelectorModalProps) {
   const [tempSelected, setTempSelected] = useState<string[]>(() =>
     normalizeAmenitiesList(selectedAmenities),
   )
   const [searchQuery, setSearchQuery] = useState('')
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null)
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   const copyableRooms = useMemo(
     () =>
@@ -41,13 +51,51 @@ export function AmenitySelectorModal({
     [copyFromRooms, currentRoomId],
   )
 
+  const wasOpenRef = useRef(false)
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
       setTempSelected(normalizeAmenitiesList(selectedAmenities))
       setSearchQuery('')
       setCopiedNotice(null)
     }
+    wasOpenRef.current = isOpen
   }, [isOpen, selectedAmenities])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const previousActive =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
+    dialogRef.current?.focus()
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onCloseRef.current()
+        return
+      }
+      if (event.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        )
+        if (focusables.length === 0) return
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      previousActive?.focus()
+    }
+  }, [isOpen])
 
   if (!isOpen) return null
 
@@ -85,9 +133,20 @@ export function AmenitySelectorModal({
     onClose()
   }
 
-  return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-60 p-3 sm:p-6">
-      <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+  const modalNode = (
+    <div
+      className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-60 p-3 sm:p-6"
+      onClick={onClose}
+    >
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-3xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 focus:outline-none"
+      >
         {/* Header */}
         <div className="flex flex-col gap-3 border-b border-stone-100 p-4 sm:p-5 bg-stone-50/50 shrink-0">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -98,11 +157,10 @@ export function AmenitySelectorModal({
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-base sm:text-lg font-bold text-stone-900 truncate">
-                    Select Resort Amenities
+                    {title}
                   </h3>
                   <p className="text-xs text-stone-500">
-                    Check off all available amenities for this room (
-                    {tempSelected.length} selected)
+                    {subtitle} ({tempSelected.length} selected)
                   </p>
                 </div>
               </div>
@@ -146,6 +204,9 @@ export function AmenitySelectorModal({
                   placeholder="Search amenities..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.preventDefault()
+                  }}
                   className="w-full pl-9 pr-3 py-2 sm:py-1.5 text-xs rounded-xl border border-stone-200 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
                 />
               </div>
@@ -212,14 +273,20 @@ export function AmenitySelectorModal({
                       return (
                         <label
                           key={amenity}
-                          onClick={() => handleToggle(amenity)}
-                          className={`flex items-center gap-2.5 px-3 py-2 rounded-xl cursor-pointer select-none text-xs transition ${
+                          className={`flex items-center gap-2.5 px-3 py-2 rounded-xl cursor-pointer select-none text-xs transition focus-within:ring-2 focus-within:ring-amber-600/40 ${
                             isChecked
                               ? 'bg-amber-50/70 text-amber-950 font-semibold'
                               : 'hover:bg-stone-50 text-stone-700'
                           }`}
                         >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => handleToggle(amenity)}
+                            className="sr-only"
+                          />
                           <div
+                            aria-hidden="true"
                             className={`w-4 h-4 rounded-md border flex items-center justify-center transition shrink-0 ${
                               isChecked
                                 ? 'bg-amber-800 border-amber-800 text-white'
@@ -277,11 +344,15 @@ export function AmenitySelectorModal({
               onClick={handleApply}
               className="px-5 py-2 bg-amber-800 hover:bg-amber-900 text-white font-semibold rounded-xl shadow-md cursor-pointer transition text-xs"
             >
-              Apply Amenities
+              {applyLabel}
             </button>
           </div>
         </div>
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalNode, document.body)
+    : modalNode
 }
