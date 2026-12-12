@@ -20,6 +20,7 @@ import { hasVisibleRichText } from '#/lib/hero-rich-text'
 import { useI18n } from '#/lib/i18n'
 import { HeroSlideBackdrop } from '#/components/common/HeroSlideBackdrop'
 import { HeroRichTextContent } from '#/components/public/HeroRichTextContent'
+import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import { StayDateRangePicker } from '#/components/public/StayDateRangePicker'
 import type { CmsSectionData, HeroElementPosition } from '#/types'
 
@@ -208,6 +209,14 @@ export function HeroCarouselSection({
 
       {/* Editorial Gradient Scrim */}
       <div className="absolute inset-0 z-[1] bg-gradient-to-t from-stone-950/80 via-stone-950/35 to-stone-950/20 pointer-events-none" />
+
+      <PublicEditTrigger
+        target={{ kind: 'cms', section: 'hero', slideIndex: safeIndex }}
+        label={`Edit Hero Carousel (Slide ${safeIndex + 1})`}
+        shortLabel={`Edit Slide ${safeIndex + 1}`}
+        variant="pill"
+        className="absolute top-4 right-4 sm:top-6 sm:right-6 z-30"
+      />
 
       {/* Carousel Prev / Next Controls (bottom corners on mobile to avoid CTA overlap, vertically centered on desktop) */}
       {slideCount > 1 && (

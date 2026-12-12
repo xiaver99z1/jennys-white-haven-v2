@@ -53,12 +53,14 @@ import { TouristSpotsEditor } from '#/components/admin/settings/TouristSpotsEdit
 import type {
   CmsSectionData,
   CmsSectionKey,
+  CmsSettingsDeepLinkSearch,
   RoomAmenityCopyOption,
 } from '#/types'
 
 interface CmsSettingsProps {
   initialSections: CmsSectionData[]
   availableRooms?: RoomAmenityCopyOption[]
+  initialTarget?: CmsSettingsDeepLinkSearch
 }
 
 interface CmsSectionDraft {
@@ -132,9 +134,14 @@ function isCmsDraftEqual(a: CmsSectionDraft, b: CmsSectionDraft): boolean {
 export function CmsSettings({
   initialSections,
   availableRooms = [],
+  initialTarget,
 }: CmsSettingsProps) {
   const router = useRouter()
   const uploadInputRef = useRef<HTMLInputElement>(null)
+  const formContainerRef = useRef<HTMLFormElement>(null)
+  const lastDeepLinkKeyRef = useRef<string | null>(null)
+  const scrollTimerRef = useRef<number | null>(null)
+  const clearHighlightTimerRef = useRef<number | null>(null)
   const allowedSectionKeys = useAllowedCmsSections()
   const [sections, setSections] = useState<CmsSectionData[]>(initialSections)
   const visibleSections = useMemo(
@@ -142,8 +149,19 @@ export function CmsSettings({
       sections.filter((section) => allowedSectionKeys.includes(section.key)),
     [allowedSectionKeys, sections],
   )
+  const requestedSection =
+    initialTarget?.section &&
+    visibleSections.some((s) => s.key === initialTarget.section)
+      ? initialTarget.section
+      : undefined
   const [activeKey, setActiveKey] = useState<CmsSectionKey>(
-    visibleSections.at(0)?.key ?? initialSections.at(0)?.key ?? 'hero',
+    requestedSection ??
+      visibleSections.at(0)?.key ??
+      initialSections.at(0)?.key ??
+      'hero',
+  )
+  const [highlightedTarget, setHighlightedTarget] = useState<string | null>(
+    null,
   )
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
 
@@ -249,6 +267,99 @@ export function CmsSettings({
       loadSectionIntoForm(current)
     }
   }, [current?.key])
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current)
+      }
+      if (clearHighlightTimerRef.current !== null) {
+        window.clearTimeout(clearHighlightTimerRef.current)
+      }
+    }
+  }, [])
+
+  const targetSectionParam = initialTarget?.section
+  const targetFocusParam = initialTarget?.focus
+  const targetItemParam = initialTarget?.item
+  const targetSlideParam = initialTarget?.slide
+  const targetImageParam = initialTarget?.image
+
+  // Deep-link sync: auto-select requested section, scroll smoothly to the target block, and apply fade-in/out highlight
+  useEffect(() => {
+    if (!targetSectionParam) return
+    const targetSection = visibleSections.find(
+      (s) => s.key === targetSectionParam,
+    )
+    if (!targetSection) return
+
+    const deepLinkKey = JSON.stringify({
+      section: targetSectionParam,
+      focus: targetFocusParam ?? null,
+      item: targetItemParam ?? null,
+      slide: targetSlideParam ?? null,
+      image: targetImageParam ?? null,
+    })
+    if (lastDeepLinkKeyRef.current === deepLinkKey) return
+    lastDeepLinkKeyRef.current = deepLinkKey
+
+    if (activeKey !== targetSection.key) {
+      loadSectionIntoForm(targetSection)
+    }
+
+    // Explore item deep-links are expanded, scrolled, and highlighted inside TouristSpotsEditor
+    if (targetSection.key === 'explore' && targetItemParam) {
+      return
+    }
+
+    const resolveBlockTarget = (): string => {
+      if (
+        targetSection.key === 'gallery' &&
+        typeof targetImageParam === 'number'
+      ) {
+        return `gallery-image-${targetImageParam}`
+      }
+      if (targetSection.key === 'hero') return 'hero'
+      if (targetSection.key === 'branding') return 'logos'
+      if (targetSection.key === 'about') return 'editorial'
+      if (targetFocusParam) return targetFocusParam
+      return 'header'
+    }
+
+    const blockKey = resolveBlockTarget()
+    setHighlightedTarget(blockKey)
+
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current)
+    }
+    if (clearHighlightTimerRef.current !== null) {
+      window.clearTimeout(clearHighlightTimerRef.current)
+    }
+
+    scrollTimerRef.current = window.setTimeout(() => {
+      scrollTimerRef.current = null
+      const root = formContainerRef.current ?? document
+      const el =
+        root.querySelector<HTMLElement>(`[data-cms-target="${blockKey}"]`) ??
+        root.querySelector<HTMLElement>('[data-cms-target]')
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+    }, 120)
+
+    clearHighlightTimerRef.current = window.setTimeout(() => {
+      clearHighlightTimerRef.current = null
+      setHighlightedTarget((curr) => (curr === blockKey ? null : curr))
+    }, 3000)
+  }, [
+    targetSectionParam,
+    targetFocusParam,
+    targetItemParam,
+    targetSlideParam,
+    targetImageParam,
+    visibleSections,
+    activeKey,
+  ])
 
   // Global Ctrl/Cmd+Z (Undo) & Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo) outside text inputs
   useEffect(() => {
@@ -735,6 +846,7 @@ export function CmsSettings({
 
         {/* Active Section Form */}
         <form
+          ref={formContainerRef}
           onSubmit={handleSave}
           className={`${
             isSidebarOpen ? 'lg:col-span-8' : 'lg:col-span-12'
@@ -838,99 +950,131 @@ export function CmsSettings({
 
             {/* Brand Logos Editor, Hero Carousel Visual Editor, or About Us Layout Editor */}
             {current.key === 'branding' ? (
-              <BrandLogosEditor
-                metadata={metadata}
-                disabled={isSaving || isResetting}
-                onChange={setMetadata}
-                onError={setError}
-                onUploadingChange={setIsHeroUploading}
-              />
+              <div
+                data-cms-target="logos"
+                className={`rounded-2xl transition ${
+                  highlightedTarget === 'logos'
+                    ? 'animate-cms-highlight p-2 -m-2 border border-amber-400/70'
+                    : ''
+                }`}
+              >
+                <BrandLogosEditor
+                  metadata={metadata}
+                  disabled={isSaving || isResetting}
+                  onChange={setMetadata}
+                  onError={setError}
+                  onUploadingChange={setIsHeroUploading}
+                />
+              </div>
             ) : current.key === 'about' ? (
-              <AboutSectionEditor
-                title={title}
-                subtitle={subtitle}
-                body={body}
-                ctaLabel={ctaLabel}
-                ctaHref={ctaHref}
-                imageUrl={images[0] ?? ''}
-                eyebrow={metadata.eyebrow || ''}
-                quote={metadata.quote || ''}
-                config={parseAboutConfig(metadata.aboutConfigJson, {
-                  totalParagraphs: splitAboutParagraphs(body).length,
-                  preserveDrafts: true,
-                })}
-                disabled={isSaving || isResetting}
-                onTitleChange={setTitle}
-                onSubtitleChange={setSubtitle}
-                onBodyChange={setBody}
-                onCtaLabelChange={setCtaLabel}
-                onCtaHrefChange={setCtaHref}
-                onImageChange={(url) => setImages(url ? [url] : [])}
-                onEyebrowChange={(val) =>
-                  setMetadata((prev) => ({ ...prev, eyebrow: val }))
-                }
-                onQuoteChange={(val) =>
-                  setMetadata((prev) => ({ ...prev, quote: val }))
-                }
-                onConfigChange={(updater) =>
-                  setMetadata((prev) => {
-                    const total = splitAboutParagraphs(body).length
-                    const currentConfig = parseAboutConfig(
-                      prev.aboutConfigJson,
-                      {
-                        totalParagraphs: total,
-                        preserveDrafts: true,
-                      },
-                    )
-                    return {
-                      ...prev,
-                      aboutConfigJson: serializeAboutConfig(
-                        updater(currentConfig),
-                      ),
-                    }
-                  })
-                }
-                onError={setError}
-                onUploadingChange={setIsAboutUploading}
-              />
-            ) : current.key === 'hero' ? (
-              <HeroCarouselEditor
-                config={parseHeroConfig(metadata.heroConfigJson, {
-                  title,
-                  subtitle,
-                  images,
-                })}
-                ctaLabel={ctaLabel}
-                ctaHref={ctaHref}
-                disabled={isSaving || isResetting}
-                canUndo={canUndo && !isUploading}
-                canRedo={canRedo && !isUploading}
-                undoCount={undoCount}
-                onUndo={undo}
-                onRedo={redo}
-                onChange={(updater, historyOptions) =>
-                  setMetadata(
-                    (prev) => {
-                      const nextConfig = updater(
-                        parseHeroConfig(prev.heroConfigJson, {
-                          title,
-                          subtitle,
-                          images,
-                        }),
+              <div
+                data-cms-target="editorial"
+                className={`rounded-2xl transition ${
+                  highlightedTarget === 'editorial'
+                    ? 'animate-cms-highlight p-2 -m-2 border border-amber-400/70'
+                    : ''
+                }`}
+              >
+                <AboutSectionEditor
+                  title={title}
+                  subtitle={subtitle}
+                  body={body}
+                  ctaLabel={ctaLabel}
+                  ctaHref={ctaHref}
+                  imageUrl={images[0] ?? ''}
+                  eyebrow={metadata.eyebrow || ''}
+                  quote={metadata.quote || ''}
+                  config={parseAboutConfig(metadata.aboutConfigJson, {
+                    totalParagraphs: splitAboutParagraphs(body).length,
+                    preserveDrafts: true,
+                  })}
+                  disabled={isSaving || isResetting}
+                  onTitleChange={setTitle}
+                  onSubtitleChange={setSubtitle}
+                  onBodyChange={setBody}
+                  onCtaLabelChange={setCtaLabel}
+                  onCtaHrefChange={setCtaHref}
+                  onImageChange={(url) => setImages(url ? [url] : [])}
+                  onEyebrowChange={(val) =>
+                    setMetadata((prev) => ({ ...prev, eyebrow: val }))
+                  }
+                  onQuoteChange={(val) =>
+                    setMetadata((prev) => ({ ...prev, quote: val }))
+                  }
+                  onConfigChange={(updater) =>
+                    setMetadata((prev) => {
+                      const total = splitAboutParagraphs(body).length
+                      const currentConfig = parseAboutConfig(
+                        prev.aboutConfigJson,
+                        {
+                          totalParagraphs: total,
+                          preserveDrafts: true,
+                        },
                       )
                       return {
                         ...prev,
-                        heroConfigJson: serializeHeroConfig(nextConfig),
+                        aboutConfigJson: serializeAboutConfig(
+                          updater(currentConfig),
+                        ),
                       }
-                    },
-                    historyOptions ?? { mergeKey: 'hero-config' },
-                  )
-                }
-                onCtaLabelChange={setCtaLabel}
-                onCtaHrefChange={setCtaHref}
-                onError={setError}
-                onUploadingChange={setIsHeroUploading}
-              />
+                    })
+                  }
+                  onError={setError}
+                  onUploadingChange={setIsAboutUploading}
+                />
+              </div>
+            ) : current.key === 'hero' ? (
+              <div
+                data-cms-target="hero"
+                className={`rounded-2xl transition ${
+                  highlightedTarget === 'hero'
+                    ? 'animate-cms-highlight p-2 -m-2 border border-amber-400/70'
+                    : ''
+                }`}
+              >
+                <HeroCarouselEditor
+                  config={parseHeroConfig(metadata.heroConfigJson, {
+                    title,
+                    subtitle,
+                    images,
+                  })}
+                  ctaLabel={ctaLabel}
+                  ctaHref={ctaHref}
+                  initialSlideIndex={
+                    initialTarget?.section === 'hero'
+                      ? initialTarget.slide
+                      : undefined
+                  }
+                  disabled={isSaving || isResetting}
+                  canUndo={canUndo && !isUploading}
+                  canRedo={canRedo && !isUploading}
+                  undoCount={undoCount}
+                  onUndo={undo}
+                  onRedo={redo}
+                  onChange={(updater, historyOptions) =>
+                    setMetadata(
+                      (prev) => {
+                        const nextConfig = updater(
+                          parseHeroConfig(prev.heroConfigJson, {
+                            title,
+                            subtitle,
+                            images,
+                          }),
+                        )
+                        return {
+                          ...prev,
+                          heroConfigJson: serializeHeroConfig(nextConfig),
+                        }
+                      },
+                      historyOptions ?? { mergeKey: 'hero-config' },
+                    )
+                  }
+                  onCtaLabelChange={setCtaLabel}
+                  onCtaHrefChange={setCtaHref}
+                  onError={setError}
+                  onUploadingChange={setIsHeroUploading}
+                />
+              </div>
             ) : (
               <>
                 {/* Primary Content Fields (only render fields used on the client site for this section) */}
@@ -938,7 +1082,14 @@ export function CmsSettings({
                   meta.showSubtitle !== false ||
                   meta.showBody !== false ||
                   meta.showCta !== false) && (
-                  <div className="grid grid-cols-1 gap-4">
+                  <div
+                    data-cms-target="header"
+                    className={`grid grid-cols-1 gap-4 rounded-2xl transition ${
+                      highlightedTarget === 'header'
+                        ? 'animate-cms-highlight p-3 -m-3 border border-amber-400/70'
+                        : ''
+                    }`}
+                  >
                     {meta.showTitle !== false && (
                       <div>
                         <label
@@ -1034,7 +1185,14 @@ export function CmsSettings({
 
                 {/* Section-Specific Metadata Fields */}
                 {meta.metadataFields.length > 0 && (
-                  <div className="pt-4 border-t border-stone-100 space-y-4">
+                  <div
+                    data-cms-target="details"
+                    className={`pt-4 border-t border-stone-100 space-y-4 rounded-2xl transition ${
+                      highlightedTarget === 'details'
+                        ? 'animate-cms-highlight p-3 -mx-3 border border-amber-400/70'
+                        : ''
+                    }`}
+                  >
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-400">
                       Section Details
                     </h3>
@@ -1080,47 +1238,77 @@ export function CmsSettings({
 
                 {/* Full Sanctuary Resort Amenities Selector (Amenities section) */}
                 {current.key === 'amenities' && (
-                  <CmsAmenitiesEditor
-                    selectedAmenities={selectedCmsAmenities}
-                    availableRooms={availableRooms}
-                    disabled={isSaving || isResetting}
-                    onChange={(nextAmenities) =>
-                      setMetadata((prev) => ({
-                        ...prev,
-                        selectedAmenitiesJson:
-                          serializeCmsAmenities(nextAmenities),
-                      }))
-                    }
-                  />
+                  <div
+                    data-cms-target="amenities"
+                    className={`rounded-2xl transition ${
+                      highlightedTarget === 'amenities'
+                        ? 'animate-cms-highlight p-2 -m-2 border border-amber-400/70'
+                        : ''
+                    }`}
+                  >
+                    <CmsAmenitiesEditor
+                      selectedAmenities={selectedCmsAmenities}
+                      availableRooms={availableRooms}
+                      disabled={isSaving || isResetting}
+                      onChange={(nextAmenities) =>
+                        setMetadata((prev) => ({
+                          ...prev,
+                          selectedAmenitiesJson:
+                            serializeCmsAmenities(nextAmenities),
+                        }))
+                      }
+                    />
+                  </div>
                 )}
 
                 {/* Tourist Spots List Editor (Explore Camotes section) */}
                 {current.key === 'explore' && (
-                  <TouristSpotsEditor
-                    spots={parseTouristSpots(metadata.spotsJson, {
-                      preserveDrafts: true,
-                    })}
-                    disabled={isSaving || isResetting}
-                    onChange={(updater) =>
-                      setMetadata((prev) => ({
-                        ...prev,
-                        spotsJson: serializeTouristSpots(
-                          updater(
-                            parseTouristSpots(prev.spotsJson, {
-                              preserveDrafts: true,
-                            }),
+                  <div
+                    data-cms-target="spots"
+                    className={`rounded-2xl transition ${
+                      highlightedTarget === 'spots'
+                        ? 'animate-cms-highlight p-2 -m-2 border border-amber-400/70'
+                        : ''
+                    }`}
+                  >
+                    <TouristSpotsEditor
+                      spots={parseTouristSpots(metadata.spotsJson, {
+                        preserveDrafts: true,
+                      })}
+                      focusSpotId={
+                        initialTarget?.section === 'explore'
+                          ? initialTarget.item
+                          : undefined
+                      }
+                      disabled={isSaving || isResetting}
+                      onChange={(updater) =>
+                        setMetadata((prev) => ({
+                          ...prev,
+                          spotsJson: serializeTouristSpots(
+                            updater(
+                              parseTouristSpots(prev.spotsJson, {
+                                preserveDrafts: true,
+                              }),
+                            ),
                           ),
-                        ),
-                      }))
-                    }
-                    onError={setError}
-                    onUploadingChange={setIsSpotUploading}
-                  />
+                        }))
+                      }
+                      onError={setError}
+                      onUploadingChange={setIsSpotUploading}
+                    />
+                  </div>
                 )}
 
                 {/* Images Manager (only for sections that display section/gallery images on the client site) */}
                 {meta.showImages !== false && (
-                  <div className="pt-4 border-t border-stone-100 space-y-4">
+                  <div
+                    data-cms-target="images"
+                    className={`pt-4 border-t border-stone-100 space-y-4 rounded-2xl transition ${
+                      highlightedTarget === 'images'
+                        ? 'animate-cms-highlight p-3 -mx-3 border border-amber-400/70'
+                        : ''
+                    }`}
+                  >
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <div>
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-400">
@@ -1215,13 +1403,23 @@ export function CmsSettings({
                         )
                         const captionValue = captions[idx] ?? ''
                         const isHomeFeatured = featuredFlags[idx] === true
+                        const isImageHighlighted =
+                          current.key === 'gallery' &&
+                          highlightedTarget === `gallery-image-${idx}`
                         return (
                           <div
                             key={`${src}-${idx}`}
+                            data-cms-target={
+                              current.key === 'gallery'
+                                ? `gallery-image-${idx}`
+                                : undefined
+                            }
                             className={`group relative rounded-xl border overflow-hidden bg-stone-50 ${
-                              current.key === 'gallery' && isHomeFeatured
-                                ? 'border-amber-500 ring-1 ring-amber-500/40'
-                                : 'border-stone-200'
+                              isImageHighlighted
+                                ? 'animate-cms-highlight border-amber-500 ring-2 ring-amber-500/60'
+                                : current.key === 'gallery' && isHomeFeatured
+                                  ? 'border-amber-500 ring-1 ring-amber-500/40'
+                                  : 'border-stone-200'
                             }`}
                           >
                             <div className="relative">

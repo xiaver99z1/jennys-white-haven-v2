@@ -15,6 +15,7 @@ import {
 import { getSpotImages, parseTouristSpots } from '#/lib/constants/cms'
 import { useI18n } from '#/lib/i18n'
 import { CmsUnavailableSection } from '#/components/public/CmsUnavailableSection'
+import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import type {
   CmsSectionData,
   TouristSpotCategory,
@@ -162,6 +163,13 @@ export function ExploreGuideView({ exploreSection }: ExploreGuideViewProps) {
         )}
 
         <div className="relative max-w-7xl mx-auto px-6 lg:px-10 py-12 sm:py-16 lg:py-20">
+          <PublicEditTrigger
+            target={{ kind: 'cms', section: 'explore', focus: 'header' }}
+            label="Edit Explore Camotes Header"
+            shortLabel="Edit Header"
+            variant="pill"
+            className="absolute top-4 right-6 lg:right-10 z-20"
+          />
           <div className="max-w-3xl space-y-4">
             <p className="text-[11px] uppercase tracking-[0.28em] text-amber-900/80 font-semibold">
               {meta.eyebrow || 'Island Guide · Camotes, Cebu'}
@@ -182,11 +190,16 @@ export function ExploreGuideView({ exploreSection }: ExploreGuideViewProps) {
           </div>
 
           {meta.travelNote && (
-            <div className="mt-6 sm:mt-8 max-w-3xl rounded-2xl bg-white/80 backdrop-blur-xs border border-stone-200/80 px-5 py-4 flex items-start gap-3">
+            <div className="relative mt-6 sm:mt-8 max-w-3xl rounded-2xl bg-white/80 backdrop-blur-xs border border-stone-200/80 px-5 py-4 pr-14 flex items-start gap-3">
               <Compass className="w-5 h-5 text-amber-800 shrink-0 mt-0.5" />
               <p className="text-xs sm:text-sm text-stone-700 leading-relaxed">
                 {meta.travelNote}
               </p>
+              <PublicEditTrigger
+                target={{ kind: 'cms', section: 'explore', focus: 'details' }}
+                label="Edit Travel Note"
+                className="absolute top-3 right-3 z-20"
+              />
             </div>
           )}
         </div>
@@ -249,8 +262,17 @@ export function ExploreGuideView({ exploreSection }: ExploreGuideViewProps) {
               return (
                 <article
                   key={spot.id}
-                  className="group rounded-3xl overflow-hidden bg-white border border-stone-200/80 shadow-xs hover:shadow-md transition flex flex-col"
+                  className="group relative rounded-3xl overflow-hidden bg-white border border-stone-200/80 shadow-xs hover:shadow-md transition flex flex-col"
                 >
+                  <PublicEditTrigger
+                    target={{
+                      kind: 'cms',
+                      section: 'explore',
+                      itemId: spot.id,
+                    }}
+                    label={`Edit ${spot.name}`}
+                    className="absolute top-3.5 right-3.5 z-20"
+                  />
                   <button
                     type="button"
                     onClick={(e) => handleOpenSpot(spot, e.currentTarget)}

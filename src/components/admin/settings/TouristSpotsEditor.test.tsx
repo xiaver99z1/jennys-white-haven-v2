@@ -420,4 +420,39 @@ describe('TouristSpotsEditor', () => {
       ])
     })
   })
+
+  it('auto-expands and highlights the matching spot when focusSpotId is provided', () => {
+    const spotsWithCaves: TouristSpotItem[] = [
+      ...sampleSpots,
+      {
+        id: 'paraiso-timubo-caves',
+        name: 'Paraiso & Timubo Caves',
+        category: 'Cave & Lagoon',
+        location: 'Brgy. Sonog & San Francisco, Camotes',
+        travelTime: '15-20 mins from resort',
+        bestTime: 'Morning to early afternoon',
+        entranceFee: '₱50-₱100 per cave',
+        description: 'Refreshing underground freshwater pools.',
+        tips: 'Pair with Lake Danao.',
+        image: '',
+        images: [],
+      },
+    ]
+
+    render(
+      <TouristSpotsEditor
+        spots={spotsWithCaves}
+        focusSpotId="paraiso-timubo-caves"
+        onChange={vi.fn()}
+        onError={vi.fn()}
+      />,
+    )
+
+    const expandBtn = screen.getByRole('button', {
+      name: 'Collapse spot 3: Paraiso & Timubo Caves',
+    })
+    expect(expandBtn).toHaveAttribute('aria-expanded', 'true')
+    const card = expandBtn.closest('[data-cms-spot-id="paraiso-timubo-caves"]')
+    expect(card).toHaveClass('animate-cms-highlight')
+  })
 })

@@ -4,6 +4,7 @@ import { ArrowRight, Images } from 'lucide-react'
 import { getSectionPhotoItems } from '#/lib/constants/cms'
 import { useI18n } from '#/lib/i18n'
 import { CmsUnavailableSection } from '#/components/public/CmsUnavailableSection'
+import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import { SectionPhotoGalleryModal } from '#/components/public/SectionPhotoGalleryModal'
 import type { CmsSectionData } from '#/types'
 
@@ -51,9 +52,17 @@ export function GalleryPageView({ gallerySection }: GalleryPageViewProps) {
     <div className="max-w-6xl mx-auto px-6 lg:px-10 py-12 sm:py-16 space-y-10">
       {/* Editorial Header */}
       <header className="space-y-3 max-w-2xl">
-        <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-          {eyebrow}
-        </p>
+        <div className="flex items-center gap-2.5">
+          <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+            {eyebrow}
+          </p>
+          <PublicEditTrigger
+            target={{ kind: 'cms', section: 'gallery', focus: 'header' }}
+            label="Edit Photo Gallery Header"
+            shortLabel="Edit Header"
+            variant="pill"
+          />
+        </div>
         <h1 className="text-3xl sm:text-5xl font-serif text-stone-900 leading-tight">
           {title}
         </h1>
@@ -105,40 +114,51 @@ export function GalleryPageView({ gallerySection }: GalleryPageViewProps) {
               {photos.map((photo, idx) => {
                 const isAboveFold = idx < 3
                 return (
-                  <button
-                    key={`${photo.url}-${idx}`}
-                    type="button"
-                    onClick={() =>
-                      setLightboxState({
-                        isOpen: true,
-                        initialMode: 'lightbox',
-                        initialIndex: idx,
-                      })
-                    }
-                    aria-label={
-                      photo.caption
-                        ? `Open photo ${idx + 1}: ${photo.caption}`
-                        : `Open photo ${idx + 1}`
-                    }
-                    className="group relative aspect-[16/10] w-full rounded-2xl overflow-hidden bg-stone-200 text-left shadow-xs hover:shadow-md transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-800/60"
-                  >
-                    <img
-                      src={photo.url}
-                      alt={photo.caption || `${title} photo ${idx + 1}`}
-                      loading={isAboveFold ? 'eager' : 'lazy'}
-                      fetchPriority={idx === 0 ? 'high' : 'auto'}
-                      decoding="async"
-                      sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                  <div key={`${photo.url}-${idx}`} className="relative">
+                    <PublicEditTrigger
+                      target={{
+                        kind: 'cms',
+                        section: 'gallery',
+                        focus: 'images',
+                        imageIndex: idx,
+                      }}
+                      label={`Edit Gallery Photo ${idx + 1}`}
+                      className="absolute top-3 right-3 z-20"
                     />
-                    {photo.caption && (
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950/80 via-stone-950/35 to-transparent px-4 pt-8 pb-3">
-                        <p className="text-sm font-semibold text-white drop-shadow-xs">
-                          {photo.caption}
-                        </p>
-                      </div>
-                    )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLightboxState({
+                          isOpen: true,
+                          initialMode: 'lightbox',
+                          initialIndex: idx,
+                        })
+                      }
+                      aria-label={
+                        photo.caption
+                          ? `Open photo ${idx + 1}: ${photo.caption}`
+                          : `Open photo ${idx + 1}`
+                      }
+                      className="group relative aspect-[16/10] w-full rounded-2xl overflow-hidden bg-stone-200 text-left shadow-xs hover:shadow-md transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-800/60"
+                    >
+                      <img
+                        src={photo.url}
+                        alt={photo.caption || `${title} photo ${idx + 1}`}
+                        loading={isAboveFold ? 'eager' : 'lazy'}
+                        fetchPriority={idx === 0 ? 'high' : 'auto'}
+                        decoding="async"
+                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                        className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                      />
+                      {photo.caption && (
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950/80 via-stone-950/35 to-transparent px-4 pt-8 pb-3">
+                          <p className="text-sm font-semibold text-white drop-shadow-xs">
+                            {photo.caption}
+                          </p>
+                        </div>
+                      )}
+                    </button>
+                  </div>
                 )
               })}
             </div>

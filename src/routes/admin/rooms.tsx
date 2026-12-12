@@ -3,7 +3,17 @@ import { resolveDeniedRedirectPath } from '#/lib/constants/rbac'
 import { getRoomsList } from '#/server/room-actions'
 import { RoomsList } from '#/components/admin/rooms/RoomsList'
 
+interface AdminRoomsSearch {
+  editRoom?: string
+}
+
 export const Route = createFileRoute('/admin/rooms')({
+  validateSearch: (search: Record<string, unknown>): AdminRoomsSearch => ({
+    editRoom:
+      typeof search.editRoom === 'string' && search.editRoom.trim().length > 0
+        ? search.editRoom.trim().slice(0, 120)
+        : undefined,
+  }),
   beforeLoad: ({ context }) => {
     const deniedTo = resolveDeniedRedirectPath(
       context.rbac,
@@ -21,7 +31,14 @@ export const Route = createFileRoute('/admin/rooms')({
 
 function AdminRoomsPage() {
   const { rooms } = Route.useLoaderData()
+  const { editRoom } = Route.useSearch()
   const router = useRouter()
 
-  return <RoomsList initialRooms={rooms} router={router} />
+  return (
+    <RoomsList
+      initialRooms={rooms}
+      router={router}
+      initialEditRoomId={editRoom}
+    />
+  )
 }

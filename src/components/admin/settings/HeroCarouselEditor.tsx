@@ -86,6 +86,7 @@ interface HeroCarouselEditorProps {
   config: HeroCarouselConfig
   ctaLabel: string
   ctaHref: string
+  initialSlideIndex?: number
   disabled?: boolean
   canUndo?: boolean
   canRedo?: boolean
@@ -111,6 +112,7 @@ export function HeroCarouselEditor({
   config,
   ctaLabel,
   ctaHref,
+  initialSlideIndex,
   disabled = false,
   canUndo = false,
   canRedo = false,
@@ -123,9 +125,30 @@ export function HeroCarouselEditor({
   onError,
   onUploadingChange,
 }: HeroCarouselEditorProps) {
-  const [selectedSlideId, setSelectedSlideId] = useState<string>(
-    config.slides[0]?.id ?? 'hero-slide-1',
-  )
+  const [selectedSlideId, setSelectedSlideId] = useState<string>(() => {
+    if (
+      typeof initialSlideIndex === 'number' &&
+      initialSlideIndex >= 0 &&
+      initialSlideIndex < config.slides.length
+    ) {
+      return config.slides[initialSlideIndex].id
+    }
+    return config.slides[0]?.id ?? 'hero-slide-1'
+  })
+  const lastAppliedSlideIndexRef = useRef<number | undefined>(initialSlideIndex)
+
+  useEffect(() => {
+    if (
+      typeof initialSlideIndex !== 'number' ||
+      initialSlideIndex === lastAppliedSlideIndexRef.current
+    ) {
+      return
+    }
+    if (initialSlideIndex >= 0 && initialSlideIndex < config.slides.length) {
+      lastAppliedSlideIndexRef.current = initialSlideIndex
+      setSelectedSlideId(config.slides[initialSlideIndex].id)
+    }
+  }, [initialSlideIndex, config.slides])
   const [previewDevice, setPreviewDevice] = useState<PreviewDevice>('desktop')
   const [selectedElement, setSelectedElement] =
     useState<EditableElement | null>(null)

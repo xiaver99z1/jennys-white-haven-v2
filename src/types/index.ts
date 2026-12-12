@@ -1033,3 +1033,44 @@ export interface GroupedAmenitySection {
   category: string
   items: string[]
 }
+
+export type CmsSettingsFocusArea =
+  | 'header'
+  | 'details'
+  | 'spots'
+  | 'amenities'
+  | 'images'
+  | 'logos'
+  | 'editorial'
+
+export interface CmsSettingsDeepLinkSearch {
+  section?: CmsSectionKey
+  focus?: CmsSettingsFocusArea
+  item?: string
+  slide?: number
+  image?: number
+}
+
+export interface PublicEditAccess {
+  canEdit: boolean
+  canManageRooms: boolean
+  canManageReviews: boolean
+  allowedCmsSections: CmsSectionKey[]
+}
+
+export type PublicEditTarget =
+  | {
+      kind: 'cms'
+      section: CmsSectionKey
+      focus?: CmsSettingsFocusArea
+      itemId?: string
+      slideIndex?: number
+      imageIndex?: number
+    }
+  | {
+      kind: 'room'
+      roomId?: string
+    }
+  | {
+      kind: 'reviews'
+    }
