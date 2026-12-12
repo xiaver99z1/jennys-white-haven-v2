@@ -577,6 +577,11 @@ export function CmsSettings({
     }
   }
 
+  const selectedCmsAmenities = useMemo(
+    () => parseCmsAmenities(metadata.selectedAmenitiesJson),
+    [metadata.selectedAmenitiesJson],
+  )
+
   if (!current) {
     return (
       <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center space-y-2">
@@ -1076,9 +1081,7 @@ export function CmsSettings({
                 {/* Full Sanctuary Resort Amenities Selector (Amenities section) */}
                 {current.key === 'amenities' && (
                   <CmsAmenitiesEditor
-                    selectedAmenities={parseCmsAmenities(
-                      metadata.selectedAmenitiesJson,
-                    )}
+                    selectedAmenities={selectedCmsAmenities}
                     availableRooms={availableRooms}
                     disabled={isSaving || isResetting}
                     onChange={(nextAmenities) =>

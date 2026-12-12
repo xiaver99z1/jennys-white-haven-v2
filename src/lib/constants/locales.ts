@@ -523,7 +523,8 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       theSanctuary: 'The Sanctuary',
       allPictures: 'All Pictures',
       includedWithEveryStay: 'Included With Every Stay',
-      seeMoreAmenities: (count) => `See All ${count} Amenities`,
+      seeMoreAmenities: (count) =>
+        count === 1 ? 'See 1 Amenity' : `See All ${count} Amenities`,
       sanctuaryAmenitiesTitle: 'What This Sanctuary Offers',
       stayHighlights: 'Stay Highlights',
       searchAmenitiesPlaceholder: 'Search amenities...',

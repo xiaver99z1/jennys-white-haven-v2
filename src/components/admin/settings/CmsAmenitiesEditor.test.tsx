@@ -1,3 +1,4 @@
+import type { FormEvent } from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { CmsAmenitiesEditor } from './CmsAmenitiesEditor'
@@ -57,5 +58,30 @@ describe('CmsAmenitiesEditor', () => {
     // Remove existing pill
     fireEvent.click(screen.getByRole('button', { name: 'Remove Wi-Fi' }))
     expect(onChange).toHaveBeenLastCalledWith([])
+  })
+
+  it('does not submit an ancestor form when pressing Enter in selector search and supports keyboard checkboxes', () => {
+    const onSubmit = vi.fn((e: FormEvent) => e.preventDefault())
+    const onChange = vi.fn()
+
+    render(
+      <form onSubmit={onSubmit}>
+        <CmsAmenitiesEditor selectedAmenities={[]} onChange={onChange} />
+      </form>,
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Select Resort Amenities/i }),
+    )
+
+    const searchInput = screen.getByPlaceholderText('Search amenities...')
+    fireEvent.change(searchInput, { target: { value: 'Wi-Fi' } })
+    fireEvent.keyDown(searchInput, { key: 'Enter' })
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    const checkbox = screen.getByRole('checkbox', { name: 'Wi-Fi' })
+    fireEvent.click(checkbox)
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to Sanctuary' }))
+    expect(onChange).toHaveBeenCalledWith(['Wi-Fi'])
   })
 })

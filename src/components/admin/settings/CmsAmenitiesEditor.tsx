@@ -162,7 +162,7 @@ export function CmsAmenitiesEditor({
       )}
 
       <AmenitySelectorModal
-        isOpen={modalOpen}
+        isOpen={modalOpen && !disabled}
         onClose={() => setModalOpen(false)}
         selectedAmenities={normalized}
         onSave={onChange}

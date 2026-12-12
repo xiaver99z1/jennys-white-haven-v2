@@ -52,7 +52,7 @@ describe('AmenitiesListModal', () => {
     expect(screen.getByText('More Amenities')).toBeInTheDocument()
     expect(screen.getByText('Complimentary Sunset Tea')).toBeInTheDocument()
 
-    // Search appears because total count > 12
+    // Search appears because total count > 12 and survives parent re-renders with new onClose
     const searchInput = screen.getByPlaceholderText('Search amenities...')
     fireEvent.change(searchInput, { target: { value: 'karaoke' } })
     expect(screen.getByText('Karaoke')).toBeInTheDocument()
@@ -61,5 +61,49 @@ describe('AmenitiesListModal', () => {
     // Escape closes modal
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('preserves search query when parent re-renders with a new onClose reference', () => {
+    const amenities = [
+      'Wi-Fi',
+      'Air conditioning / heating',
+      'First aid kit',
+      'Bed with mattress',
+      'Pillows',
+      'Towels (bath, hand, face)',
+      'Shampoo',
+      'Refrigerator',
+      'Coffee maker',
+      'Flat-screen TV',
+      'Karaoke',
+      'Outdoor seating',
+      'BBQ grill',
+    ]
+    const { rerender } = render(
+      <AmenitiesListModal
+        isOpen={true}
+        onClose={() => undefined}
+        eyebrow="Included With Every Stay"
+        title="What This Sanctuary Offers"
+        amenities={amenities}
+      />,
+    )
+
+    const input = screen.getByPlaceholderText('Search amenities...')
+    fireEvent.change(input, { target: { value: 'karaoke' } })
+    expect(input).toHaveValue('karaoke')
+
+    rerender(
+      <AmenitiesListModal
+        isOpen={true}
+        onClose={() => undefined}
+        eyebrow="Included With Every Stay"
+        title="What This Sanctuary Offers"
+        amenities={amenities}
+      />,
+    )
+    expect(screen.getByPlaceholderText('Search amenities...')).toHaveValue(
+      'karaoke',
+    )
   })
 })

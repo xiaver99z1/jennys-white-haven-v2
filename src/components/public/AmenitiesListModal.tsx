@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Search, Sparkles, X } from 'lucide-react'
 import {
   groupAmenitiesByCategory,
@@ -33,25 +33,50 @@ export function AmenitiesListModal({
   closeLabel = 'Close amenities dialog',
 }: AmenitiesListModalProps) {
   const [searchQuery, setSearchQuery] = useState('')
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
     if (!isOpen) return
     setSearchQuery('')
 
+    const previousActive =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    dialogRef.current?.focus()
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose()
+        onCloseRef.current()
+        return
+      }
+      if (event.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        )
+        if (focusables.length === 0) return
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => {
       document.body.style.overflow = prevOverflow
       window.removeEventListener('keydown', handleKeyDown)
+      previousActive?.focus()
     }
-  }, [isOpen, onClose])
+  }, [isOpen])
 
   const normalizedHighlights = useMemo(
     () => normalizeAmenitiesList(highlights),
@@ -116,11 +141,13 @@ export function AmenitiesListModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="bg-[#FAF8F4] w-full sm:max-w-3xl max-h-[88vh] rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200/80 flex flex-col overflow-hidden"
+        className="bg-[#FAF8F4] w-full sm:max-w-3xl max-h-[88vh] rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200/80 flex flex-col overflow-hidden focus:outline-none"
       >
         {/* Header */}
         <div className="px-6 sm:px-8 pt-6 pb-5 border-b border-stone-200/80 bg-[#FAF8F4] shrink-0 space-y-4">
