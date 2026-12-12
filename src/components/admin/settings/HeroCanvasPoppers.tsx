@@ -490,22 +490,30 @@ export function HeroTextPopper({
 
   const mobileEditorRef = useRef<HTMLDivElement>(null)
   const mobileSavedRangeRef = useRef<Range | null>(null)
+  const lastDraftElementRef = useRef<HTMLDivElement | null>(null)
   const lastDraftSlideIdRef = useRef<string | null>(null)
   const lastDraftAppliedHtmlRef = useRef<string | null>(null)
 
-  // Sync mobile popper draft whenever the active slide changes or external undo/redo updates applied values
+  // Sync mobile popper draft whenever its DOM node mounts, the active slide changes,
+  // or external undo/redo updates applied values.
   useEffect(() => {
-    if (!isMobilePreview) return
+    if (!isMobilePreview) {
+      lastDraftElementRef.current = null
+      mobileSavedRangeRef.current = null
+      return
+    }
     setDraftHtml(contentHtml)
     setDraftShowText(showText)
     setDraftMobileScale(mobileTextScale)
     const el = mobileEditorRef.current
     if (
       el &&
-      (lastDraftSlideIdRef.current !== slideId ||
+      (lastDraftElementRef.current !== el ||
+        lastDraftSlideIdRef.current !== slideId ||
         lastDraftAppliedHtmlRef.current !== contentHtml)
     ) {
       el.innerHTML = contentHtml
+      lastDraftElementRef.current = el
       lastDraftSlideIdRef.current = slideId
       lastDraftAppliedHtmlRef.current = contentHtml
       mobileSavedRangeRef.current = null

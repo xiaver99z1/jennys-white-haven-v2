@@ -152,6 +152,7 @@ export function HeroCarouselEditor({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const videoInputRef = useRef<HTMLInputElement>(null)
   const textEditorRef = useRef<HTMLDivElement>(null)
+  const lastSyncedEditorElRef = useRef<HTMLDivElement | null>(null)
   const lastEmittedHtmlRef = useRef<string | null>(null)
   const lastSyncedSlideIdRef = useRef<string | null>(null)
   const savedRangeRef = useRef<Range | null>(null)
@@ -237,16 +238,23 @@ export function HeroCarouselEditor({
   }, [canvasWidth])
 
   // Sync active slide HTML into the direct on-canvas contentEditable node
+  // whenever its DOM node remounts, slide changes, or external undo/redo updates HTML,
   // without overwriting DOM while the admin is actively typing.
   useEffect(() => {
     const el = textEditorRef.current
-    if (!el || !isEditingText) return
+    if (!el || !isEditingText) {
+      lastSyncedEditorElRef.current = null
+      return
+    }
+    const elementMounted = lastSyncedEditorElRef.current !== el
     const slideChanged = lastSyncedSlideIdRef.current !== activeSlide.id
     if (
+      elementMounted ||
       slideChanged ||
       activeSlide.contentHtml !== lastEmittedHtmlRef.current
     ) {
       el.innerHTML = activeSlide.contentHtml
+      lastSyncedEditorElRef.current = el
       lastEmittedHtmlRef.current = activeSlide.contentHtml
       lastSyncedSlideIdRef.current = activeSlide.id
     }
@@ -267,6 +275,10 @@ export function HeroCarouselEditor({
   function switchPreviewDevice(nextDevice: PreviewDevice) {
     dragStateRef.current = null
     resizeStateRef.current = null
+    savedRangeRef.current = null
+    lastSyncedEditorElRef.current = null
+    lastEmittedHtmlRef.current = null
+    lastSyncedSlideIdRef.current = null
     setDraggingTarget(null)
     setResizingSide(null)
     setSnappedCenterX(false)
@@ -275,6 +287,7 @@ export function HeroCarouselEditor({
 
   function selectSlide(nextSlideId: string) {
     savedRangeRef.current = null
+    lastSyncedEditorElRef.current = null
     lastEmittedHtmlRef.current = null
     lastSyncedSlideIdRef.current = null
     setSelectedSlideId(nextSlideId)

@@ -57,12 +57,18 @@ export function readVideoMetadata(file: File): Promise<ValidatedHeroVideoMeta> {
       if (settled) return
       settled = true
       window.clearTimeout(timer)
-      const durationSeconds = Number.isFinite(video.duration)
-        ? video.duration
-        : 0
+      const durationSeconds = video.duration
       const width = video.videoWidth || 0
       const height = video.videoHeight || 0
       cleanup()
+      if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+        reject(
+          new Error(
+            'Could not determine video duration. Please upload a standard MP4 (H.264) or WebM video.',
+          ),
+        )
+        return
+      }
       resolve({ durationSeconds, width, height })
     }
 

@@ -12,12 +12,14 @@ import type { HeroCarouselConfig } from '#/types'
 
 const {
   mockUploadAvatar,
+  mockDeleteUploadedMedia,
   mockGetPresignedUploadUrl,
   mockMarkPresignedMediaReady,
   mockCompressImage,
   mockValidateHeroVideoFile,
 } = vi.hoisted(() => ({
   mockUploadAvatar: vi.fn(),
+  mockDeleteUploadedMedia: vi.fn(async () => ({ success: true })),
   mockGetPresignedUploadUrl: vi.fn(),
   mockMarkPresignedMediaReady: vi.fn(),
   mockCompressImage: vi.fn(async (file: File) => file),
@@ -30,6 +32,7 @@ const {
 
 vi.mock('#/server/upload', () => ({
   uploadAvatar: mockUploadAvatar,
+  deleteUploadedMedia: mockDeleteUploadedMedia,
   getPresignedUploadUrl: mockGetPresignedUploadUrl,
   markPresignedMediaReady: mockMarkPresignedMediaReady,
 }))
@@ -594,6 +597,35 @@ describe('HeroCarouselEditor', () => {
     const afterBlur = onConfigChange.mock.lastCall?.[0] as HeroCarouselConfig
     expect(afterBlur.slides[1].contentHtml).toBe('')
     expect(afterBlur.slides[0].contentHtml).toContain('Slide A Headline')
+
+    // Switch back to Slide 1 and round-trip Desktop -> Mobile -> Desktop -> Mobile without closing popper
+    fireEvent.click(screen.getByRole('tab', { name: 'Slide 1' }))
+    expect(
+      screen.getByRole('textbox', { name: 'Hero slide text editor' }).innerHTML,
+    ).toContain('Slide A Headline')
+
+    fireEvent.click(screen.getByRole('button', { name: /Mobile \(390×520\)/i }))
+    expect(
+      screen.getByRole('textbox', { name: 'Hero slide text editor' }).innerHTML,
+    ).toContain('Slide A Headline')
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Desktop \(1280×720\)/i }),
+    )
+    const desktopAfterRoundTrip = screen.getByRole('textbox', {
+      name: 'Hero slide text editor',
+    })
+    expect(desktopAfterRoundTrip.innerHTML).toContain('Slide A Headline')
+    fireEvent.blur(desktopAfterRoundTrip)
+    expect(
+      (onConfigChange.mock.lastCall?.[0] as HeroCarouselConfig).slides[0]
+        .contentHtml,
+    ).toContain('Slide A Headline')
+
+    fireEvent.click(screen.getByRole('button', { name: /Mobile \(390×520\)/i }))
+    expect(
+      screen.getByRole('textbox', { name: 'Hero slide text editor' }).innerHTML,
+    ).toContain('Slide A Headline')
 
     // Open CTA popper, clear label completely, close popper: CTA must stay reachable on canvas
     fireEvent.click(

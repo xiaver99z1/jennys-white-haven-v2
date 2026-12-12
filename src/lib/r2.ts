@@ -195,6 +195,7 @@ export function resolvePublicMediaUrl(
 export async function createR2PresignedUploadUrl(params: {
   objectKey: string
   mimeType: string
+  contentLength?: number
   isPrivate?: boolean
   expiresInSeconds?: number
 }): Promise<{
@@ -216,6 +217,9 @@ export async function createR2PresignedUploadUrl(params: {
     Bucket: bucket,
     Key: params.objectKey,
     ContentType: params.mimeType,
+    ...(typeof params.contentLength === 'number' && params.contentLength > 0
+      ? { ContentLength: params.contentLength }
+      : {}),
     CacheControl: cacheControl,
   })
 
@@ -280,6 +284,31 @@ export async function putR2Object(params: {
     }),
   )
   return true
+}
+
+/**
+ * Reads metadata (contentLength & contentType) of an existing R2 object without downloading its body.
+ */
+export async function headR2Object(params: {
+  objectKey: string
+  isPrivate?: boolean
+}): Promise<{ contentLength: number; contentType: string } | null> {
+  const config = getR2Config()
+  if (!config) return null
+
+  const { HeadObjectCommand } = await import('@aws-sdk/client-s3')
+  const client = await getR2Client(config)
+  const bucket = resolveTargetBucket(config, params.isPrivate)
+  const res = await client.send(
+    new HeadObjectCommand({
+      Bucket: bucket,
+      Key: params.objectKey,
+    }),
+  )
+  return {
+    contentLength: res.ContentLength ?? 0,
+    contentType: res.ContentType || '',
+  }
 }
 
 /**
