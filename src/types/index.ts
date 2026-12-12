@@ -737,6 +737,7 @@ export interface AnalyticsReportData {
   integrations: {
     gaConfigured: boolean
     vercelAnalyticsReady: boolean
+    metaPixelConfigured?: boolean
   }
 }
 

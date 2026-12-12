@@ -4,6 +4,7 @@ import {
   formatCountryName,
   getAnalyticsReportHandler,
   isBotUserAgent,
+  normalizeAttributionSource,
   normalizeCountryCode,
   normalizePublicPath,
   normalizeReferrerHost,
@@ -56,6 +57,21 @@ describe('analytics-actions', () => {
     expect(normalizeReferrerHost('', 'jennys-white-haven-v2.vercel.app')).toBe(
       'Direct',
     )
+    expect(
+      normalizeReferrerHost(
+        'https://l.facebook.com/l.php?u=https%3A%2F%2Fwww.jennyswhitehaven.com',
+        'www.jennyswhitehaven.com',
+      ),
+    ).toBe('facebook.com')
+    expect(
+      normalizeAttributionSource({
+        utmSource: 'Facebook',
+        utmMedium: 'social',
+        utmCampaign: 'Summer Promo!',
+        referrer: 'https://l.facebook.com/',
+        currentHost: 'www.jennyswhitehaven.com',
+      }),
+    ).toBe('utm:facebook / summer-promo')
 
     expect(
       classifyDeviceType('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 Mobile)'),
@@ -111,7 +127,7 @@ describe('analytics-actions', () => {
         country: 'PH',
         city: 'Cebu City',
         deviceType: 'mobile',
-        referrer: 'm.facebook.com',
+        referrer: 'facebook.com',
       }),
     })
   })

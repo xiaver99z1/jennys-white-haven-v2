@@ -12,7 +12,10 @@ import {
   parseCmsAmenities,
 } from '#/lib/constants/cms'
 import { normalizeAmenitiesList } from '#/lib/constants/rooms'
-import { buildPublicSeoHead } from '#/lib/constants/seo'
+import {
+  buildPublicSeoHead,
+  resolveCmsShareImage,
+} from '#/lib/constants/seo'
 import { getPublicCmsSections } from '#/server/cms-actions'
 import { getPublicRooms } from '#/server/public-actions'
 import { getPublicReviews } from '#/server/review-actions'
@@ -33,9 +36,10 @@ export const Route = createFileRoute('/')({
     ])
     return { sections, rooms, reviewsSummary }
   },
-  head: () =>
+  head: ({ loaderData }) =>
     buildPublicSeoHead({
       path: '/',
+      image: resolveCmsShareImage(loaderData?.sections, ['hero', 'story']),
     }),
   component: LandingPage,
 })

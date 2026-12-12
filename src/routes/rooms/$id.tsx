@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
@@ -14,6 +14,7 @@ import { createPublicBooking, getPublicRoomById } from '#/server/public-actions'
 import { AmenitiesListModal } from '#/components/public/AmenitiesListModal'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { PaymentProofUploadCard } from '#/components/public/PaymentProofUploadCard'
+import { SharePageBar } from '#/components/public/SharePageBar'
 import { StayDateRangePicker } from '#/components/public/StayDateRangePicker'
 import { ExtraGuestsCounterField } from '#/components/common/ExtraGuestsCounterField'
 import {
@@ -28,6 +29,7 @@ import {
 import { buildPublicSeoHead } from '#/lib/constants/seo'
 import { useCurrency } from '#/lib/currency'
 import { useI18n } from '#/lib/i18n'
+import { trackMetaLead, trackMetaViewContent } from '#/lib/meta-pixel'
 import {
   hasFieldErrors,
   validateEmailField,
@@ -197,6 +199,16 @@ function PublicRoomDetailPage() {
   )
   const hasMoreRoomAmenities = normalizedRoomAmenities.length > 8
 
+  useEffect(() => {
+    if (!room) return
+    trackMetaViewContent({
+      contentName: room.name,
+      contentId: room.id,
+      value: room.pricePerNight,
+      currency: 'PHP',
+    })
+  }, [room?.id, room?.name, room?.pricePerNight])
+
   if (!room) {
     return (
       <PublicLayout
@@ -283,6 +295,13 @@ function PublicRoomDetailPage() {
         nights: res.nights,
         contact: phone || email.trim(),
       })
+      trackMetaLead({
+        contentName: room.name,
+        contentId: room.id,
+        value: res.totalAmount,
+        currency: 'PHP',
+        nights: res.nights,
+      })
     } catch (err) {
       setError(
         getErrorMessage(
@@ -360,15 +379,28 @@ function PublicRoomDetailPage() {
             </div>
 
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.2em] text-amber-800 font-semibold">
-                <span>{t.common.roomTypes[room.type]}</span>
-                <span>·</span>
-                <span>{t.common.roomNumber(room.roomNumber)}</span>
-                <span>·</span>
-                <span className="inline-flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5" />
-                  {t.common.upToGuests(room.capacity)}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.2em] text-amber-800 font-semibold">
+                  <span>{t.common.roomTypes[room.type]}</span>
+                  <span>·</span>
+                  <span>{t.common.roomNumber(room.roomNumber)}</span>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Users className="w-3.5 h-3.5" />
+                    {t.common.upToGuests(room.capacity)}
+                  </span>
+                </div>
+
+                <SharePageBar
+                  path={`/rooms/${room.id}`}
+                  title={`${room.name} | Jenny's White Haven`}
+                  description={room.description ?? undefined}
+                  shareLabel={t.roomDetail.shareRoom}
+                  copyLabel={t.roomDetail.copyLink}
+                  copiedLabel={t.roomDetail.linkCopied}
+                  facebookLabel={t.roomDetail.shareOnFacebook}
+                  nativeShareLabel={t.roomDetail.shareMore}
+                />
               </div>
 
               <h1 className="text-3xl sm:text-4xl font-serif text-stone-900">

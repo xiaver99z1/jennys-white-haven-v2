@@ -2,19 +2,23 @@ import { createFileRoute } from '@tanstack/react-router'
 import { ExploreGuideView } from '#/components/public/ExploreGuideView'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { getPublicCmsSections } from '#/server/cms-actions'
-import { buildPublicSeoHead } from '#/lib/constants/seo'
+import {
+  buildPublicSeoHead,
+  resolveCmsShareImage,
+} from '#/lib/constants/seo'
 
 export const Route = createFileRoute('/explore')({
   loader: async () => {
     const sections = await getPublicCmsSections()
     return { sections }
   },
-  head: () =>
+  head: ({ loaderData }) =>
     buildPublicSeoHead({
       title: "Explore Camotes | Jenny's White Haven",
       description:
         "Discover the best beaches, caves, lakes, and viewpoints on Camotes Island, Cebu during your stay at Jenny's White Haven.",
       path: '/explore',
+      image: resolveCmsShareImage(loaderData?.sections, ['explore', 'hero']),
     }),
   component: ExploreCamotesPage,
 })

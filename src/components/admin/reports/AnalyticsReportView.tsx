@@ -12,6 +12,7 @@ import { StatCard } from '#/components/common/StatCard'
 import { Panel } from '#/components/common/Panel'
 import { EmptyState } from '#/components/common/EmptyState'
 import { ReportToolbar } from '#/components/admin/reports/ReportToolbar'
+import { UtmCampaignLinkBuilder } from '#/components/admin/reports/UtmCampaignLinkBuilder'
 import { downloadCsv } from '#/lib/csv'
 import type { AnalyticsReportData, ReportPreset } from '#/types'
 
@@ -274,24 +275,38 @@ export function AnalyticsReportView({
             </div>
           ) : (
             <div className="py-4 space-y-3">
-              {byReferrer.map((item) => (
-                <div
-                  key={item.referrer}
-                  className="flex items-center justify-between text-xs"
-                >
-                  <span className="inline-flex items-center gap-2 font-medium text-stone-800 truncate">
-                    <Link2 className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                    {item.referrer}
-                  </span>
-                  <span className="font-semibold text-stone-600 shrink-0">
-                    {item.count} ({item.share}%)
-                  </span>
-                </div>
-              ))}
+              {byReferrer.map((item) => {
+                const isUtm = item.referrer.startsWith('utm:')
+                const displayLabel = isUtm
+                  ? item.referrer.slice(4)
+                  : item.referrer
+                return (
+                  <div
+                    key={item.referrer}
+                    className="flex items-center justify-between gap-2 text-xs"
+                  >
+                    <span className="inline-flex items-center gap-2 font-medium text-stone-800 min-w-0">
+                      <Link2 className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                      {isUtm && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold uppercase tracking-wider shrink-0">
+                          UTM
+                        </span>
+                      )}
+                      <span className="truncate">{displayLabel}</span>
+                    </span>
+                    <span className="font-semibold text-stone-600 shrink-0">
+                      {item.count} ({item.share}%)
+                    </span>
+                  </div>
+                )
+              })}
             </div>
           )}
         </Panel>
       </div>
+
+      {/* Social Media Ad Link Builder (UTM Tracker) */}
+      <UtmCampaignLinkBuilder />
 
       {/* Connected Analytics Integrations Status */}
       <section className="rounded-2xl border border-stone-200 bg-white p-5 space-y-3">
@@ -299,19 +314,20 @@ export function AnalyticsReportView({
           Connected Analytics Integrations (Consent-Gated)
         </h2>
         <p className="text-xs text-stone-500">
-          All analytics trackers automatically obey your public Cookie
-          Preferences Center and only run when guests allow{' '}
-          <strong>Performance Cookies</strong>.
+          Analytics trackers automatically obey your public Cookie Preferences
+          Center — analytics run under <strong>Performance Cookies</strong>, and
+          Meta Pixel runs only when guests allow{' '}
+          <strong>Targeting Cookies</strong>.
         </p>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 pt-1">
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-1">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-900">
               <CheckCircle2 className="w-4 h-4 text-emerald-700" />
               Built-in Admin Analytics
             </div>
             <p className="text-[11px] text-emerald-800/90">
-              Active — stores privacy-safe anonymous page views &amp; Vercel
-              country headers in your database.
+              Active — stores privacy-safe anonymous page views, UTM campaigns,
+              &amp; Vercel country headers in your database.
             </p>
           </div>
 
@@ -354,6 +370,36 @@ export function AnalyticsReportView({
               {integrations.gaConfigured
                 ? 'Connected via VITE_GA_MEASUREMENT_ID.'
                 : 'Optional — add VITE_GA_MEASUREMENT_ID (G-XXXX) in Vercel Environment Variables to enable.'}
+            </p>
+          </div>
+
+          <div
+            className={`rounded-xl border p-3.5 space-y-1 ${
+              integrations.metaPixelConfigured
+                ? 'border-emerald-200 bg-emerald-50/50'
+                : 'border-stone-200 bg-stone-50'
+            }`}
+          >
+            <div
+              className={`flex items-center gap-1.5 text-xs font-semibold ${
+                integrations.metaPixelConfigured
+                  ? 'text-emerald-900'
+                  : 'text-stone-700'
+              }`}
+            >
+              <CheckCircle2
+                className={`w-4 h-4 ${
+                  integrations.metaPixelConfigured
+                    ? 'text-emerald-700'
+                    : 'text-stone-400'
+                }`}
+              />
+              Meta Pixel (FB / IG Ads)
+            </div>
+            <p className="text-[11px] text-stone-600">
+              {integrations.metaPixelConfigured
+                ? 'Connected via VITE_META_PIXEL_ID (tracks PageView, ViewContent, & booking Leads under Targeting consent).'
+                : 'Optional — add VITE_META_PIXEL_ID (numeric Pixel ID) in Vercel Environment Variables to enable.'}
             </p>
           </div>
         </div>

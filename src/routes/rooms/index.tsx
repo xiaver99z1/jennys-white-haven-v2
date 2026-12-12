@@ -8,7 +8,10 @@ import { PublicLayout } from '#/components/public/PublicLayout'
 import { StayDateRangePicker } from '#/components/public/StayDateRangePicker'
 import { EmptyState } from '#/components/common/EmptyState'
 import { ROOM_TYPES } from '#/lib/constants/rooms'
-import { buildPublicSeoHead } from '#/lib/constants/seo'
+import {
+  buildPublicSeoHead,
+  resolveCmsShareImage,
+} from '#/lib/constants/seo'
 import { useCurrency } from '#/lib/currency'
 import { isValidCalendarDate } from '#/lib/formatters'
 import { useI18n } from '#/lib/i18n'
@@ -21,13 +24,6 @@ interface RoomsSearch {
 }
 
 export const Route = createFileRoute('/rooms/')({
-  head: () =>
-    buildPublicSeoHead({
-      title: "Rooms | Jenny's White Haven",
-      description:
-        "Browse coastal rooms and whole-house stays at Jenny's White Haven on Camotes Island, Cebu. Check availability and reserve online.",
-      path: '/rooms',
-    }),
   validateSearch: (search: Record<string, unknown>): RoomsSearch => ({
     checkIn:
       typeof search.checkIn === 'string' && isValidCalendarDate(search.checkIn)
@@ -54,6 +50,16 @@ export const Route = createFileRoute('/rooms/')({
     ])
     return { rooms, sections }
   },
+  head: ({ loaderData }) =>
+    buildPublicSeoHead({
+      title: "Rooms | Jenny's White Haven",
+      description:
+        "Browse coastal rooms and whole-house stays at Jenny's White Haven on Camotes Island, Cebu. Check availability and reserve online.",
+      path: '/rooms',
+      image:
+        loaderData?.rooms.find((r) => r.images[0])?.images[0] ??
+        resolveCmsShareImage(loaderData?.sections, ['story', 'hero']),
+    }),
   component: PublicRoomsPage,
 })
 

@@ -169,6 +169,11 @@ export interface TranslationDictionary {
     backToRooms: string
     allRooms: string
     roomAmenities: string
+    shareRoom: string
+    copyLink: string
+    linkCopied: string
+    shareOnFacebook: string
+    shareMore: string
     selectBothDatesError: string
     reservationReceived: string
     saveReferenceHint: string
@@ -576,6 +581,11 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       backToRooms: 'Back to Rooms',
       allRooms: 'All Rooms',
       roomAmenities: 'Room Amenities',
+      shareRoom: 'Share',
+      copyLink: 'Copy link',
+      linkCopied: 'Copied!',
+      shareOnFacebook: 'Share on Facebook',
+      shareMore: 'Share room',
       selectBothDatesError: 'Please select both check-in and check-out dates.',
       reservationReceived: 'Reservation Request Received',
       saveReferenceHint:
@@ -1068,6 +1078,11 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       backToRooms: '객실 목록으로 돌아가기',
       allRooms: '전체 객실',
       roomAmenities: '객실 편의시설',
+      shareRoom: '공유',
+      copyLink: '링크 복사',
+      linkCopied: '복사됨!',
+      shareOnFacebook: 'Facebook에 공유',
+      shareMore: '객실 공유',
       selectBothDatesError: '체크인 및 체크아웃 날짜를 모두 선택해 주세요.',
       reservationReceived: '예약 요청이 접수되었습니다',
       saveReferenceHint:
@@ -1561,6 +1576,11 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       backToRooms: '客室一覧へ戻る',
       allRooms: '客室一覧',
       roomAmenities: '客室アメニティ・設備',
+      shareRoom: 'シェア',
+      copyLink: 'リンクをコピー',
+      linkCopied: 'コピーしました',
+      shareOnFacebook: 'Facebookでシェア',
+      shareMore: '客室をシェア',
       selectBothDatesError: 'チェックイン日とチェックアウト日の両方を選択してください。',
       reservationReceived: 'ご予約リクエストを受け付けました',
       saveReferenceHint:
