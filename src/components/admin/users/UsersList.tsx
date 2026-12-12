@@ -50,18 +50,21 @@ export function UsersList({
   useEffect(() => {
     if (!canViewDirectory) return
     let active = true
+    let pollSeq = 0
 
     const pollPresence = () => {
       if (document.visibilityState === 'hidden') return
+      const currentSeq = ++pollSeq
       getUsersPresence()
         .then((res) => {
-          if (!active) return
+          if (!active || currentSeq !== pollSeq) return
           const next: Record<string, Date | string | null> = {}
           for (const item of res.users) {
             next[item.id] = item.lastSeenAt
           }
+          const serverMs = new Date(res.serverNow).getTime()
           setPresenceById(next)
-          setPresenceNowMs(new Date(res.serverNow).getTime())
+          setPresenceNowMs(Number.isFinite(serverMs) ? serverMs : Date.now())
         })
         .catch(() => {
           /* ignore transient polling errors */
@@ -209,10 +212,16 @@ export function UsersList({
       })
   }, [usersWithPresence, searchValues, sortField, sortOrder, presenceNowMs])
 
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredAndSortedUsers.length / pageSize),
+  )
+  const safeCurrentPage = Math.min(currentPage, totalPages)
+
   const paginatedUsers = useMemo(() => {
-    const start = (currentPage - 1) * pageSize
+    const start = (safeCurrentPage - 1) * pageSize
     return filteredAndSortedUsers.slice(start, start + pageSize)
-  }, [filteredAndSortedUsers, currentPage, pageSize])
+  }, [filteredAndSortedUsers, safeCurrentPage, pageSize])
 
   // Column definitions passed to the reusable table
   const columns: Column<User>[] = [
@@ -492,7 +501,7 @@ export function UsersList({
           searchValues={searchValues}
           onSearchChange={handleSearchChange}
           onResetFilters={handleResetFilters}
-          currentPage={currentPage}
+          currentPage={safeCurrentPage}
           pageSize={pageSize}
           totalItems={filteredAndSortedUsers.length}
           onPageChange={setCurrentPage}

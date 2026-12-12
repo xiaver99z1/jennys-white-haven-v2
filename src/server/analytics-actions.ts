@@ -42,7 +42,13 @@ export function normalizePublicPath(rawPath?: string | null): string | null {
   if (
     withoutQuery.startsWith('/admin') ||
     withoutQuery.startsWith('/api') ||
-    withoutQuery.startsWith('/_')
+    withoutQuery.startsWith('/_') ||
+    withoutQuery === '/review-invite' ||
+    withoutQuery.startsWith('/review-invite/') ||
+    withoutQuery === '/verify-email' ||
+    withoutQuery.startsWith('/verify-email/') ||
+    withoutQuery === '/reset-password' ||
+    withoutQuery.startsWith('/reset-password/')
   ) {
     return null
   }

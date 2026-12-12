@@ -538,14 +538,35 @@ export const getAdminReviewInvitesHandler = createServerOnlyFn(
     let invites: AdminReviewInviteItem[] = []
     if (canModerate && inviteClient?.findMany) {
       try {
-        const rows = await inviteClient.findMany({
-          include: {
-            createdBy: { select: { name: true } },
-          },
-          orderBy: { createdAt: 'desc' },
-          take: 50,
-        })
-        invites = rows.map(serializeReviewInvite)
+        const now = new Date()
+        const [activeRows, inactiveRows] = await Promise.all([
+          inviteClient.findMany({
+            where: {
+              usedAt: null,
+              revokedAt: null,
+              expiresAt: { gt: now },
+            },
+            include: {
+              createdBy: { select: { name: true } },
+            },
+            orderBy: { createdAt: 'desc' },
+          }),
+          inviteClient.findMany({
+            where: {
+              OR: [
+                { usedAt: { not: null } },
+                { revokedAt: { not: null } },
+                { expiresAt: { lte: now } },
+              ],
+            },
+            include: {
+              createdBy: { select: { name: true } },
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 50,
+          }),
+        ])
+        invites = [...activeRows, ...inactiveRows].map(serializeReviewInvite)
       } catch (err) {
         if (!isMissingTableError(err)) throw err
       }
@@ -854,6 +875,15 @@ export const submitInvitedReviewHandler = createServerOnlyFn(
     })
     if (commentErr) throw new Error(commentErr)
 
+    const submittedRoomName = data.roomName?.trim() || null
+    if (submittedRoomName) {
+      const roomErr = validateTextField(submittedRoomName, {
+        label: 'Room name',
+        maxLength: 100,
+      })
+      if (roomErr) throw new Error(roomErr)
+    }
+
     const tokenHash = hashActivationToken(rawToken)
     const now = new Date()
 
@@ -890,7 +920,7 @@ export const submitInvitedReviewHandler = createServerOnlyFn(
       }
 
       const resolvedRoomName =
-        invite.roomName || data.roomName?.trim() || invite.stayLabel || null
+        invite.roomName || submittedRoomName || invite.stayLabel || null
 
       const review = await tx.review.create({
         data: {

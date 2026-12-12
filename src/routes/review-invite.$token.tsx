@@ -137,6 +137,7 @@ function SecretReviewInvitePage() {
       brandingSection={branding}
       showExploreLink={showExploreLink}
       showAboutLink={showAboutLink}
+      disableAnalytics
     >
       <section className="max-w-2xl mx-auto px-6 py-14 sm:py-20">
         {submittedStatus ? (

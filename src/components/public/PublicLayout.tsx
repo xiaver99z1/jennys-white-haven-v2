@@ -31,6 +31,7 @@ interface PublicLayoutProps {
   brandingSection?: CmsSectionData
   showExploreLink?: boolean
   showAboutLink?: boolean
+  disableAnalytics?: boolean
 }
 
 function PublicLayoutInner({
@@ -39,6 +40,7 @@ function PublicLayoutInner({
   brandingSection,
   showExploreLink = true,
   showAboutLink = true,
+  disableAnalytics = false,
 }: PublicLayoutProps) {
   const { t } = useI18n()
   const brandLogos = resolveBrandLogos(brandingSection)
@@ -654,7 +656,7 @@ function PublicLayoutInner({
         onOpenPreferences={handleOpenCookiePreferences}
         onClosePreferences={handleCloseCookiePreferences}
       />
-      <AnalyticsTracker />
+      {!disableAnalytics && <AnalyticsTracker />}
     </div>
   )
 

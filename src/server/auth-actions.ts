@@ -28,7 +28,7 @@ import {
   sendVerificationEmail,
 } from '#/lib/email'
 import {
-  formatLocalDateTime,
+  formatPhDateTime,
   formatRoleLabel,
   getErrorMessage,
 } from '#/lib/formatters'
@@ -287,8 +287,8 @@ export const logUserLoginHandler = createServerOnlyFn(async () => {
           where: { id: session.user.id },
           data: { lastSeenAt: now },
         })
-      } catch {
-        // Non-blocking presence stamp
+      } catch (err) {
+        console.warn('Failed to stamp user lastSeenAt on login:', err)
       }
     }
 
@@ -310,7 +310,8 @@ export const logUserLoginHandler = createServerOnlyFn(async () => {
           select: { id: true, name: true, email: true },
         })
         superAdmins = Array.isArray(rows) ? rows : []
-      } catch {
+      } catch (err) {
+        console.warn('Failed to query super admins for login alert:', err)
         superAdmins = []
       }
 
@@ -321,38 +322,44 @@ export const logUserLoginHandler = createServerOnlyFn(async () => {
         const deviceSummary = parseUserAgent(userAgent) || 'Unknown device'
         const roleLabel = formatRoleLabel(session.user.role, 'Staff')
         const ipSuffix = ipAddress ? ` (IP: ${ipAddress})` : ''
-        const signedInAt = formatLocalDateTime(now)
+        const signedInAt = formatPhDateTime(now)
 
         await Promise.all(
           superAdmins.map(async (admin) => {
-            try {
-              await createNotification({
-                type: 'USER_LOGIN',
-                title: `Staff Sign-In: ${displayName}`,
-                message: `${displayName} (${roleLabel} · ${session.user.email}) signed in via ${deviceSummary}${ipSuffix}.`,
-                href: '/admin/users',
-                userId: admin.id,
-              })
-            } catch (err) {
-              console.warn('Failed to create staff login notification:', err)
-            }
+            const notificationTask = (async () => {
+              try {
+                await createNotification({
+                  type: 'USER_LOGIN',
+                  title: `Staff Sign-In: ${displayName}`,
+                  message: `${displayName} (${roleLabel} · ${session.user.email}) signed in via ${deviceSummary}${ipSuffix}.`,
+                  href: '/admin/users',
+                  userId: admin.id,
+                })
+              } catch (err) {
+                console.warn('Failed to create staff login notification:', err)
+              }
+            })()
 
-            if (admin.email) {
-              void Promise.resolve(
-                sendStaffLoginAlertEmail({
-                  to: admin.email,
-                  superAdminName: admin.name,
-                  staffName: displayName,
-                  staffEmail: session.user.email,
-                  staffRole: roleLabel,
-                  deviceSummary,
-                  ipAddress,
-                  signedInAt,
-                }),
-              ).catch((err) => {
-                console.warn('Failed to send staff login alert email:', err)
-              })
-            }
+            const emailTask = admin.email
+              ? (async () => {
+                  try {
+                    await sendStaffLoginAlertEmail({
+                      to: admin.email,
+                      superAdminName: admin.name,
+                      staffName: displayName,
+                      staffEmail: session.user.email,
+                      staffRole: roleLabel,
+                      deviceSummary,
+                      ipAddress,
+                      signedInAt,
+                    })
+                  } catch (err) {
+                    console.warn('Failed to send staff login alert email:', err)
+                  }
+                })()
+              : Promise.resolve()
+
+            await Promise.all([notificationTask, emailTask])
           }),
         )
       }
@@ -388,8 +395,8 @@ export const logUserLogoutHandler = createServerOnlyFn(async () => {
           where: { id: session.user.id },
           data: { lastSeenAt: null },
         })
-      } catch {
-        // Non-blocking presence clear
+      } catch (err) {
+        console.warn('Failed to clear user lastSeenAt on logout:', err)
       }
     }
 
@@ -406,9 +413,15 @@ export const logUserLogout = createServerFn({ method: 'POST' }).handler(
 
 export const heartbeatUserPresenceHandler = createServerOnlyFn(async () => {
   const session = await authSession()
+  if (session.user.banned) {
+    throw new Error('Unauthorized: Account is suspended.')
+  }
   const now = new Date()
-  await prisma.user.update({
-    where: { id: session.user.id },
+  await prisma.user.updateMany({
+    where: {
+      id: session.user.id,
+      banned: { not: true },
+    },
     data: { lastSeenAt: now },
   })
   return { ok: true, serverNow: now.toISOString() }

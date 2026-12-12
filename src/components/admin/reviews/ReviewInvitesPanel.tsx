@@ -273,9 +273,9 @@ export function ReviewInvitesPanel({
             aria-modal="true"
             aria-label="Generate secret review invite link"
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden focus:outline-none"
+            className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden focus:outline-none"
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100 bg-stone-50/70">
+            <div className="shrink-0 flex items-center justify-between px-5 py-4 border-b border-stone-100 bg-stone-50/70">
               <div>
                 <h3 className="text-sm font-bold text-stone-900">
                   Invite Past Guest to Leave a Review
@@ -297,7 +297,7 @@ export function ReviewInvitesPanel({
             </div>
 
             {generatedLink ? (
-              <div className="p-5 space-y-4 text-xs">
+              <div className="p-5 space-y-4 text-xs overflow-y-auto">
                 <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-1">
                   <div className="font-bold flex items-center gap-1.5">
                     <Check className="w-4 h-4 text-emerald-700" />
@@ -376,7 +376,10 @@ export function ReviewInvitesPanel({
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleCreate} className="p-5 space-y-4 text-xs">
+              <form
+                onSubmit={handleCreate}
+                className="p-5 space-y-4 text-xs overflow-y-auto"
+              >
                 {error && (
                   <div
                     role="alert"

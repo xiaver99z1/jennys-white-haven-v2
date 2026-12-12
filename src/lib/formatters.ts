@@ -28,6 +28,14 @@ const UTC_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
   minute: '2-digit',
   timeZone: 'UTC',
 })
+const PH_DATE_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: 'Asia/Manila',
+})
 const CALENDAR_WEEKDAY_FORMATTER = new Intl.DateTimeFormat('en-US', {
   weekday: 'short',
 })
@@ -153,6 +161,15 @@ export function formatLocalDateOnly(value: Date | string): string {
   const dt = new Date(value)
   if (Number.isNaN(dt.getTime())) return ''
   return LOCAL_DATE_FORMATTER.format(dt)
+}
+
+/**
+ * Formats a Date or ISO string in Philippine Standard Time (e.g. "Dec 12, 2026, 8:30 PM PHT").
+ */
+export function formatPhDateTime(value: Date | string): string {
+  const dt = new Date(value)
+  if (Number.isNaN(dt.getTime())) return ''
+  return `${PH_DATE_TIME_FORMATTER.format(dt)} PHT`
 }
 
 /**
