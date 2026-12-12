@@ -46,13 +46,31 @@ export function RoomsList({
     null,
   )
   const lastDeepLinkedRoomRef = useRef<string | null>(null)
+  const scrollTimerRef = useRef<number | null>(null)
+  const clearHighlightTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
-    if (!initialEditRoomId || lastDeepLinkedRoomRef.current === initialEditRoomId) {
+    return () => {
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current)
+      }
+      if (clearHighlightTimerRef.current !== null) {
+        window.clearTimeout(clearHighlightTimerRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (
+      !showInventory ||
+      !initialEditRoomId ||
+      lastDeepLinkedRoomRef.current === initialEditRoomId
+    ) {
       return
     }
     const targetRoom = initialRooms.find((r: any) => r.id === initialEditRoomId)
     if (!targetRoom) return
+    if (targetRoom.deletedAt !== null && !showArchivedControl) return
 
     lastDeepLinkedRoomRef.current = initialEditRoomId
     if (targetRoom.deletedAt !== null) {
@@ -61,25 +79,29 @@ export function RoomsList({
     setHighlightedRoomId(targetRoom.id)
     setEditingRoom(targetRoom)
 
-    const scrollTimer = window.setTimeout(() => {
-      const rows = document.querySelectorAll<HTMLElement>('[data-admin-room-id]')
-      const el = Array.from(rows).find(
-        (node) => node.dataset.adminRoomId === targetRoom.id,
-      )
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current)
+    }
+    if (clearHighlightTimerRef.current !== null) {
+      window.clearTimeout(clearHighlightTimerRef.current)
+    }
+
+    scrollTimerRef.current = window.setTimeout(() => {
+      scrollTimerRef.current = null
+      const rows = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-admin-room-id]'),
+      ).filter((node) => node.dataset.adminRoomId === targetRoom.id)
+      const el = rows.find((node) => node.offsetParent !== null) ?? rows.at(0)
       if (el && typeof el.scrollIntoView === 'function') {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' })
       }
     }, 100)
 
-    const clearTimer = window.setTimeout(() => {
+    clearHighlightTimerRef.current = window.setTimeout(() => {
+      clearHighlightTimerRef.current = null
       setHighlightedRoomId((curr) => (curr === targetRoom.id ? null : curr))
     }, 3000)
-
-    return () => {
-      window.clearTimeout(scrollTimer)
-      window.clearTimeout(clearTimer)
-    }
-  }, [initialEditRoomId, initialRooms])
+  }, [initialEditRoomId, initialRooms, showInventory, showArchivedControl])
 
   // Restore Modal State
   const [confirmRestoreRoom, setConfirmRestoreRoom] = useState<{

@@ -467,6 +467,8 @@ export const getPublicEditAccessHandler = createServerOnlyFn(
           : []
       const canManageRooms =
         canViewResource(rbac, 'page.rooms') &&
+        canViewResource(rbac, 'section.rooms.inventory') &&
+        hasRbacCapability(rbac, 'view:rooms') &&
         hasRbacCapability(rbac, 'update:rooms')
       const canManageReviews =
         canViewResource(rbac, 'page.reviews') &&

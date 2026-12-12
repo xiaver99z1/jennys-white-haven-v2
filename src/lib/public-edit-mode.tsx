@@ -67,9 +67,8 @@ async function fetchPublicEditAccess(force = false): Promise<PublicEditAccess> {
       return normalized
     })
     .catch(() => {
-      cachedAccess = EMPTY_ACCESS
-      cachedAccessTimestamp = Date.now()
-      return EMPTY_ACCESS
+      // Do not cache transient network failures so subsequent navigations retry cleanly
+      return cachedAccess ?? EMPTY_ACCESS
     })
     .finally(() => {
       if (inflightAccessPromise === request) {

@@ -66,18 +66,31 @@ export function TouristSpotsEditor({
   const fileInputRefs = useRef<Map<string, HTMLInputElement>>(new Map())
   const spotCardRefs = useRef<Map<string, HTMLDivElement>>(new Map())
   const lastFocusedSpotRef = useRef<string | null>(null)
+  const scrollTimerRef = useRef<number | null>(null)
+  const clearHighlightTimerRef = useRef<number | null>(null)
   const modalDialogRef = useRef<HTMLDivElement>(null)
   const modalCloseBtnRef = useRef<HTMLButtonElement>(null)
   const modalTriggerRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current)
+      }
+      if (clearHighlightTimerRef.current !== null) {
+        window.clearTimeout(clearHighlightTimerRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
     if (!focusSpotId || lastFocusedSpotRef.current === focusSpotId) return
     const targetSlug = slugifySpotName(focusSpotId)
-    const matched = spots.find(
-      (s) =>
-        s.id === focusSpotId ||
-        (targetSlug && slugifySpotName(s.name) === targetSlug),
-    )
+    const matched =
+      spots.find((s) => s.id === focusSpotId) ??
+      (targetSlug
+        ? spots.find((s) => slugifySpotName(s.name) === targetSlug)
+        : undefined)
     if (!matched) return
 
     lastFocusedSpotRef.current = focusSpotId
@@ -86,21 +99,25 @@ export function TouristSpotsEditor({
     )
     setHighlightedSpotId(matched.id)
 
-    const scrollTimer = window.setTimeout(() => {
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current)
+    }
+    if (clearHighlightTimerRef.current !== null) {
+      window.clearTimeout(clearHighlightTimerRef.current)
+    }
+
+    scrollTimerRef.current = window.setTimeout(() => {
+      scrollTimerRef.current = null
       const node = spotCardRefs.current.get(matched.id)
       if (node && typeof node.scrollIntoView === 'function') {
         node.scrollIntoView({ behavior: 'smooth', block: 'center' })
       }
     }, 120)
 
-    const clearTimer = window.setTimeout(() => {
+    clearHighlightTimerRef.current = window.setTimeout(() => {
+      clearHighlightTimerRef.current = null
       setHighlightedSpotId((curr) => (curr === matched.id ? null : curr))
     }, 3000)
-
-    return () => {
-      window.clearTimeout(scrollTimer)
-      window.clearTimeout(clearTimer)
-    }
   }, [focusSpotId, spots])
 
   const setSpotError = (spotId: string, message: string | null) => {

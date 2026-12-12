@@ -135,13 +135,17 @@ export function HeroCarouselEditor({
     }
     return config.slides[0]?.id ?? 'hero-slide-1'
   })
+  const lastAppliedSlideIndexRef = useRef<number | undefined>(initialSlideIndex)
 
   useEffect(() => {
     if (
-      typeof initialSlideIndex === 'number' &&
-      initialSlideIndex >= 0 &&
-      initialSlideIndex < config.slides.length
+      typeof initialSlideIndex !== 'number' ||
+      initialSlideIndex === lastAppliedSlideIndexRef.current
     ) {
+      return
+    }
+    if (initialSlideIndex >= 0 && initialSlideIndex < config.slides.length) {
+      lastAppliedSlideIndexRef.current = initialSlideIndex
       setSelectedSlideId(config.slides[initialSlideIndex].id)
     }
   }, [initialSlideIndex, config.slides])

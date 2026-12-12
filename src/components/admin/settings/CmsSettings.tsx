@@ -140,6 +140,8 @@ export function CmsSettings({
   const uploadInputRef = useRef<HTMLInputElement>(null)
   const formContainerRef = useRef<HTMLFormElement>(null)
   const lastDeepLinkKeyRef = useRef<string | null>(null)
+  const scrollTimerRef = useRef<number | null>(null)
+  const clearHighlightTimerRef = useRef<number | null>(null)
   const allowedSectionKeys = useAllowedCmsSections()
   const [sections, setSections] = useState<CmsSectionData[]>(initialSections)
   const visibleSections = useMemo(
@@ -266,20 +268,37 @@ export function CmsSettings({
     }
   }, [current?.key])
 
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current)
+      }
+      if (clearHighlightTimerRef.current !== null) {
+        window.clearTimeout(clearHighlightTimerRef.current)
+      }
+    }
+  }, [])
+
+  const targetSectionParam = initialTarget?.section
+  const targetFocusParam = initialTarget?.focus
+  const targetItemParam = initialTarget?.item
+  const targetSlideParam = initialTarget?.slide
+  const targetImageParam = initialTarget?.image
+
   // Deep-link sync: auto-select requested section, scroll smoothly to the target block, and apply fade-in/out highlight
   useEffect(() => {
-    if (!initialTarget?.section) return
+    if (!targetSectionParam) return
     const targetSection = visibleSections.find(
-      (s) => s.key === initialTarget.section,
+      (s) => s.key === targetSectionParam,
     )
     if (!targetSection) return
 
     const deepLinkKey = JSON.stringify({
-      section: initialTarget.section,
-      focus: initialTarget.focus ?? null,
-      item: initialTarget.item ?? null,
-      slide: initialTarget.slide ?? null,
-      image: initialTarget.image ?? null,
+      section: targetSectionParam,
+      focus: targetFocusParam ?? null,
+      item: targetItemParam ?? null,
+      slide: targetSlideParam ?? null,
+      image: targetImageParam ?? null,
     })
     if (lastDeepLinkKeyRef.current === deepLinkKey) return
     lastDeepLinkKeyRef.current = deepLinkKey
@@ -289,28 +308,36 @@ export function CmsSettings({
     }
 
     // Explore item deep-links are expanded, scrolled, and highlighted inside TouristSpotsEditor
-    if (targetSection.key === 'explore' && initialTarget.item) {
+    if (targetSection.key === 'explore' && targetItemParam) {
       return
     }
 
     const resolveBlockTarget = (): string => {
       if (
         targetSection.key === 'gallery' &&
-        typeof initialTarget.image === 'number'
+        typeof targetImageParam === 'number'
       ) {
-        return `gallery-image-${initialTarget.image}`
+        return `gallery-image-${targetImageParam}`
       }
       if (targetSection.key === 'hero') return 'hero'
       if (targetSection.key === 'branding') return 'logos'
       if (targetSection.key === 'about') return 'editorial'
-      if (initialTarget.focus) return initialTarget.focus
+      if (targetFocusParam) return targetFocusParam
       return 'header'
     }
 
     const blockKey = resolveBlockTarget()
     setHighlightedTarget(blockKey)
 
-    const scrollTimer = window.setTimeout(() => {
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current)
+    }
+    if (clearHighlightTimerRef.current !== null) {
+      window.clearTimeout(clearHighlightTimerRef.current)
+    }
+
+    scrollTimerRef.current = window.setTimeout(() => {
+      scrollTimerRef.current = null
       const root = formContainerRef.current ?? document
       const el =
         root.querySelector<HTMLElement>(`[data-cms-target="${blockKey}"]`) ??
@@ -320,15 +347,19 @@ export function CmsSettings({
       }
     }, 120)
 
-    const clearTimer = window.setTimeout(() => {
+    clearHighlightTimerRef.current = window.setTimeout(() => {
+      clearHighlightTimerRef.current = null
       setHighlightedTarget((curr) => (curr === blockKey ? null : curr))
     }, 3000)
-
-    return () => {
-      window.clearTimeout(scrollTimer)
-      window.clearTimeout(clearTimer)
-    }
-  }, [initialTarget, visibleSections, activeKey])
+  }, [
+    targetSectionParam,
+    targetFocusParam,
+    targetItemParam,
+    targetSlideParam,
+    targetImageParam,
+    visibleSections,
+    activeKey,
+  ])
 
   // Global Ctrl/Cmd+Z (Undo) & Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo) outside text inputs
   useEffect(() => {

@@ -67,8 +67,8 @@ export function PublicEditTrigger({
 
   const baseClassName =
     variant === 'pill'
-      ? `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold tracking-normal normal-case shadow-md ring-2 ring-white/95 transition-transform duration-150 hover:scale-[1.03] active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 ${className}`
-      : `w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-amber-600 hover:bg-amber-700 text-white shadow-lg ring-2 ring-white/95 flex items-center justify-center transition-transform duration-150 hover:scale-110 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 ${className}`
+      ? `inline-flex items-center gap-1.5 min-h-8 px-2.5 py-1.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold tracking-normal normal-case shadow-md ring-2 ring-white/95 transition-transform duration-150 hover:scale-[1.03] active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 focus-visible:ring-offset-white ${className}`
+      : `w-9 h-9 rounded-full bg-amber-600 hover:bg-amber-700 text-white shadow-lg ring-2 ring-white/95 flex items-center justify-center transition-transform duration-150 hover:scale-110 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 focus-visible:ring-offset-white ${className}`
 
   const content =
     variant === 'pill' ? (
