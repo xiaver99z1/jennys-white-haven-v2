@@ -22,6 +22,7 @@ import { getPublicReviews } from '#/server/review-actions'
 import { AboutEditorialContent } from '#/components/public/AboutEditorialContent'
 import { AmenitiesListModal } from '#/components/public/AmenitiesListModal'
 import { HeroCarouselSection } from '#/components/public/HeroCarouselSection'
+import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { SectionPhotoGalleryModal } from '#/components/public/SectionPhotoGalleryModal'
 import { useCurrency } from '#/lib/currency'
@@ -114,14 +115,22 @@ function LandingPage() {
 
       {/* About Us Editorial Section */}
       {about && (
-        <section className="max-w-7xl mx-auto px-6 lg:px-10 py-12 sm:py-16 lg:py-20 space-y-8 border-b border-stone-200/70">
+        <section className="relative max-w-7xl mx-auto px-6 lg:px-10 py-12 sm:py-16 lg:py-20 space-y-8 border-b border-stone-200/70">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 sm:gap-6">
             <div className="space-y-2.5 max-w-2xl">
-              <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-                {locale === 'en'
-                  ? about.metadata.eyebrow || t.about.eyebrow
-                  : t.about.eyebrow}
-              </p>
+              <div className="flex items-center gap-2.5">
+                <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+                  {locale === 'en'
+                    ? about.metadata.eyebrow || t.about.eyebrow
+                    : t.about.eyebrow}
+                </p>
+                <PublicEditTrigger
+                  target={{ kind: 'cms', section: 'about', focus: 'editorial' }}
+                  label="Edit About Us Section"
+                  shortLabel="Edit About"
+                  variant="pill"
+                />
+              </div>
               <h2 className="text-3xl sm:text-4xl font-serif text-stone-900 leading-tight">
                 {about.title || t.about.defaultTitle}
               </h2>
@@ -161,11 +170,23 @@ function LandingPage() {
             <div className="lg:col-span-6 space-y-8">
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-                    {locale === 'en'
-                      ? story?.metadata.eyebrow || t.home.theSanctuary
-                      : t.home.theSanctuary}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+                      {locale === 'en'
+                        ? story?.metadata.eyebrow || t.home.theSanctuary
+                        : t.home.theSanctuary}
+                    </p>
+                    <PublicEditTrigger
+                      target={{
+                        kind: 'cms',
+                        section: 'gallery',
+                        focus: 'images',
+                      }}
+                      label="Edit Sanctuary Highlight Photos"
+                      shortLabel="Edit Photos"
+                      variant="pill"
+                    />
+                  </div>
                   {gallery && topSixGalleryPhotos.length > 0 && (
                     <Link
                       to="/gallery"
@@ -223,9 +244,21 @@ function LandingPage() {
               {amenities && previewAmenityItems.length > 0 && (
                 <div className="pt-6 border-t border-stone-200/80 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-                      {t.home.includedWithEveryStay}
-                    </p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+                        {t.home.includedWithEveryStay}
+                      </p>
+                      <PublicEditTrigger
+                        target={{
+                          kind: 'cms',
+                          section: 'amenities',
+                          focus: 'amenities',
+                        }}
+                        label="Edit Included Amenities"
+                        shortLabel="Edit Amenities"
+                        variant="pill"
+                      />
+                    </div>
                     {hasMoreAmenities && (
                       <button
                         type="button"
@@ -257,7 +290,12 @@ function LandingPage() {
             {/* Right Column: Large Sanctuary Cover Photo */}
             {story?.images[0] && (
               <div className="lg:col-span-6">
-                <div className="aspect-[4/5] w-full rounded-3xl overflow-hidden bg-stone-200 shadow-lg">
+                <div className="relative aspect-[4/5] w-full rounded-3xl overflow-hidden bg-stone-200 shadow-lg">
+                  <PublicEditTrigger
+                    target={{ kind: 'cms', section: 'story', focus: 'images' }}
+                    label="Edit Sanctuary Cover Photo"
+                    className="absolute top-4 right-4 z-20"
+                  />
                   <img
                     src={story.images[0]}
                     alt={story.metadata.eyebrow || 'The Sanctuary'}
@@ -279,11 +317,19 @@ function LandingPage() {
           <div className="max-w-7xl mx-auto px-6 lg:px-10 space-y-8 lg:space-y-10">
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 sm:gap-6">
               <div className="space-y-2.5 max-w-xl">
-                {roomsSection.metadata.eyebrow && (
-                  <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-                    {roomsSection.metadata.eyebrow}
-                  </p>
-                )}
+                <div className="flex items-center gap-2">
+                  {roomsSection.metadata.eyebrow && (
+                    <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+                      {roomsSection.metadata.eyebrow}
+                    </p>
+                  )}
+                  <PublicEditTrigger
+                    target={{ kind: 'cms', section: 'rooms', focus: 'header' }}
+                    label="Edit Rooms Showcase Section"
+                    shortLabel="Edit Section"
+                    variant="pill"
+                  />
+                </div>
                 <h2 className="text-3xl sm:text-4xl font-serif text-stone-900">
                   {roomsSection.title}
                 </h2>
@@ -306,12 +352,17 @@ function LandingPage() {
             {featuredRooms.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
                 {featuredRooms.map((room) => (
-                  <Link
-                    key={room.id}
-                    to="/rooms/$id"
-                    params={{ id: room.id }}
-                    className="group bg-[#FAF8F4] rounded-3xl overflow-hidden border border-stone-200/70 hover:shadow-xl transition duration-300 flex flex-col"
-                  >
+                  <div key={room.id} className="relative flex flex-col">
+                    <PublicEditTrigger
+                      target={{ kind: 'room', roomId: room.id }}
+                      label={`Edit ${room.name}`}
+                      className="absolute top-3.5 right-3.5 z-20"
+                    />
+                    <Link
+                      to="/rooms/$id"
+                      params={{ id: room.id }}
+                      className="group bg-[#FAF8F4] rounded-3xl overflow-hidden border border-stone-200/70 hover:shadow-xl transition duration-300 flex flex-col flex-1"
+                    >
                     <div className="aspect-[4/3] bg-stone-200 overflow-hidden">
                       {room.images[0] ? (
                         <img
@@ -357,6 +408,7 @@ function LandingPage() {
                       </div>
                     </div>
                   </Link>
+                  </div>
                 ))}
               </div>
             ) : (
@@ -372,9 +424,17 @@ function LandingPage() {
       <section className="max-w-7xl mx-auto px-6 lg:px-10 py-12 sm:py-16 lg:py-20 space-y-8 lg:space-y-10">
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 sm:gap-6">
           <div className="space-y-2.5 max-w-xl">
-            <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-              {t.home.guestExperiences}
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+                {t.home.guestExperiences}
+              </p>
+              <PublicEditTrigger
+                target={{ kind: 'reviews' }}
+                label="Manage Guest Reviews & Secret Invites"
+                shortLabel="Manage Reviews"
+                variant="pill"
+              />
+            </div>
             <h2 className="text-3xl sm:text-4xl font-serif text-stone-900">
               {t.home.wordsFromGuests}
             </h2>
@@ -494,7 +554,14 @@ function LandingPage() {
       {/* Contact / Reservation Reminder Band */}
       {contact && (
         <section className="max-w-7xl mx-auto px-6 lg:px-10 py-10 sm:py-14 lg:py-16">
-          <div className="rounded-3xl bg-stone-900 text-[#FAF8F4] p-7 sm:p-10 lg:p-12 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 lg:gap-8">
+          <div className="relative rounded-3xl bg-stone-900 text-[#FAF8F4] p-7 sm:p-10 lg:p-12 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 lg:gap-8">
+            <PublicEditTrigger
+              target={{ kind: 'cms', section: 'contact', focus: 'header' }}
+              label="Edit Contact & Reservation Banner"
+              shortLabel="Edit Banner"
+              variant="pill"
+              className="absolute top-4 right-4 z-20"
+            />
             <div className="space-y-3 max-w-xl">
               <p className="text-[11px] uppercase tracking-[0.26em] text-amber-200/90 flex items-center gap-2">
                 <MapPin className="w-3.5 h-3.5" />

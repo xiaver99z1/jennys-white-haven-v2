@@ -9,6 +9,7 @@ import {
   Phone,
   Ship,
 } from 'lucide-react'
+import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { FacebookIcon } from '#/components/common/SocialIcons'
 import { resolveSafeFacebookUrl } from '#/lib/constants/cms'
@@ -104,9 +105,17 @@ function ContactAndMapPage() {
       {/* Editorial Header */}
       <section className="max-w-7xl mx-auto px-6 lg:px-10 pt-12 pb-10 sm:pt-16 sm:pb-12">
         <div className="max-w-2xl space-y-4">
-          <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-            {t.contactPage.eyebrow}
-          </p>
+          <div className="flex items-center gap-2.5">
+            <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+              {t.contactPage.eyebrow}
+            </p>
+            <PublicEditTrigger
+              target={{ kind: 'cms', section: 'contact', focus: 'header' }}
+              label="Edit Contact Page Header"
+              shortLabel="Edit Header"
+              variant="pill"
+            />
+          </div>
           <h1 className="text-3xl sm:text-5xl font-serif text-stone-900 leading-tight">
             {locale === 'en'
               ? contactSection?.title || t.contactPage.defaultTitle
@@ -122,6 +131,14 @@ function ContactAndMapPage() {
 
       {/* Contact Information Cards */}
       <section className="max-w-7xl mx-auto px-6 lg:px-10 pb-12 sm:pb-16">
+        <div className="flex justify-end mb-3">
+          <PublicEditTrigger
+            target={{ kind: 'cms', section: 'contact', focus: 'details' }}
+            label="Edit Address, Phone, Email, Hours & Facebook"
+            shortLabel="Edit Contact Info"
+            variant="pill"
+          />
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
           <div className="bg-white rounded-3xl border border-stone-200/80 p-6 space-y-3 shadow-xs">
             <div className="w-10 h-10 rounded-2xl bg-[#F3EFE7] text-amber-900 flex items-center justify-center">
@@ -235,9 +252,17 @@ function ContactAndMapPage() {
         <div className="max-w-7xl mx-auto px-6 lg:px-10 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div className="space-y-2 max-w-xl">
-              <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-                {t.contactPage.googleMap}
-              </p>
+              <div className="flex items-center gap-2.5">
+                <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+                  {t.contactPage.googleMap}
+                </p>
+                <PublicEditTrigger
+                  target={{ kind: 'cms', section: 'contact', focus: 'details' }}
+                  label="Edit Google Map Links & Address"
+                  shortLabel="Edit Map"
+                  variant="pill"
+                />
+              </div>
               <h2 className="text-2xl sm:text-3xl font-serif text-stone-900">
                 {t.contactPage.findUsTitle}
               </h2>

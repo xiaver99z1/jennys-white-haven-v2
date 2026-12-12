@@ -17,12 +17,21 @@ import {
 } from '#/lib/constants/cms'
 import { CurrencyContext, CurrencyProvider } from '#/lib/currency'
 import { I18nContext, I18nProvider, useI18n } from '#/lib/i18n'
+import {
+  PublicEditModeContext,
+  PublicEditModeProvider,
+} from '#/lib/public-edit-mode'
 import { FacebookIcon } from '#/components/common/SocialIcons'
 import { AnalyticsTracker } from '#/components/public/AnalyticsTracker'
 import { CookieConsentCenter } from '#/components/public/CookieConsentCenter'
 import { CurrencySelector } from '#/components/public/CurrencySelector'
 import { LanguageSelector } from '#/components/public/LanguageSelector'
 import { PublicChatWidget } from '#/components/public/PublicChatWidget'
+import {
+  PublicEditModeBanner,
+  PublicEditModeToggle,
+  PublicEditTrigger,
+} from '#/components/public/PublicEditTrigger'
 import type { CmsSectionData } from '#/types'
 
 interface PublicLayoutProps {
@@ -217,23 +226,30 @@ function PublicLayoutInner({
     <div className="min-h-screen flex flex-col bg-[#FAF8F4] text-stone-900 selection:bg-amber-200/60">
       {/* Minimal Aman-inspired Header */}
       <header className="sticky top-0 z-40 bg-[#FAF8F4]/90 backdrop-blur-md border-b border-stone-200/60">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10 h-16 md:h-20 flex items-center justify-between">
-          <Link
-            to="/"
-            aria-label="Jenny's White Haven"
-            className="flex items-center shrink-0 py-1 group"
-            onClick={() => setMenuOpen(false)}
-          >
-            <img
-              src={brandLogos.publicBrandLogo}
-              alt="Jenny's White Haven"
-              width={320}
-              height={205}
-              fetchPriority="high"
-              decoding="async"
-              className="h-11 sm:h-12 md:h-14 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+        <div className="max-w-7xl mx-auto px-6 lg:px-10 h-16 md:h-20 flex items-center justify-between gap-3">
+          <div className="relative flex items-center shrink-0">
+            <Link
+              to="/"
+              aria-label="Jenny's White Haven"
+              className="flex items-center shrink-0 py-1 group"
+              onClick={() => setMenuOpen(false)}
+            >
+              <img
+                src={brandLogos.publicBrandLogo}
+                alt="Jenny's White Haven"
+                width={320}
+                height={205}
+                fetchPriority="high"
+                decoding="async"
+                className="h-11 sm:h-12 md:h-14 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+              />
+            </Link>
+            <PublicEditTrigger
+              target={{ kind: 'cms', section: 'branding', focus: 'logos' }}
+              label="Edit Brand Logo"
+              className="-right-2 -top-0.5 absolute z-20 !w-7 !h-7"
             />
-          </Link>
+          </div>
 
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center gap-4 lg:gap-6 xl:gap-7 text-xs uppercase tracking-[0.18em] text-stone-600">
@@ -436,19 +452,24 @@ function PublicLayoutInner({
             <div className="flex items-center gap-2">
               <LanguageSelector variant="desktop" />
               <CurrencySelector variant="desktop" />
+              <PublicEditModeToggle variant="desktop" />
             </div>
           </nav>
 
-          {/* Mobile Menu Toggle */}
-          <button
-            type="button"
-            onClick={() => setMenuOpen((o) => !o)}
-            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="md:hidden p-2 rounded-lg text-stone-700 hover:bg-stone-200/50 transition cursor-pointer"
-          >
-            {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+          {/* Mobile Controls: Quick Edit Toggle + Menu Toggle */}
+          <div className="md:hidden flex items-center gap-2">
+            <PublicEditModeToggle variant="mobile" />
+            <button
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="p-2 rounded-lg text-stone-700 hover:bg-stone-200/50 transition cursor-pointer"
+            >
+              {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
+        <PublicEditModeBanner />
 
         {/* Mobile Drawer */}
         {menuOpen && (
@@ -538,25 +559,41 @@ function PublicLayoutInner({
       {/* Calm Editorial Footer */}
       <footer className="border-t border-stone-200/80 bg-[#F3EFE7] text-stone-700">
         <div className="max-w-7xl mx-auto px-6 lg:px-10 py-10 sm:py-12 lg:py-14 grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-12">
-          <div className="space-y-3">
-            <img
-              src={brandLogos.publicBrandLogo}
-              alt="Jenny's White Haven"
-              width={320}
-              height={205}
-              loading="lazy"
-              decoding="async"
-              className="h-14 w-auto object-contain"
-            />
+          <div className="space-y-3 relative">
+            <div className="flex items-start justify-between gap-2">
+              <img
+                src={brandLogos.publicBrandLogo}
+                alt="Jenny's White Haven"
+                width={320}
+                height={205}
+                loading="lazy"
+                decoding="async"
+                className="h-14 w-auto object-contain"
+              />
+              <PublicEditTrigger
+                target={{ kind: 'cms', section: 'branding', focus: 'logos' }}
+                label="Edit Brand Logo"
+                shortLabel="Edit Logo"
+                variant="pill"
+              />
+            </div>
             <p className="text-sm text-stone-600 leading-relaxed max-w-sm">
               {contactSection?.body || t.footer.defaultTagline}
             </p>
           </div>
 
           <div className="space-y-2.5 text-sm">
-            <p className="text-[11px] uppercase tracking-[0.22em] text-stone-500 font-semibold">
-              {t.footer.locationAndContact}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] uppercase tracking-[0.22em] text-stone-500 font-semibold">
+                {t.footer.locationAndContact}
+              </p>
+              <PublicEditTrigger
+                target={{ kind: 'cms', section: 'contact', focus: 'details' }}
+                label="Edit Contact & Location Details"
+                shortLabel="Edit Contact"
+                variant="pill"
+              />
+            </div>
             <p className="text-stone-800">
               {meta.address ||
                 'Santiago Bay, San Francisco, Camotes Island, Cebu'}
@@ -666,8 +703,16 @@ function PublicLayoutInner({
 export function PublicLayout(props: PublicLayoutProps) {
   const existingI18n = useContext(I18nContext)
   const existingCurrency = useContext(CurrencyContext)
+  const existingEditMode = useContext(PublicEditModeContext)
 
   let node = <PublicLayoutInner {...props} />
+  if (!existingEditMode) {
+    node = (
+      <PublicEditModeProvider disabled={props.disableAnalytics}>
+        {node}
+      </PublicEditModeProvider>
+    )
+  }
   if (!existingCurrency) {
     node = <CurrencyProvider>{node}</CurrencyProvider>
   }

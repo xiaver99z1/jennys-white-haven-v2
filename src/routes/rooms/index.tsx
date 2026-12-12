@@ -4,6 +4,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { Search, Users } from 'lucide-react'
 import { getPublicCmsSections } from '#/server/cms-actions'
 import { getPublicRooms } from '#/server/public-actions'
+import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { StayDateRangePicker } from '#/components/public/StayDateRangePicker'
 import { EmptyState } from '#/components/common/EmptyState'
@@ -122,11 +123,19 @@ function PublicRoomsPage() {
       <section className="max-w-7xl mx-auto px-6 lg:px-10 py-16 space-y-10">
         {/* Heading */}
         <div className="max-w-2xl space-y-3">
-          <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-            {locale === 'en'
-              ? roomsSection?.metadata.eyebrow || t.roomsPage.eyebrow
-              : t.roomsPage.eyebrow}
-          </p>
+          <div className="flex items-center gap-2.5">
+            <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+              {locale === 'en'
+                ? roomsSection?.metadata.eyebrow || t.roomsPage.eyebrow
+                : t.roomsPage.eyebrow}
+            </p>
+            <PublicEditTrigger
+              target={{ kind: 'cms', section: 'rooms', focus: 'header' }}
+              label="Edit Rooms Page Header"
+              shortLabel="Edit Header"
+              variant="pill"
+            />
+          </div>
           <h1 className="text-3xl sm:text-5xl font-serif text-stone-900">
             {locale === 'en'
               ? roomsSection?.title || t.roomsPage.defaultTitle
@@ -223,17 +232,22 @@ function PublicRoomsPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {rooms.map((room) => (
-              <Link
-                key={room.id}
-                to="/rooms/$id"
-                params={{ id: room.id }}
-                search={{
-                  ...(search.checkIn ? { checkIn: search.checkIn } : {}),
-                  ...(search.checkOut ? { checkOut: search.checkOut } : {}),
-                  ...(search.guests ? { guests: search.guests } : {}),
-                }}
-                className="group bg-white rounded-3xl overflow-hidden border border-stone-200/80 hover:shadow-xl transition duration-300 flex flex-col"
-              >
+              <div key={room.id} className="relative flex flex-col">
+                <PublicEditTrigger
+                  target={{ kind: 'room', roomId: room.id }}
+                  label={`Edit ${room.name}`}
+                  className="absolute top-3.5 right-3.5 z-20"
+                />
+                <Link
+                  to="/rooms/$id"
+                  params={{ id: room.id }}
+                  search={{
+                    ...(search.checkIn ? { checkIn: search.checkIn } : {}),
+                    ...(search.checkOut ? { checkOut: search.checkOut } : {}),
+                    ...(search.guests ? { guests: search.guests } : {}),
+                  }}
+                  className="group bg-white rounded-3xl overflow-hidden border border-stone-200/80 hover:shadow-xl transition duration-300 flex flex-col flex-1"
+                >
                 <div className="aspect-[4/3] bg-stone-200 overflow-hidden">
                   {room.images[0] ? (
                     <img
@@ -292,6 +306,7 @@ function PublicRoomsPage() {
                   </div>
                 </div>
               </Link>
+              </div>
             ))}
           </div>
         )}

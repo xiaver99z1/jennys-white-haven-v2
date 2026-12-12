@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { ArrowRight, MessageSquareQuote, ShieldCheck, Star } from 'lucide-react'
 import { formatDate } from '#/lib/formatters'
 import { useI18n } from '#/lib/i18n'
+import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import type { PublicReviewsSummary } from '#/types'
 
 interface ReviewsPageViewProps {
@@ -32,9 +33,17 @@ export function ReviewsPageView({ summary }: ReviewsPageViewProps) {
       {/* Header & Aggregate Rating Band */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-7 space-y-5">
-          <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-            {t.reviewsPage.eyebrow}
-          </p>
+          <div className="flex items-center gap-2.5">
+            <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+              {t.reviewsPage.eyebrow}
+            </p>
+            <PublicEditTrigger
+              target={{ kind: 'reviews' }}
+              label="Manage Guest Reviews & Secret Invites"
+              shortLabel="Manage Reviews"
+              variant="pill"
+            />
+          </div>
           <h1 className="text-3xl sm:text-5xl font-serif text-stone-900 leading-tight">
             {t.reviewsPage.title}
           </h1>

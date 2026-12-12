@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { AddRoomModal } from '#/components/admin/rooms/AddRoomModal'
 import { EditRoomModal } from '#/components/admin/rooms/EditRoomModal'
 import { ConfirmModal } from '#/components/common/ConfirmModal'
@@ -25,9 +25,14 @@ import {
 interface RoomsListProps {
   initialRooms: any[]
   router: AdminRouter
+  initialEditRoomId?: string
 }
 
-export function RoomsList({ initialRooms, router }: RoomsListProps) {
+export function RoomsList({
+  initialRooms,
+  router,
+  initialEditRoomId,
+}: RoomsListProps) {
   const showInventory = useCanViewResource('section.rooms.inventory')
   const showArchivedControl = useCanViewResource('section.rooms.archived')
   const showCreateAction = useCanViewResource('section.rooms.create_action')
@@ -37,6 +42,44 @@ export function RoomsList({ initialRooms, router }: RoomsListProps) {
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [editingRoom, setEditingRoom] = useState<any | null>(null)
+  const [highlightedRoomId, setHighlightedRoomId] = useState<string | null>(
+    null,
+  )
+  const lastDeepLinkedRoomRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!initialEditRoomId || lastDeepLinkedRoomRef.current === initialEditRoomId) {
+      return
+    }
+    const targetRoom = initialRooms.find((r: any) => r.id === initialEditRoomId)
+    if (!targetRoom) return
+
+    lastDeepLinkedRoomRef.current = initialEditRoomId
+    if (targetRoom.deletedAt !== null) {
+      setShowArchived(true)
+    }
+    setHighlightedRoomId(targetRoom.id)
+    setEditingRoom(targetRoom)
+
+    const scrollTimer = window.setTimeout(() => {
+      const rows = document.querySelectorAll<HTMLElement>('[data-admin-room-id]')
+      const el = Array.from(rows).find(
+        (node) => node.dataset.adminRoomId === targetRoom.id,
+      )
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+    }, 100)
+
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedRoomId((curr) => (curr === targetRoom.id ? null : curr))
+    }, 3000)
+
+    return () => {
+      window.clearTimeout(scrollTimer)
+      window.clearTimeout(clearTimer)
+    }
+  }, [initialEditRoomId, initialRooms])
 
   // Restore Modal State
   const [confirmRestoreRoom, setConfirmRestoreRoom] = useState<{
@@ -217,7 +260,15 @@ export function RoomsList({ initialRooms, router }: RoomsListProps) {
               </thead>
               <tbody className="divide-y divide-stone-100 text-xs text-stone-700">
                 {filteredRooms.map((room: any) => (
-                  <tr key={room.id} className="hover:bg-stone-50/50 transition">
+                  <tr
+                    key={room.id}
+                    data-admin-room-id={room.id}
+                    className={`hover:bg-stone-50/50 transition ${
+                      highlightedRoomId === room.id
+                        ? 'animate-cms-highlight'
+                        : ''
+                    }`}
+                  >
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl bg-stone-100 border border-stone-200 overflow-hidden shrink-0">

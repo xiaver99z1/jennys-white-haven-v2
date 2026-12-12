@@ -31,19 +31,32 @@ export type TouristSpotsUpdater = (
 interface TouristSpotsEditorProps {
   spots: TouristSpotItem[]
   disabled?: boolean
+  focusSpotId?: string
   onChange: (updater: TouristSpotsUpdater) => void
   onError: (message: string | null) => void
   onUploadingChange?: (uploading: boolean) => void
 }
 
+function slugifySpotName(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
 export function TouristSpotsEditor({
   spots,
   disabled = false,
+  focusSpotId,
   onChange,
   onError,
   onUploadingChange,
 }: TouristSpotsEditorProps) {
   const [expandedSpotIds, setExpandedSpotIds] = useState<string[]>([])
+  const [highlightedSpotId, setHighlightedSpotId] = useState<string | null>(
+    null,
+  )
   const [photoModalSpotId, setPhotoModalSpotId] = useState<string | null>(null)
   const [uploadingSpotIds, setUploadingSpotIds] = useState<string[]>([])
   const [spotErrors, setSpotErrors] = useState<Record<string, string>>({})
@@ -51,9 +64,44 @@ export function TouristSpotsEditor({
 
   const activeUploadsRef = useRef(0)
   const fileInputRefs = useRef<Map<string, HTMLInputElement>>(new Map())
+  const spotCardRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  const lastFocusedSpotRef = useRef<string | null>(null)
   const modalDialogRef = useRef<HTMLDivElement>(null)
   const modalCloseBtnRef = useRef<HTMLButtonElement>(null)
   const modalTriggerRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (!focusSpotId || lastFocusedSpotRef.current === focusSpotId) return
+    const targetSlug = slugifySpotName(focusSpotId)
+    const matched = spots.find(
+      (s) =>
+        s.id === focusSpotId ||
+        (targetSlug && slugifySpotName(s.name) === targetSlug),
+    )
+    if (!matched) return
+
+    lastFocusedSpotRef.current = focusSpotId
+    setExpandedSpotIds((prev) =>
+      prev.includes(matched.id) ? prev : [...prev, matched.id],
+    )
+    setHighlightedSpotId(matched.id)
+
+    const scrollTimer = window.setTimeout(() => {
+      const node = spotCardRefs.current.get(matched.id)
+      if (node && typeof node.scrollIntoView === 'function') {
+        node.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+    }, 120)
+
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedSpotId((curr) => (curr === matched.id ? null : curr))
+    }, 3000)
+
+    return () => {
+      window.clearTimeout(scrollTimer)
+      window.clearTimeout(clearTimer)
+    }
+  }, [focusSpotId, spots])
 
   const setSpotError = (spotId: string, message: string | null) => {
     setSpotErrors((prev) => {
@@ -349,10 +397,24 @@ export function TouristSpotsEditor({
 
             const spotTitle = spot.name.trim() || 'Untitled Destination'
 
+            const isHighlighted = highlightedSpotId === spot.id
+
             return (
               <div
                 key={spot.id}
-                className="rounded-2xl border border-stone-200 bg-stone-50/60 overflow-hidden transition"
+                ref={(node) => {
+                  if (node) {
+                    spotCardRefs.current.set(spot.id, node)
+                  } else {
+                    spotCardRefs.current.delete(spot.id)
+                  }
+                }}
+                data-cms-spot-id={spot.id}
+                className={`rounded-2xl border overflow-hidden transition ${
+                  isHighlighted
+                    ? 'animate-cms-highlight border-amber-500 bg-amber-50/40'
+                    : 'border-stone-200 bg-stone-50/60'
+                }`}
               >
                 {/* Hidden Multi-File Input for This Spot */}
                 <input

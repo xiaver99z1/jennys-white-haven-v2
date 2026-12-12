@@ -12,6 +12,7 @@ import {
 import { getPublicCmsSections } from '#/server/cms-actions'
 import { createPublicBooking, getPublicRoomById } from '#/server/public-actions'
 import { AmenitiesListModal } from '#/components/public/AmenitiesListModal'
+import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { PaymentProofUploadCard } from '#/components/public/PaymentProofUploadCard'
 import { SharePageBar } from '#/components/public/SharePageBar'
@@ -335,13 +336,21 @@ function PublicRoomDetailPage() {
       showAboutLink={showAboutLink}
     >
       <div className="max-w-7xl mx-auto px-6 lg:px-10 py-12 space-y-10">
-        <Link
-          to="/rooms"
-          className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-stone-600 hover:text-stone-900 transition"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          {t.roomDetail.allRooms}
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            to="/rooms"
+            className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-stone-600 hover:text-stone-900 transition"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            {t.roomDetail.allRooms}
+          </Link>
+          <PublicEditTrigger
+            target={{ kind: 'room', roomId: room.id }}
+            label={`Edit ${room.name} in Admin`}
+            shortLabel="Edit Room"
+            variant="pill"
+          />
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
           {/* Left: Gallery & Details */}

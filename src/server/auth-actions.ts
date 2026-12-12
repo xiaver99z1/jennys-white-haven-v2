@@ -1,6 +1,12 @@
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
 import { hashPassword } from 'better-auth/crypto'
+import { auth } from '#/lib/auth'
 import { authSession, getServerHeaders } from '#/lib/auth-helpers'
+import {
+  canViewResource,
+  getAllowedCmsSectionKeys,
+  hasRbacCapability,
+} from '#/lib/constants/rbac'
 import {
   DAY_WINDOW_MS,
   EMAIL_REGEX,
@@ -36,7 +42,9 @@ import { logActivity } from '#/lib/logger'
 import { parseUserAgent } from '#/lib/parse-user-agent'
 import { prisma } from '#/lib/prisma'
 import { createNotification } from '#/server/notification-actions'
+import { resolveRoleRbac } from '#/server/rbac'
 import type {
+  PublicEditAccess,
   ResendVerificationByEmailInput,
   ResetPasswordWithTokenInput,
   VerifyActivationTokenInput,
@@ -429,6 +437,56 @@ export const heartbeatUserPresenceHandler = createServerOnlyFn(async () => {
 
 export const heartbeatUserPresence = createServerFn({ method: 'POST' }).handler(
   heartbeatUserPresenceHandler,
+)
+
+const EMPTY_PUBLIC_EDIT_ACCESS: PublicEditAccess = {
+  canEdit: false,
+  canManageRooms: false,
+  canManageReviews: false,
+  allowedCmsSections: [],
+}
+
+/**
+ * Non-throwing staff capability check for the public site's optional Edit Mode toggle.
+ * Returns empty access for unauthenticated guests or banned accounts without leaking session metadata.
+ */
+export const getPublicEditAccessHandler = createServerOnlyFn(
+  async (): Promise<PublicEditAccess> => {
+    try {
+      const headers = getServerHeaders()
+      const session = await auth.api.getSession({ headers })
+      if (!session?.user || session.user.banned) {
+        return EMPTY_PUBLIC_EDIT_ACCESS
+      }
+
+      const rbac = await resolveRoleRbac(session.user.role)
+      const allowedCmsSections =
+        canViewResource(rbac, 'page.settings') &&
+        hasRbacCapability(rbac, 'manage:cms')
+          ? getAllowedCmsSectionKeys(rbac)
+          : []
+      const canManageRooms =
+        canViewResource(rbac, 'page.rooms') &&
+        hasRbacCapability(rbac, 'update:rooms')
+      const canManageReviews =
+        canViewResource(rbac, 'page.reviews') &&
+        hasRbacCapability(rbac, 'manage:cms')
+
+      return {
+        canEdit:
+          allowedCmsSections.length > 0 || canManageRooms || canManageReviews,
+        canManageRooms,
+        canManageReviews,
+        allowedCmsSections,
+      }
+    } catch {
+      return EMPTY_PUBLIC_EDIT_ACCESS
+    }
+  },
+)
+
+export const getPublicEditAccess = createServerFn({ method: 'GET' }).handler(
+  getPublicEditAccessHandler,
 )
 
 async function reserveDailyPasswordResetSlot(

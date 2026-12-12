@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen } from 'lucide-react'
 import { useI18n } from '#/lib/i18n'
 import { AboutEditorialContent } from '#/components/public/AboutEditorialContent'
 import { CmsUnavailableSection } from '#/components/public/CmsUnavailableSection'
+import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import type { CmsSectionData } from '#/types'
 
 interface AboutPageViewProps {
@@ -97,7 +98,14 @@ export function AboutPageView({ aboutSection }: AboutPageViewProps) {
     <article className="pb-16 sm:pb-24">
       {/* Calm Editorial Header */}
       <header className="border-b border-stone-200/70 bg-[#F3EFE7]">
-        <div className="max-w-4xl mx-auto px-6 lg:px-10 py-14 sm:py-20 space-y-4">
+        <div className="relative max-w-4xl mx-auto px-6 lg:px-10 py-14 sm:py-20 space-y-4">
+          <PublicEditTrigger
+            target={{ kind: 'cms', section: 'about', focus: 'editorial' }}
+            label="Edit About Us Content & Photo"
+            shortLabel="Edit About Us"
+            variant="pill"
+            className="absolute top-4 right-6 lg:right-10 z-20"
+          />
           <p className="text-[11px] uppercase tracking-[0.28em] text-amber-900/80 font-semibold">
             {eyebrowLabel}
           </p>
