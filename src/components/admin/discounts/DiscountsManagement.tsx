@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
@@ -16,8 +16,8 @@ import {
 } from 'lucide-react'
 import { ConfirmModal } from '#/components/common/ConfirmModal'
 import { EmptyState } from '#/components/common/EmptyState'
-import { useCanViewResource } from '#/lib/admin-access'
-import { formatDate, formatLocalDate, getErrorMessage } from '#/lib/formatters'
+import { useCanViewResource, useHasCapability } from '#/lib/admin-access'
+import { getErrorMessage } from '#/lib/formatters'
 import {
   formatDiscountBadge,
   getDiscountLifecycleStatus,
@@ -99,8 +99,10 @@ export function DiscountsManagement({
   router,
 }: DiscountsManagementProps) {
   const showOverview = useCanViewResource('section.discounts.overview')
-  const canManage = useCanViewResource('section.discounts.manage')
-  const todayIso = useMemo(() => formatLocalDate(new Date()), [])
+  const canViewManageSection = useCanViewResource('section.discounts.manage')
+  const canUpdateRooms = useHasCapability('update:rooms')
+  const canManage = canViewManageSection && canUpdateRooms
+  const todayIso = useMemo(() => toIsoDayString(new Date()), [])
 
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<
@@ -118,6 +120,17 @@ export function DiscountsManagement({
   const [deleting, setDeleting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!modalOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving) {
+        setModalOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [modalOpen, saving])
 
   const decorated = useMemo(
     () =>
@@ -248,6 +261,7 @@ export function DiscountsManagement({
       setDeletingTarget(null)
       await router.invalidate()
     } catch (err: unknown) {
+      setDeletingTarget(null)
       setActionError(getErrorMessage(err, 'Failed to delete discount.'))
     } finally {
       setDeleting(false)
@@ -442,8 +456,8 @@ export function DiscountsManagement({
                               : 'All Rooms'}
                           </td>
                           <td className="py-3.5 px-4 text-stone-700 whitespace-nowrap">
-                            {formatDate(discount.startDate)} →{' '}
-                            {formatDate(discount.endDate)}
+                            {toIsoDayString(discount.startDate)} →{' '}
+                            {toIsoDayString(discount.endDate)}
                           </td>
                           <td className="py-3.5 px-4">
                             <span
@@ -517,6 +531,7 @@ export function DiscountsManagement({
         >
           <div
             role="dialog"
+            aria-modal="true"
             aria-label={form.id ? 'Edit discount' : 'Create discount'}
             onClick={(e) => e.stopPropagation()}
             className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden"

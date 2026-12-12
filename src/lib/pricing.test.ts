@@ -4,7 +4,9 @@ import {
   expandIsoDateRange,
   formatDiscountBadge,
   getDiscountLifecycleStatus,
+  nextIsoDay,
   resolveDayPricing,
+  toIsoDayString,
 } from './pricing'
 import type { DiscountItem, RoomDateOverrideItem } from '#/types'
 
@@ -16,7 +18,7 @@ describe('pricing utilities', () => {
     extraChildFee: 300,
   }
 
-  it('expands inclusive ISO date ranges and clamps at maxDays', () => {
+  it('expands inclusive ISO date ranges, rejects invalid dates, and clamps at maxDays', () => {
     expect(expandIsoDateRange('2026-12-20', '2026-12-23')).toEqual([
       '2026-12-20',
       '2026-12-21',
@@ -24,7 +26,17 @@ describe('pricing utilities', () => {
       '2026-12-23',
     ])
     expect(expandIsoDateRange('2026-12-25', '2026-12-20')).toEqual([])
+    expect(expandIsoDateRange('2026-02-31', '2026-03-02')).toEqual([])
     expect(expandIsoDateRange('2026-01-01', '2026-12-31', 5)).toHaveLength(5)
+    expect(nextIsoDay('2026-12-31')).toBe('2027-01-01')
+  })
+
+  it('converts midnight +08:00 timestamps to Philippine calendar days without shifting backward', () => {
+    expect(toIsoDayString('2026-12-20T00:00:00+08:00')).toBe('2026-12-20')
+    expect(toIsoDayString(new Date('2026-12-19T16:00:00.000Z'))).toBe(
+      '2026-12-20',
+    )
+    expect(toIsoDayString('2026-12-20')).toBe('2026-12-20')
   })
 
   it('resolves room defaults, date overrides, and best active discount for a date', () => {

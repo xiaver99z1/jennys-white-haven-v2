@@ -83,6 +83,13 @@ describe('DiscountsManagement', () => {
 
     expect(screen.getByText('Summer Promo')).toBeInTheDocument()
     expect(screen.getByText('-15%')).toBeInTheDocument()
+    expect(screen.getByText('2026-12-01 → 2026-12-31')).toBeInTheDocument()
+
+    // Editing preserves Philippine calendar dates without shifting backward by 1 day
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Summer Promo' }))
+    expect(screen.getByLabelText(/Start Date/i)).toHaveValue('2026-12-01')
+    expect(screen.getByLabelText(/End Date/i)).toHaveValue('2026-12-31')
+    fireEvent.click(screen.getByRole('button', { name: 'Close discount modal' }))
 
     // Create a new room-specific discount
     fireEvent.click(screen.getByRole('button', { name: /New Discount/i }))

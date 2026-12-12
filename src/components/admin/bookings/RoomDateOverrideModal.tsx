@@ -17,6 +17,7 @@ import { formatFullName, formatPeso, getErrorMessage } from '#/lib/formatters'
 import {
   ROOM_DAY_STATUS_OPTIONS,
   computeDiscountSavings,
+  expandIsoDateRange,
   formatDiscountBadge,
 } from '#/lib/pricing'
 import {
@@ -110,16 +111,33 @@ export function RoomDateOverrideModal({
     setError(null)
   }, [isOpen, room, selectedDateIso, override])
 
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving && !resetting) {
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, saving, resetting, onClose])
+
   if (!isOpen || !room || !selectedDateIso) return null
 
   const numericPrice = Number(pricePerNight)
-  const previewDiscountSavings =
-    appliedDiscount && Number.isFinite(numericPrice) && numericPrice > 0
-      ? computeDiscountSavings(numericPrice, appliedDiscount)
-      : 0
+  const hasValidPreviewPrice =
+    pricePerNight.trim() !== '' &&
+    Number.isFinite(numericPrice) &&
+    numericPrice > 0
+  const previewBasePrice = hasValidPreviewPrice
+    ? numericPrice
+    : room.pricePerNight
+  const previewDiscountSavings = appliedDiscount
+    ? computeDiscountSavings(previewBasePrice, appliedDiscount)
+    : 0
   const previewFinalPrice = Math.max(
     0,
-    Math.round((numericPrice - previewDiscountSavings) * 100) / 100,
+    Math.round((previewBasePrice - previewDiscountSavings) * 100) / 100,
   )
 
   async function handleSave(e: FormEvent) {
@@ -143,8 +161,18 @@ export function RoomDateOverrideModal({
       setError('Extra child price must be 0 or higher.')
       return
     }
-    if (endDate < selectedDateIso) {
+    const effectiveEndDate = endDate.trim() || selectedDateIso
+    if (effectiveEndDate < selectedDateIso) {
       setError('End date must be on or after the selected date.')
+      return
+    }
+    const expanded = expandIsoDateRange(selectedDateIso, effectiveEndDate, 91)
+    if (expanded.length === 0) {
+      setError('Please choose a valid date range.')
+      return
+    }
+    if (expanded.length > 90) {
+      setError('You can update at most 90 days at a time.')
       return
     }
 
@@ -154,7 +182,7 @@ export function RoomDateOverrideModal({
         data: {
           roomId: room.id,
           startDate: selectedDateIso,
-          endDate: endDate || selectedDateIso,
+          endDate: effectiveEndDate,
           pricePerNight: priceVal,
           extraPersonFee: adultVal,
           extraChildFee: childVal,
@@ -173,6 +201,20 @@ export function RoomDateOverrideModal({
 
   async function handleResetToDefault() {
     if (!room || !selectedDateIso) return
+    const effectiveEndDate = endDate.trim() || selectedDateIso
+    if (effectiveEndDate < selectedDateIso) {
+      setError('End date must be on or after the selected date.')
+      return
+    }
+    const expanded = expandIsoDateRange(selectedDateIso, effectiveEndDate, 91)
+    if (expanded.length === 0) {
+      setError('Please choose a valid date range.')
+      return
+    }
+    if (expanded.length > 90) {
+      setError('You can reset at most 90 days at a time.')
+      return
+    }
     setResetting(true)
     setError(null)
     try {
@@ -180,7 +222,7 @@ export function RoomDateOverrideModal({
         data: {
           roomId: room.id,
           startDate: selectedDateIso,
-          endDate: endDate || selectedDateIso,
+          endDate: effectiveEndDate,
         },
       })
       await onSuccess()
@@ -201,6 +243,7 @@ export function RoomDateOverrideModal({
     >
       <div
         role="dialog"
+        aria-modal="true"
         aria-label={`Edit day rate and status for ${selectedDateIso}`}
         onClick={(e) => e.stopPropagation()}
         className="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-stone-200"
@@ -250,11 +293,12 @@ export function RoomDateOverrideModal({
               {onSelectBooking && (
                 <button
                   type="button"
+                  disabled={saving || resetting}
                   onClick={() => {
                     onClose()
                     onSelectBooking(activeBooking)
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 hover:bg-rose-100 text-[11px] font-semibold text-rose-800 cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 hover:bg-rose-100 text-[11px] font-semibold text-rose-800 cursor-pointer shrink-0 disabled:opacity-50"
                 >
                   View
                   <ExternalLink className="w-3 h-3" />

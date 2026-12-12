@@ -8,7 +8,7 @@ import {
   DEFAULT_EXTRA_PERSON_FEE,
   isWholeHouseRoom,
 } from '#/lib/constants/rooms'
-import { formatDate, formatLocalDate, formatPeso } from '#/lib/formatters'
+import { formatPeso } from '#/lib/formatters'
 import {
   ROOM_DAY_STATUS_OPTIONS,
   formatDiscountBadge,
@@ -60,6 +60,16 @@ function buildIsoDay(year: number, monthIndex: number, day: number): string {
   return `${year}-${mm}-${dd}`
 }
 
+function getCurrentPhDateParts(): {
+  iso: string
+  year: number
+  month: number
+} {
+  const iso = toIsoDayString(new Date())
+  const [year, month] = iso.split('-').map(Number)
+  return { iso, year, month: month - 1 }
+}
+
 export function MonthlyRateCalendar({
   bookings,
   rooms,
@@ -69,34 +79,56 @@ export function MonthlyRateCalendar({
   onSelectBooking,
   onRefresh,
 }: MonthlyRateCalendarProps) {
-  const today = useMemo(() => new Date(), [])
-  const todayIso = useMemo(() => formatLocalDate(today), [today])
+  const initialPhToday = useMemo(() => getCurrentPhDateParts(), [])
+  const todayIso = initialPhToday.iso
 
   const [selectedRoomId, setSelectedRoomId] = useState<string>(
     rooms.at(0)?.id ?? '',
   )
-  const [viewYear, setViewYear] = useState<number>(today.getFullYear())
-  const [viewMonth, setViewMonth] = useState<number>(today.getMonth())
+  const [viewYear, setViewYear] = useState<number>(initialPhToday.year)
+  const [viewMonth, setViewMonth] = useState<number>(initialPhToday.month)
   const [activeDateIso, setActiveDateIso] = useState<string | null>(null)
 
   const selectedRoom: BookingRoomOption | undefined =
     rooms.find((r) => r.id === selectedRoomId) ?? rooms.at(0)
 
-  const yearOptions = useMemo(() => {
-    const base = today.getFullYear()
-    return [base - 1, base, base + 1, base + 2, base + 3]
-  }, [today])
+  const roomsById = useMemo(
+    () => new Map(rooms.map((r) => [r.id, r])),
+    [rooms],
+  )
 
-  const overridesByDate = useMemo(() => {
-    const map = new Map<string, RoomDateOverrideItem>()
-    if (!selectedRoom) return map
+  const yearOptions = useMemo(() => {
+    const minYear = Math.min(initialPhToday.year - 1, viewYear)
+    const maxYear = Math.max(initialPhToday.year + 3, viewYear)
+    const list: number[] = []
+    for (let yr = minYear; yr <= maxYear; yr += 1) {
+      list.push(yr)
+    }
+    return list
+  }, [initialPhToday.year, viewYear])
+
+  const { overridesByDate, crossRoomUnavailableByDate } = useMemo(() => {
+    const own = new Map<string, RoomDateOverrideItem>()
+    const crossRoom = new Map<string, RoomDateOverrideItem>()
+    if (!selectedRoom) {
+      return { overridesByDate: own, crossRoomUnavailableByDate: crossRoom }
+    }
+    const targetIsWholeHouse = isWholeHouseRoom(selectedRoom)
     for (const ov of roomDateOverrides) {
       if (ov.roomId === selectedRoom.id) {
-        map.set(ov.date, ov)
+        own.set(ov.date, ov)
+        continue
+      }
+      if (!isUnavailableOverrideStatus(ov.status)) continue
+      const sourceRoom = roomsById.get(ov.roomId)
+      if (targetIsWholeHouse || isWholeHouseRoom(sourceRoom)) {
+        if (!crossRoom.has(ov.date)) {
+          crossRoom.set(ov.date, ov)
+        }
       }
     }
-    return map
-  }, [roomDateOverrides, selectedRoom])
+    return { overridesByDate: own, crossRoomUnavailableByDate: crossRoom }
+  }, [roomDateOverrides, selectedRoom, roomsById])
 
   const roomBookings = useMemo(() => {
     if (!selectedRoom) return []
@@ -110,8 +142,8 @@ export function MonthlyRateCalendar({
       })
       .map((booking) => ({
         booking,
-        checkInIso: formatDate(booking.checkIn),
-        checkOutIso: formatDate(booking.checkOut),
+        checkInIso: toIsoDayString(booking.checkIn),
+        checkOutIso: toIsoDayString(booking.checkOut),
       }))
   }, [bookings, selectedRoom])
 
@@ -128,8 +160,8 @@ export function MonthlyRateCalendar({
       )
       .map((block) => ({
         block,
-        startIso: formatDate(block.startDate),
-        endIso: formatDate(block.endDate),
+        startIso: toIsoDayString(block.startDate),
+        endIso: toIsoDayString(block.endDate),
       }))
   }, [blockedDates, selectedRoom])
 
@@ -188,8 +220,9 @@ export function MonthlyRateCalendar({
   }
 
   function handleJumpToday() {
-    setViewYear(today.getFullYear())
-    setViewMonth(today.getMonth())
+    const nowPh = getCurrentPhDateParts()
+    setViewYear(nowPh.year)
+    setViewMonth(nowPh.month)
   }
 
   if (!selectedRoom) {
@@ -289,7 +322,8 @@ export function MonthlyRateCalendar({
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-amber-200 text-[11px] font-semibold text-amber-900"
               >
                 {disc.name} ({formatDiscountBadge(disc)} ·{' '}
-                {formatDate(disc.startDate)} → {formatDate(disc.endDate)})
+                {toIsoDayString(disc.startDate)} →{' '}
+                {toIsoDayString(disc.endDate)})
               </span>
             ))}
           </div>
@@ -384,6 +418,7 @@ export function MonthlyRateCalendar({
             const isToday = iso === todayIso
             const isPast = iso < todayIso
             const override = overridesByDate.get(iso) ?? null
+            const crossRoomOverride = crossRoomUnavailableByDate.get(iso) ?? null
             const pricing = resolveDayPricing({
               dateIso: iso,
               room: selectedRoom,
@@ -407,9 +442,9 @@ export function MonthlyRateCalendar({
               (selectedRoom.status === 'MAINTENANCE' ||
                 selectedRoom.status === 'CLEANING')
 
-            const overrideUnavailable = isUnavailableOverrideStatus(
-              override?.status,
-            )
+            const overrideUnavailable =
+              isUnavailableOverrideStatus(override?.status) ||
+              Boolean(crossRoomOverride)
 
             const isFullyUnavailable =
               Boolean(matchingBlock) ||
@@ -435,9 +470,13 @@ export function MonthlyRateCalendar({
             let statusTag: string | null = null
             if (matchingBlock) {
               statusTag = 'Blocked'
-            } else if (overrideUnavailable && override) {
+            } else if (override && isUnavailableOverrideStatus(override.status)) {
               statusTag =
                 DAY_STATUS_SHORT_LABEL.get(override.status) ?? override.status
+            } else if (crossRoomOverride) {
+              statusTag =
+                DAY_STATUS_SHORT_LABEL.get(crossRoomOverride.status) ??
+                'Blocked'
             } else if (activeBooking) {
               statusTag = checkInToday ? 'Check-in' : 'Occupied'
             } else if (roomBaseUnavailable) {

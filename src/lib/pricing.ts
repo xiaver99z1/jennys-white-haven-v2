@@ -2,7 +2,7 @@ import {
   DEFAULT_EXTRA_CHILD_FEE,
   DEFAULT_EXTRA_PERSON_FEE,
 } from '#/lib/constants/rooms'
-import { formatDate, formatPeso } from '#/lib/formatters'
+import { formatPeso, isValidCalendarDate } from '#/lib/formatters'
 import type {
   DiscountItem,
   RoomDateOverrideItem,
@@ -36,24 +36,51 @@ export type DiscountLifecycleStatus =
   | 'INACTIVE'
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const PH_OFFSET_MS = 8 * 60 * 60 * 1000
 
+export const UNAVAILABLE_ROOM_DAY_STATUSES: RoomDayStatus[] = [
+  'OCCUPIED',
+  'MAINTENANCE',
+  'CLEANING',
+  'BLOCKED',
+]
+
+/**
+ * Converts a YYYY-MM-DD string or timestamp into a canonical Philippine (UTC+8)
+ * YYYY-MM-DD calendar day string so midnight +08:00 dates never shift backward.
+ */
 export function toIsoDayString(input: Date | string): string {
   if (typeof input === 'string' && ISO_DATE_RE.test(input.trim())) {
     return input.trim()
   }
-  return formatDate(input)
+  const parsed = input instanceof Date ? input : new Date(input)
+  if (Number.isNaN(parsed.getTime())) return ''
+  return new Date(parsed.getTime() + PH_OFFSET_MS).toISOString().slice(0, 10)
+}
+
+/**
+ * Returns the next YYYY-MM-DD calendar day after a valid ISO date string.
+ */
+export function nextIsoDay(isoDate: string): string {
+  if (!isValidCalendarDate(isoDate)) return isoDate
+  const [y, m, d] = isoDate.split('-').map(Number)
+  const next = new Date(Date.UTC(y, m - 1, d + 1))
+  const yyyy = next.getUTCFullYear()
+  const mm = String(next.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(next.getUTCDate()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd}`
 }
 
 /**
  * Enumerates inclusive YYYY-MM-DD calendar days between `startIso` and `endIso`.
- * Returns an empty array if `startIso > endIso` or either input is invalid.
+ * Returns an empty array if `startIso > endIso` or either input is not a real calendar date.
  */
 export function expandIsoDateRange(
   startIso: string,
   endIso: string,
   maxDays = 90,
 ): string[] {
-  if (!ISO_DATE_RE.test(startIso) || !ISO_DATE_RE.test(endIso)) return []
+  if (!isValidCalendarDate(startIso) || !isValidCalendarDate(endIso)) return []
   if (startIso > endIso) return []
 
   const [sy, sm, sd] = startIso.split('-').map(Number)

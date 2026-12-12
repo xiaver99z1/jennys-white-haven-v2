@@ -1,16 +1,15 @@
 import { createServerFn } from '@tanstack/react-start'
 import { prisma } from '#/lib/prisma'
 import { authSession } from '#/lib/auth-helpers'
+import { isValidCalendarDate } from '#/lib/formatters'
 import { logActivity } from '#/lib/logger'
 import { requirePermission } from '#/lib/require-permission'
 import { validateMoneyField, validateTextField } from '#/lib/validation'
 import type { DiscountItem, DiscountType } from '#/types'
 
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-
 function parseDiscountDate(raw: string, label: string): Date {
   const trimmed = raw.trim()
-  if (!ISO_DATE_RE.test(trimmed)) {
+  if (!isValidCalendarDate(trimmed)) {
     throw new Error(`${label} must be a valid YYYY-MM-DD date.`)
   }
   const parsed = new Date(`${trimmed}T00:00:00+08:00`)

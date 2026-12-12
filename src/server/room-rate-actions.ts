@@ -200,9 +200,14 @@ export async function deleteRoomDateOverrideHandler({
   const roomId = data.roomId.trim()
   const startDate = data.startDate.trim()
   const endDate = (data.endDate?.trim() || startDate).trim()
-  const dates = expandIsoDateRange(startDate, endDate, MAX_RANGE_DAYS)
+  const dates = expandIsoDateRange(startDate, endDate, MAX_RANGE_DAYS + 1)
   if (!roomId || dates.length === 0) {
     throw new Error('Room ID and valid date range are required.')
+  }
+  if (dates.length > MAX_RANGE_DAYS) {
+    throw new Error(
+      `You can reset at most ${MAX_RANGE_DAYS} days at a time on the rate calendar.`,
+    )
   }
 
   await prisma.roomDateOverride.deleteMany({
