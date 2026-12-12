@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
@@ -186,6 +186,17 @@ function PublicRoomDetailPage() {
     }
   }
 
+  const rawRoomAmenities = room?.amenities
+  const normalizedRoomAmenities = useMemo(
+    () => (rawRoomAmenities ? normalizeAmenitiesList(rawRoomAmenities) : []),
+    [rawRoomAmenities],
+  )
+  const previewRoomAmenities = useMemo(
+    () => normalizedRoomAmenities.slice(0, 8),
+    [normalizedRoomAmenities],
+  )
+  const hasMoreRoomAmenities = normalizedRoomAmenities.length > 8
+
   if (!room) {
     return (
       <PublicLayout
@@ -225,9 +236,6 @@ function PublicRoomDetailPage() {
   )
   const estimatedTotal = baseRoomTotal + extraGuestsTotal
   const activeImage = room.images[selectedImageIdx] ?? room.images[0]
-  const normalizedRoomAmenities = normalizeAmenitiesList(room.amenities)
-  const previewRoomAmenities = normalizedRoomAmenities.slice(0, 8)
-  const hasMoreRoomAmenities = normalizedRoomAmenities.length > 8
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()

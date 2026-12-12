@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import {
   ArrowRight,
@@ -61,23 +61,28 @@ function LandingPage() {
   const contact = byKey.get('contact')
 
   const featuredRooms = rooms.slice(0, 3)
-  const amenityItems = normalizeAmenitiesList(
-    (amenities?.metadata.items ?? '').split(','),
-  )
-  const selectedResortAmenities = parseCmsAmenities(
-    amenities?.metadata.selectedAmenitiesJson,
-  )
-  const previewAmenityItems =
-    amenityItems.length > 0
-      ? amenityItems.slice(0, 6)
-      : selectedResortAmenities.slice(0, 6)
-  const totalAmenitiesCount = normalizeAmenitiesList([
-    ...amenityItems,
-    ...selectedResortAmenities,
-  ]).length
-  const hasMoreAmenities =
-    selectedResortAmenities.length > 0 ||
-    totalAmenitiesCount > previewAmenityItems.length
+  const rawAmenitiesItems = amenities?.metadata.items ?? ''
+  const rawSelectedAmenitiesJson = amenities?.metadata.selectedAmenitiesJson
+  const {
+    amenityItems,
+    selectedResortAmenities,
+    previewAmenityItems,
+    totalAmenitiesCount,
+    hasMoreAmenities,
+  } = useMemo(() => {
+    const highlights = normalizeAmenitiesList(rawAmenitiesItems.split(','))
+    const selected = parseCmsAmenities(rawSelectedAmenitiesJson)
+    const preview =
+      highlights.length > 0 ? highlights.slice(0, 6) : selected.slice(0, 6)
+    const total = normalizeAmenitiesList([...highlights, ...selected]).length
+    return {
+      amenityItems: highlights,
+      selectedResortAmenities: selected,
+      previewAmenityItems: preview,
+      totalAmenitiesCount: total,
+      hasMoreAmenities: selected.length > 0 || total > preview.length,
+    }
+  }, [rawAmenitiesItems, rawSelectedAmenitiesJson])
 
   const topSixGalleryPhotos = getFeaturedGalleryPhotos(
     gallery?.images ?? [],

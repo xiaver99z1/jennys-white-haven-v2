@@ -3,7 +3,11 @@ import { prisma } from '#/lib/prisma'
 import { requirePermission } from '#/lib/require-permission'
 import { canViewResource } from '#/lib/constants/rbac'
 import { resolveRoleRbac } from '#/server/rbac'
-import { formatFullName, isValidCalendarDate } from '#/lib/formatters'
+import {
+  formatFullName,
+  formatPhDate,
+  isValidCalendarDate,
+} from '#/lib/formatters'
 import type {
   BookingStatus,
   BookingsReportData,
@@ -16,11 +20,9 @@ import type {
 } from '#/types'
 
 const MS_PER_DAY = 86_400_000
-const PH_OFFSET_MS = 8 * 60 * 60 * 1000
 
 function toPhDateString(date: Date): string {
-  const ph = new Date(date.getTime() + PH_OFFSET_MS)
-  return ph.toISOString().slice(0, 10)
+  return formatPhDate(date)
 }
 
 function parseDateStartPh(dateStr: string): Date {

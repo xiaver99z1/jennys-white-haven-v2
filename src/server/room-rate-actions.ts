@@ -3,7 +3,10 @@ import { prisma } from '#/lib/prisma'
 import { authSession } from '#/lib/auth-helpers'
 import { logActivity } from '#/lib/logger'
 import { requirePermission } from '#/lib/require-permission'
-import { expandIsoDateRange } from '#/lib/pricing'
+import {
+  MAX_ROOM_RATE_RANGE_DAYS,
+  expandIsoDateRange,
+} from '#/lib/pricing'
 import { validateMoneyField, validateTextField } from '#/lib/validation'
 import type { RoomDateOverrideItem, RoomDayStatus } from '#/types'
 
@@ -14,8 +17,6 @@ const VALID_DAY_STATUSES = new Set<RoomDayStatus>([
   'CLEANING',
   'BLOCKED',
 ])
-
-const MAX_RANGE_DAYS = 90
 
 export interface UpsertRoomDateOverrideInput {
   roomId: string
@@ -94,13 +95,17 @@ export async function upsertRoomDateOverrideHandler({
 
   const startDate = data.startDate.trim()
   const endDate = (data.endDate?.trim() || startDate).trim()
-  const dates = expandIsoDateRange(startDate, endDate, MAX_RANGE_DAYS + 1)
+  const dates = expandIsoDateRange(
+    startDate,
+    endDate,
+    MAX_ROOM_RATE_RANGE_DAYS + 1,
+  )
   if (dates.length === 0) {
     throw new Error('Please choose a valid date or date range.')
   }
-  if (dates.length > MAX_RANGE_DAYS) {
+  if (dates.length > MAX_ROOM_RATE_RANGE_DAYS) {
     throw new Error(
-      `You can update at most ${MAX_RANGE_DAYS} days at a time on the rate calendar.`,
+      `You can update at most ${MAX_ROOM_RATE_RANGE_DAYS} days at a time on the rate calendar.`,
     )
   }
 
@@ -200,13 +205,17 @@ export async function deleteRoomDateOverrideHandler({
   const roomId = data.roomId.trim()
   const startDate = data.startDate.trim()
   const endDate = (data.endDate?.trim() || startDate).trim()
-  const dates = expandIsoDateRange(startDate, endDate, MAX_RANGE_DAYS + 1)
+  const dates = expandIsoDateRange(
+    startDate,
+    endDate,
+    MAX_ROOM_RATE_RANGE_DAYS + 1,
+  )
   if (!roomId || dates.length === 0) {
     throw new Error('Room ID and valid date range are required.')
   }
-  if (dates.length > MAX_RANGE_DAYS) {
+  if (dates.length > MAX_ROOM_RATE_RANGE_DAYS) {
     throw new Error(
-      `You can reset at most ${MAX_RANGE_DAYS} days at a time on the rate calendar.`,
+      `You can reset at most ${MAX_ROOM_RATE_RANGE_DAYS} days at a time on the rate calendar.`,
     )
   }
 

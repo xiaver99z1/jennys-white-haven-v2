@@ -13,13 +13,20 @@ import {
   DEFAULT_EXTRA_CHILD_FEE,
   DEFAULT_EXTRA_PERSON_FEE,
 } from '#/lib/constants/rooms'
-import { formatFullName, formatPeso, getErrorMessage } from '#/lib/formatters'
 import {
+  formatFullName,
+  formatLongCalendarDate,
+  formatPeso,
+  getErrorMessage,
+} from '#/lib/formatters'
+import {
+  MAX_ROOM_RATE_RANGE_DAYS,
   ROOM_DAY_STATUS_OPTIONS,
   computeDiscountSavings,
   expandIsoDateRange,
   formatDiscountBadge,
 } from '#/lib/pricing'
+import { useDialogA11y } from '#/lib/use-dialog-a11y'
 import {
   deleteRoomDateOverride,
   upsertRoomDateOverride,
@@ -44,17 +51,6 @@ interface RoomDateOverrideModalProps {
   appliedDiscount?: DiscountItem | null
   onSuccess: () => Promise<void> | void
   onSelectBooking?: (booking: BookingItem) => void
-}
-
-function formatReadableDay(isoDate: string): string {
-  const [y, m, d] = isoDate.split('-').map(Number)
-  if (!y || !m || !d) return isoDate
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  })
 }
 
 export function RoomDateOverrideModal({
@@ -111,16 +107,11 @@ export function RoomDateOverrideModal({
     setError(null)
   }, [isOpen, room, selectedDateIso, override])
 
-  useEffect(() => {
-    if (!isOpen) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !saving && !resetting) {
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, saving, resetting, onClose])
+  const dialogRef = useDialogA11y({
+    isOpen,
+    onClose,
+    disabled: saving || resetting,
+  })
 
   if (!isOpen || !room || !selectedDateIso) return null
 
@@ -166,13 +157,19 @@ export function RoomDateOverrideModal({
       setError('End date must be on or after the selected date.')
       return
     }
-    const expanded = expandIsoDateRange(selectedDateIso, effectiveEndDate, 91)
+    const expanded = expandIsoDateRange(
+      selectedDateIso,
+      effectiveEndDate,
+      MAX_ROOM_RATE_RANGE_DAYS + 1,
+    )
     if (expanded.length === 0) {
       setError('Please choose a valid date range.')
       return
     }
-    if (expanded.length > 90) {
-      setError('You can update at most 90 days at a time.')
+    if (expanded.length > MAX_ROOM_RATE_RANGE_DAYS) {
+      setError(
+        `You can update at most ${MAX_ROOM_RATE_RANGE_DAYS} days at a time.`,
+      )
       return
     }
 
@@ -206,13 +203,19 @@ export function RoomDateOverrideModal({
       setError('End date must be on or after the selected date.')
       return
     }
-    const expanded = expandIsoDateRange(selectedDateIso, effectiveEndDate, 91)
+    const expanded = expandIsoDateRange(
+      selectedDateIso,
+      effectiveEndDate,
+      MAX_ROOM_RATE_RANGE_DAYS + 1,
+    )
     if (expanded.length === 0) {
       setError('Please choose a valid date range.')
       return
     }
-    if (expanded.length > 90) {
-      setError('You can reset at most 90 days at a time.')
+    if (expanded.length > MAX_ROOM_RATE_RANGE_DAYS) {
+      setError(
+        `You can reset at most ${MAX_ROOM_RATE_RANGE_DAYS} days at a time.`,
+      )
       return
     }
     setResetting(true)
@@ -242,11 +245,13 @@ export function RoomDateOverrideModal({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={`Edit day rate and status for ${selectedDateIso}`}
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-stone-200"
+        className="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-stone-200 focus:outline-none"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-stone-100 bg-stone-50/70">
@@ -259,7 +264,7 @@ export function RoomDateOverrideModal({
                 Room {room.roomNumber} — {room.name}
               </h2>
               <p className="text-[11px] text-stone-500">
-                {formatReadableDay(selectedDateIso)}
+                {formatLongCalendarDate(selectedDateIso)}
               </p>
             </div>
           </div>

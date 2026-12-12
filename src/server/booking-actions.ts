@@ -2,7 +2,8 @@ import { createServerFn } from '@tanstack/react-start'
 import { prisma } from '#/lib/prisma'
 import { logActivity } from '#/lib/logger'
 import { authSession } from '#/lib/auth-helpers'
-import { formatPeso } from '#/lib/formatters'
+import { formatPeso, formatPhDate } from '#/lib/formatters'
+import { UNAVAILABLE_ROOM_DAY_STATUSES } from '#/lib/pricing'
 import { requirePermission } from '#/lib/require-permission'
 import { createNotification } from '#/server/notification-actions'
 import {
@@ -83,8 +84,6 @@ export function generateBookingReference(
   return `JWH-${yyyy}${mm}${dd}-${rand}`
 }
 
-const PH_OFFSET_MS = 8 * 60 * 60 * 1000
-
 export function toStayCalendarDay(dateInput: string | Date): string {
   if (
     typeof dateInput === 'string' &&
@@ -92,11 +91,11 @@ export function toStayCalendarDay(dateInput: string | Date): string {
   ) {
     return dateInput.trim()
   }
-  const d = new Date(dateInput)
-  if (Number.isNaN(d.getTime())) {
+  const formatted = formatPhDate(dateInput)
+  if (!formatted) {
     throw new Error('Invalid check-in or check-out date.')
   }
-  return new Date(d.getTime() + PH_OFFSET_MS).toISOString().slice(0, 10)
+  return formatted
 }
 
 export function getStayOverlapBounds(
@@ -206,7 +205,7 @@ export async function assertNoBookingOverlap(
     const unavailableOverride = await tx.roomDateOverride.findFirst({
       where: {
         date: { gte: bounds.startDay, lt: bounds.endDay },
-        status: { in: ['OCCUPIED', 'MAINTENANCE', 'CLEANING', 'BLOCKED'] },
+        status: { in: UNAVAILABLE_ROOM_DAY_STATUSES },
         ...(isWholeHouse
           ? { room: { deletedAt: null } }
           : {

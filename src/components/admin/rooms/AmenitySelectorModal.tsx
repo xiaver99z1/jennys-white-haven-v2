@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Check, Copy, Search, Sparkles } from 'lucide-react'
 import {
   RESORT_AMENITY_CATEGORIES,
   normalizeAmenitiesList,
 } from '#/lib/constants/rooms'
+import { useDialogA11y } from '#/lib/use-dialog-a11y'
 import type { RoomAmenityCopyOption } from '#/types'
 
 interface AmenitySelectorModalProps {
@@ -35,9 +36,6 @@ export function AmenitySelectorModal({
   )
   const [searchQuery, setSearchQuery] = useState('')
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null)
-  const dialogRef = useRef<HTMLDivElement | null>(null)
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
 
   const copyableRooms = useMemo(
     () =>
@@ -51,51 +49,15 @@ export function AmenitySelectorModal({
     [copyFromRooms, currentRoomId],
   )
 
-  const wasOpenRef = useRef(false)
-  useEffect(() => {
-    if (isOpen && !wasOpenRef.current) {
+  const dialogRef = useDialogA11y({
+    isOpen,
+    onClose,
+    onOpen: () => {
       setTempSelected(normalizeAmenitiesList(selectedAmenities))
       setSearchQuery('')
       setCopiedNotice(null)
-    }
-    wasOpenRef.current = isOpen
-  }, [isOpen, selectedAmenities])
-
-  useEffect(() => {
-    if (!isOpen) return
-    const previousActive =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null
-    dialogRef.current?.focus()
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onCloseRef.current()
-        return
-      }
-      if (event.key === 'Tab' && dialogRef.current) {
-        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        )
-        if (focusables.length === 0) return
-        const first = focusables[0]
-        const last = focusables[focusables.length - 1]
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault()
-          last.focus()
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault()
-          first.focus()
-        }
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-      previousActive?.focus()
-    }
-  }, [isOpen])
+    },
+  })
 
   if (!isOpen) return null
 

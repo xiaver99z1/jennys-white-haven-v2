@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
@@ -24,21 +24,19 @@ import {
   toIsoDayString,
 } from '#/lib/pricing'
 import type { DiscountLifecycleStatus } from '#/lib/pricing'
+import { useDialogA11y } from '#/lib/use-dialog-a11y'
 import {
   createDiscount,
   deleteDiscount,
   toggleDiscountStatus,
   updateDiscount,
 } from '#/server/discount-actions'
-import type { AdminRouter, DiscountItem, DiscountType } from '#/types'
-
-interface DiscountRoomOption {
-  id: string
-  roomNumber: string
-  name: string
-  type: string
-  pricePerNight: number
-}
+import type {
+  AdminRouter,
+  DiscountItem,
+  DiscountRoomOption,
+  DiscountType,
+} from '#/types'
 
 interface DiscountsManagementProps {
   initialDiscounts: DiscountItem[]
@@ -121,16 +119,11 @@ export function DiscountsManagement({
   const [formError, setFormError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!modalOpen) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !saving) {
-        setModalOpen(false)
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [modalOpen, saving])
+  const formDialogRef = useDialogA11y({
+    isOpen: modalOpen,
+    onClose: () => setModalOpen(false),
+    disabled: saving,
+  })
 
   const decorated = useMemo(
     () =>
@@ -530,11 +523,13 @@ export function DiscountsManagement({
           }}
         >
           <div
+            ref={formDialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={form.id ? 'Edit discount' : 'Create discount'}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden"
+            className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden focus:outline-none"
           >
             <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100 bg-stone-50/70">
               <div className="flex items-center gap-2.5">
