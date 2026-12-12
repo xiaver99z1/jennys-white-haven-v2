@@ -13,7 +13,7 @@ import {
   STAFF_INVITE_TOKEN_TTL_MS,
   resolveUserDisplayIdentifier,
 } from '#/lib/constants/auth'
-import { hasRbacCapability } from '#/lib/constants/rbac'
+import { canViewResource, hasRbacCapability } from '#/lib/constants/rbac'
 import { generateActivationToken, sendVerificationEmail } from '#/lib/email'
 import { logActivity } from '#/lib/logger'
 import { prisma } from '#/lib/prisma'
@@ -25,6 +25,7 @@ import type {
   Permission,
   ResortRole,
   UpdateAdminUserInput,
+  UserPresenceItem,
 } from '#/types'
 
 const BETTER_AUTH_REGISTERED_ROLES = new Set([
@@ -580,3 +581,34 @@ export const resendVerificationEmailHandler = createServerOnlyFn(
 export const resendVerificationEmail = createServerFn({ method: 'POST' })
   .validator(validateResendVerificationEmail)
   .handler(resendVerificationEmailHandler)
+
+// --- REAL-TIME USER PRESENCE POLL ---
+export const getUsersPresenceHandler = createServerOnlyFn(async (): Promise<{
+  users: UserPresenceItem[]
+  serverNow: string
+}> => {
+  const session = await authSession()
+  const rbac = await resolveRoleRbac(session.user.role)
+  if (
+    !hasRbacCapability(rbac, 'view:users') ||
+    !canViewResource(rbac, 'section.users.directory')
+  ) {
+    throw new Error('Unauthorized: Insufficient permissions.')
+  }
+
+  const users = await prisma.user.findMany({
+    select: {
+      id: true,
+      lastSeenAt: true,
+    },
+  })
+
+  return {
+    users,
+    serverNow: new Date().toISOString(),
+  }
+})
+
+export const getUsersPresence = createServerFn({ method: 'GET' }).handler(
+  getUsersPresenceHandler,
+)

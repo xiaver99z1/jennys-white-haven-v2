@@ -495,3 +495,88 @@ export const sendBookingConfirmationEmail = createServerOnlyFn(
     })
   },
 )
+
+export interface SendStaffLoginAlertEmailOptions {
+  to: string
+  superAdminName?: string | null
+  staffName: string
+  staffEmail: string
+  staffRole: string
+  deviceSummary: string
+  ipAddress?: string | null
+  signedInAt: string
+}
+
+export const sendStaffLoginAlertEmail = createServerOnlyFn(
+  async ({
+    to,
+    superAdminName,
+    staffName,
+    staffEmail,
+    staffRole,
+    deviceSummary,
+    ipAddress,
+    signedInAt,
+  }: SendStaffLoginAlertEmailOptions) => {
+    const trimmedTo = to.trim()
+    if (!trimmedTo || !isSingleMailboxEmail(trimmedTo)) return null
+
+    const { transporter, from } = await createSmtpTransport()
+    const usersUrl = `${getAppBaseUrl()}/admin/users`
+
+    const safeAdminName = escapeHtml(superAdminName?.trim() || 'Super Admin')
+    const safeStaffName = escapeHtml(staffName)
+    const safeStaffEmail = escapeHtml(staffEmail)
+    const safeRole = escapeHtml(staffRole)
+    const safeDevice = escapeHtml(deviceSummary)
+    const safeIp = escapeHtml(ipAddress?.trim() || 'Unknown')
+    const safeTime = escapeHtml(signedInAt)
+    const safeUsersUrl = escapeHtml(usersUrl)
+
+    return transporter.sendMail({
+      from,
+      to: trimmedTo,
+      subject: `Staff Sign-In Alert: ${staffName} (${staffRole})`,
+      html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; color: #292524; background-color: #fafaf9;">
+        <div style="background-color: #ffffff; border: 1px solid #e7e5e4; border-radius: 16px; padding: 32px;">
+          <p style="font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #92400e; margin: 0 0 8px;">
+            Jenny&#39;s White Haven · Admin Security Alert
+          </p>
+          <h1 style="font-size: 20px; font-weight: 700; color: #1c1917; margin: 0 0 12px;">
+            Staff Account Signed In
+          </h1>
+          <p style="font-size: 14px; color: #57534e; margin: 0 0 20px;">
+            Hi ${safeAdminName}, <strong>${safeStaffName}</strong> just signed in to the Admin Console.
+          </p>
+          <div style="background-color: #faf8f4; border: 1px solid #e7e5e4; border-radius: 12px; padding: 16px; font-size: 13px; line-height: 1.7; color: #1c1917; margin: 0 0 24px;">
+            <div><strong>Name:</strong> ${safeStaffName}</div>
+            <div><strong>Email:</strong> ${safeStaffEmail}</div>
+            <div><strong>Role:</strong> ${safeRole}</div>
+            <div><strong>Device:</strong> ${safeDevice}</div>
+            <div><strong>IP Address:</strong> ${safeIp}</div>
+            <div><strong>Time (PH):</strong> ${safeTime}</div>
+          </div>
+          <div style="margin: 24px 0; text-align: center;">
+            <a href="${safeUsersUrl}" style="display: inline-block; background-color: #1c1917; color: #faf8f4; text-decoration: none; font-size: 13px; font-weight: 600; padding: 12px 26px; border-radius: 999px;">
+              View Active Users
+            </a>
+          </div>
+        </div>
+      </div>
+    `,
+      text: [
+        `Hi ${superAdminName?.trim() || 'Super Admin'},`,
+        '',
+        `${staffName} (${staffRole}) just signed in to the Jenny's White Haven Admin Console.`,
+        '',
+        `Email: ${staffEmail}`,
+        `Device: ${deviceSummary}`,
+        `IP Address: ${ipAddress?.trim() || 'Unknown'}`,
+        `Time (PH): ${signedInAt}`,
+        '',
+        `Manage users & sessions: ${usersUrl}`,
+      ].join('\n'),
+    })
+  },
+)

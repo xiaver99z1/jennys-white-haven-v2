@@ -80,13 +80,26 @@ function ensureGaScriptLoaded(measurementId: string) {
   }
 }
 
+export function isSensitiveAnalyticsPath(pathname?: string | null): boolean {
+  if (!pathname) return true
+  return (
+    pathname.startsWith('/admin') ||
+    pathname === '/review-invite' ||
+    pathname.startsWith('/review-invite/') ||
+    pathname === '/verify-email' ||
+    pathname.startsWith('/verify-email/') ||
+    pathname === '/reset-password' ||
+    pathname.startsWith('/reset-password/')
+  )
+}
+
 export function filterVercelAnalyticsEvent(
   event: BeforeSendEvent,
 ): BeforeSendEvent | null {
   if (!readCookieConsent()?.performance) return null
   try {
     const parsed = new URL(event.url)
-    if (parsed.pathname.startsWith('/admin')) return null
+    if (isSensitiveAnalyticsPath(parsed.pathname)) return null
   } catch {
     // Allow non-URL paths if consent is active
   }
@@ -177,7 +190,7 @@ export function AnalyticsTracker() {
       lastTrackedPathRef.current = null
       return
     }
-    if (!pathname || pathname.startsWith('/admin')) return
+    if (isSensitiveAnalyticsPath(pathname)) return
     if (lastTrackedPathRef.current === pathname) return
     lastTrackedPathRef.current = pathname
 
@@ -218,7 +231,7 @@ export function AnalyticsTracker() {
       lastMetaTrackedPathRef.current = null
       return
     }
-    if (!pathname || pathname.startsWith('/admin')) return
+    if (isSensitiveAnalyticsPath(pathname)) return
     if (lastMetaTrackedPathRef.current === pathname) return
     lastMetaTrackedPathRef.current = pathname
 

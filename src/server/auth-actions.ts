@@ -24,11 +24,18 @@ import {
   generateActivationToken,
   hashActivationToken,
   sendPasswordResetEmail,
+  sendStaffLoginAlertEmail,
   sendVerificationEmail,
 } from '#/lib/email'
-import { getErrorMessage } from '#/lib/formatters'
+import {
+  formatPhDateTime,
+  formatRoleLabel,
+  getErrorMessage,
+} from '#/lib/formatters'
 import { logActivity } from '#/lib/logger'
+import { parseUserAgent } from '#/lib/parse-user-agent'
 import { prisma } from '#/lib/prisma'
+import { createNotification } from '#/server/notification-actions'
 import type {
   ResendVerificationByEmailInput,
   ResetPasswordWithTokenInput,
@@ -261,13 +268,102 @@ export const logUserLoginHandler = createServerOnlyFn(async () => {
       throw new Error('No active session found.')
     }
 
+    const now = new Date()
+    const ipAddress = session.session.ipAddress ?? null
+    const userAgent = session.session.userAgent ?? null
+
     await logActivity({
       userId: session.user.id,
       action: 'LOGIN_SUCCESS',
       description: `Successfully signed in to account (${session.user.email})`,
-      ipAddress: session.session.ipAddress ?? null,
-      userAgent: session.session.userAgent ?? null,
+      ipAddress,
+      userAgent,
     })
+
+    // Mark user immediately online on login
+    if (typeof prisma.user.update === 'function') {
+      try {
+        await prisma.user.update({
+          where: { id: session.user.id },
+          data: { lastSeenAt: now },
+        })
+      } catch (err) {
+        console.warn('Failed to stamp user lastSeenAt on login:', err)
+      }
+    }
+
+    // Notify all active Super Admins when another staff account signs in
+    if (typeof prisma.user.findMany === 'function') {
+      let superAdmins: Array<{
+        id: string
+        name: string | null
+        email: string
+      }> = []
+
+      try {
+        const rows = await prisma.user.findMany({
+          where: {
+            id: { not: session.user.id },
+            role: { equals: 'super_admin', mode: 'insensitive' },
+            banned: { not: true },
+          },
+          select: { id: true, name: true, email: true },
+        })
+        superAdmins = Array.isArray(rows) ? rows : []
+      } catch (err) {
+        console.warn('Failed to query super admins for login alert:', err)
+        superAdmins = []
+      }
+
+      if (superAdmins.length > 0) {
+        const rawName =
+          typeof session.user.name === 'string' ? session.user.name.trim() : ''
+        const displayName = rawName || session.user.email
+        const deviceSummary = parseUserAgent(userAgent) || 'Unknown device'
+        const roleLabel = formatRoleLabel(session.user.role, 'Staff')
+        const ipSuffix = ipAddress ? ` (IP: ${ipAddress})` : ''
+        const signedInAt = formatPhDateTime(now)
+
+        await Promise.all(
+          superAdmins.map(async (admin) => {
+            const notificationTask = (async () => {
+              try {
+                await createNotification({
+                  type: 'USER_LOGIN',
+                  title: `Staff Sign-In: ${displayName}`,
+                  message: `${displayName} (${roleLabel} · ${session.user.email}) signed in via ${deviceSummary}${ipSuffix}.`,
+                  href: '/admin/users',
+                  userId: admin.id,
+                })
+              } catch (err) {
+                console.warn('Failed to create staff login notification:', err)
+              }
+            })()
+
+            const emailTask = admin.email
+              ? (async () => {
+                  try {
+                    await sendStaffLoginAlertEmail({
+                      to: admin.email,
+                      superAdminName: admin.name,
+                      staffName: displayName,
+                      staffEmail: session.user.email,
+                      staffRole: roleLabel,
+                      deviceSummary,
+                      ipAddress,
+                      signedInAt,
+                    })
+                  } catch (err) {
+                    console.warn('Failed to send staff login alert email:', err)
+                  }
+                })()
+              : Promise.resolve()
+
+            await Promise.all([notificationTask, emailTask])
+          }),
+        )
+      }
+    }
 
     return { success: true }
   } catch (error: any) {
@@ -292,6 +388,18 @@ export const logUserLogoutHandler = createServerOnlyFn(async () => {
       userAgent: session.session.userAgent ?? null,
     })
 
+    // Immediately show user offline on logout
+    if (typeof prisma.user.update === 'function') {
+      try {
+        await prisma.user.update({
+          where: { id: session.user.id },
+          data: { lastSeenAt: null },
+        })
+      } catch (err) {
+        console.warn('Failed to clear user lastSeenAt on logout:', err)
+      }
+    }
+
     return { success: true }
   } catch (error: any) {
     console.error('Failed to log user logout:', error)
@@ -301,6 +409,26 @@ export const logUserLogoutHandler = createServerOnlyFn(async () => {
 
 export const logUserLogout = createServerFn({ method: 'POST' }).handler(
   logUserLogoutHandler,
+)
+
+export const heartbeatUserPresenceHandler = createServerOnlyFn(async () => {
+  const session = await authSession()
+  if (session.user.banned) {
+    throw new Error('Unauthorized: Account is suspended.')
+  }
+  const now = new Date()
+  await prisma.user.updateMany({
+    where: {
+      id: session.user.id,
+      banned: { not: true },
+    },
+    data: { lastSeenAt: now },
+  })
+  return { ok: true, serverNow: now.toISOString() }
+})
+
+export const heartbeatUserPresence = createServerFn({ method: 'POST' }).handler(
+  heartbeatUserPresenceHandler,
 )
 
 async function reserveDailyPasswordResetSlot(

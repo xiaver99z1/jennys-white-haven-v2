@@ -38,6 +38,7 @@ const getUsersPageData = createServerFn({ method: 'GET' }).handler(async () => {
             image: true,
             role: true,
             banned: true,
+            lastSeenAt: true,
             createdAt: true,
             updatedAt: true,
           },

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { AdminDataTable } from '#/components/common/AdminDataTable'
 import type { Column } from '#/components/common/AdminDataTable'
 import { AddUserModal } from '#/components/admin/users/AddUserModal'
@@ -8,12 +8,18 @@ import { ResendVerificationModal } from '#/components/admin/users/ResendVerifica
 
 import type { AdminRouter, AssignableRoleOption, User } from '#/types'
 import { useCanViewResource } from '#/lib/admin-access'
-import { STAFF_ROLE_OPTIONS } from '#/lib/constants/auth'
+import {
+  STAFF_ROLE_OPTIONS,
+  USER_PRESENCE_POLL_MS,
+  formatLastSeenLabel,
+  isUserOnline,
+} from '#/lib/constants/auth'
 import {
   formatRoleLabel,
   formatShortDate,
   getRoleBadgeClass,
 } from '#/lib/formatters'
+import { getUsersPresence } from '#/server/admin-actions'
 
 export type { User }
 
@@ -36,6 +42,67 @@ export function UsersList({
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<User | null>(null)
   const [resendTargetUser, setResendTargetUser] = useState<User | null>(null)
+  const [presenceById, setPresenceById] = useState<
+    Record<string, Date | string | null>
+  >({})
+  const [presenceNowMs, setPresenceNowMs] = useState<number>(() => Date.now())
+
+  useEffect(() => {
+    if (!canViewDirectory) return
+    let active = true
+    let pollSeq = 0
+
+    const pollPresence = () => {
+      if (document.visibilityState === 'hidden') return
+      const currentSeq = ++pollSeq
+      getUsersPresence()
+        .then((res) => {
+          if (!active || currentSeq !== pollSeq) return
+          const next: Record<string, Date | string | null> = {}
+          for (const item of res.users) {
+            next[item.id] = item.lastSeenAt
+          }
+          const serverMs = new Date(res.serverNow).getTime()
+          setPresenceById(next)
+          setPresenceNowMs(Number.isFinite(serverMs) ? serverMs : Date.now())
+        })
+        .catch(() => {
+          /* ignore transient polling errors */
+        })
+    }
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        pollPresence()
+      }
+    }
+
+    const timer = window.setInterval(pollPresence, USER_PRESENCE_POLL_MS)
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [canViewDirectory])
+
+  const usersWithPresence = useMemo(
+    () =>
+      initialUsers.map((user) =>
+        Object.prototype.hasOwnProperty.call(presenceById, user.id)
+          ? { ...user, lastSeenAt: presenceById[user.id] }
+          : user,
+      ),
+    [initialUsers, presenceById],
+  )
+
+  const onlineUsersCount = useMemo(
+    () =>
+      usersWithPresence.filter(
+        (u) => !u.banned && isUserOnline(u.lastSeenAt, presenceNowMs),
+      ).length,
+    [usersWithPresence, presenceNowMs],
+  )
 
   // Search & Filter state map
   const [searchValues, setSearchValues] = useState<Record<string, string>>({
@@ -99,7 +166,7 @@ export function UsersList({
   }
 
   const filteredAndSortedUsers = useMemo(() => {
-    return initialUsers
+    return usersWithPresence
       .filter((user) => {
         const userDetailsSearch = searchValues.name || ''
         const matchesUserDetails =
@@ -113,8 +180,11 @@ export function UsersList({
           (user.role && user.role.toLowerCase() === roleFilter.toLowerCase())
 
         const statusFilter = searchValues.status || 'ALL'
+        const onlineNow =
+          !user.banned && isUserOnline(user.lastSeenAt, presenceNowMs)
         const matchesStatus =
           statusFilter === 'ALL' ||
+          (statusFilter === 'online' && onlineNow) ||
           (statusFilter === 'blocked' && user.banned) ||
           (statusFilter === 'verified' && !user.banned && user.emailVerified) ||
           (statusFilter === 'pending' && !user.banned && !user.emailVerified)
@@ -140,12 +210,18 @@ export function UsersList({
         const modifier = sortOrder === 'asc' ? 1 : -1
         return valA > valB ? modifier : valA < valB ? -1 * modifier : 0
       })
-  }, [initialUsers, searchValues, sortField, sortOrder])
+  }, [usersWithPresence, searchValues, sortField, sortOrder, presenceNowMs])
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredAndSortedUsers.length / pageSize),
+  )
+  const safeCurrentPage = Math.min(currentPage, totalPages)
 
   const paginatedUsers = useMemo(() => {
-    const start = (currentPage - 1) * pageSize
+    const start = (safeCurrentPage - 1) * pageSize
     return filteredAndSortedUsers.slice(start, start + pageSize)
-  }, [filteredAndSortedUsers, currentPage, pageSize])
+  }, [filteredAndSortedUsers, safeCurrentPage, pageSize])
 
   // Column definitions passed to the reusable table
   const columns: Column<User>[] = [
@@ -155,93 +231,146 @@ export function UsersList({
       sortable: true,
       filterable: true,
       filterType: 'text',
-      renderCell: (user) => (
-        <div className="flex items-center gap-3">
-          {user.image ? (
-            <img
-              src={user.image}
-              alt={user.name}
-              className="w-8 h-8 rounded-full object-cover border border-stone-200"
-            />
-          ) : (
-            <div className="w-8 h-8 rounded-full bg-amber-100 text-amber-900 font-bold flex items-center justify-center text-xs border border-amber-200">
-              {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
-            </div>
-          )}
-          <div>
-            <div className="font-semibold text-stone-900 text-xs sm:text-sm">
-              {user.name}
-            </div>
-            <div className="text-[11px] text-stone-500">{user.email}</div>
-          </div>
-        </div>
-      ),
-      renderMobileCard: (user) => (
-        <div key={user.id} className="space-y-2.5 relative">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+      renderCell: (user) => {
+        const online =
+          !user.banned && isUserOnline(user.lastSeenAt, presenceNowMs)
+        return (
+          <div className="flex items-center gap-3">
+            <div className="relative shrink-0">
               {user.image ? (
                 <img
                   src={user.image}
                   alt={user.name}
-                  className="w-9 h-9 rounded-full object-cover border border-stone-200 shrink-0"
+                  className="w-8 h-8 rounded-full object-cover border border-stone-200"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-900 font-bold flex items-center justify-center text-sm border border-amber-200 shrink-0">
+                <div className="w-8 h-8 rounded-full bg-amber-100 text-amber-900 font-bold flex items-center justify-center text-xs border border-amber-200">
                   {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
                 </div>
               )}
-              <div className="min-w-0 flex-1">
-                <div className="font-bold text-stone-900 text-xs truncate">
-                  {user.name}
+              <span
+                title={
+                  online
+                    ? 'Online now'
+                    : formatLastSeenLabel(user.lastSeenAt, presenceNowMs)
+                }
+                className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-white ${
+                  online ? 'bg-emerald-500 animate-pulse' : 'bg-stone-300'
+                }`}
+              />
+            </div>
+            <div>
+              <div className="font-semibold text-stone-900 text-xs sm:text-sm flex items-center gap-1.5">
+                <span>{user.name}</span>
+                {online && (
+                  <span className="inline-flex items-center px-1.5 py-0.2 rounded-full bg-emerald-50 border border-emerald-200 text-[9px] font-bold uppercase tracking-wider text-emerald-700">
+                    Online
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-stone-500">{user.email}</div>
+            </div>
+          </div>
+        )
+      },
+      renderMobileCard: (user) => {
+        const online =
+          !user.banned && isUserOnline(user.lastSeenAt, presenceNowMs)
+        const presenceLabel = online
+          ? 'Online now'
+          : formatLastSeenLabel(user.lastSeenAt, presenceNowMs)
+        return (
+          <div key={user.id} className="space-y-2.5 relative">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="relative shrink-0">
+                  {user.image ? (
+                    <img
+                      src={user.image}
+                      alt={user.name}
+                      className="w-9 h-9 rounded-full object-cover border border-stone-200"
+                    />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-900 font-bold flex items-center justify-center text-sm border border-amber-200">
+                      {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+                    </div>
+                  )}
+                  <span
+                    title={presenceLabel}
+                    className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-white ${
+                      online ? 'bg-emerald-500 animate-pulse' : 'bg-stone-300'
+                    }`}
+                  />
                 </div>
-                <div className="text-[11px] text-stone-500 truncate">
-                  {user.email}
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold text-stone-900 text-xs truncate flex items-center gap-1.5">
+                    <span className="truncate">{user.name}</span>
+                    {online && (
+                      <span className="inline-flex items-center px-1.5 py-0.2 rounded-full bg-emerald-50 border border-emerald-200 text-[9px] font-bold uppercase text-emerald-700 shrink-0">
+                        Online
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-stone-500 truncate">
+                    {user.email}
+                  </div>
                 </div>
+              </div>
+
+              <div className="shrink-0 flex items-center gap-1">
+                {(() => {
+                  const roleBadge = resolveRoleDisplay(user.role, 'None')
+                  return (
+                    <span
+                      className={`px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-md border ${roleBadge.badgeClass}`}
+                    >
+                      {roleBadge.label}
+                    </span>
+                  )
+                })()}
+                <UserActionsDropdown
+                  user={user}
+                  onOpen={handleDropdownOpen}
+                  onEdit={handleEditUser}
+                  onResendVerification={handleResendUser}
+                  onSuccess={handleDropdownSuccess}
+                />
               </div>
             </div>
 
-            <div className="shrink-0 flex items-center gap-1">
-              {(() => {
-                const roleBadge = resolveRoleDisplay(user.role, 'None')
-                return (
-                  <span
-                    className={`px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-md border ${roleBadge.badgeClass}`}
-                  >
-                    {roleBadge.label}
+            <div className="flex items-center justify-between text-[11px] pt-2 border-t border-stone-100 text-stone-500">
+              <span>
+                {online ? (
+                  <span className="text-emerald-700 font-semibold">
+                    ● Online now
                   </span>
-                )
-              })()}
-              <UserActionsDropdown
-                user={user}
-                onOpen={handleDropdownOpen}
-                onEdit={handleEditUser}
-                onResendVerification={handleResendUser}
-                onSuccess={handleDropdownSuccess}
-              />
+                ) : (
+                  <span>
+                    {presenceLabel === 'Offline'
+                      ? `Joined ${formatShortDate(user.createdAt)}`
+                      : `Seen ${presenceLabel}`}
+                  </span>
+                )}
+              </span>
+              <span
+                className={
+                  user.banned
+                    ? 'text-rose-600 font-semibold'
+                    : user.emailVerified
+                      ? 'text-emerald-600 font-semibold'
+                      : 'text-stone-500'
+                }
+              >
+                {user.banned
+                  ? 'Blocked'
+                  : user.emailVerified
+                    ? 'Verified'
+                    : 'Pending'}
+              </span>
             </div>
           </div>
-
-          <div className="flex items-center justify-between text-[11px] pt-2 border-t border-stone-100 text-stone-500">
-            <span>Joined {formatShortDate(user.createdAt)}</span>
-            <span
-              className={
-                user.banned
-                  ? 'text-rose-600 font-semibold'
-                  : user.emailVerified
-                    ? 'text-emerald-600 font-semibold'
-                    : 'text-stone-500'
-              }
-            >
-              {user.banned
-                ? 'Blocked'
-                : user.emailVerified
-                  ? 'Verified'
-                  : 'Pending'}
-            </span>
-          </div>
-        </div>
-      ),
+        )
+      },
     },
     {
       key: 'role',
@@ -277,6 +406,7 @@ export function UsersList({
       filterType: 'select',
       filterOptions: [
         { label: 'Status...', value: 'ALL' },
+        { label: 'Online Now', value: 'online' },
         { label: 'Verified', value: 'verified' },
         { label: 'Pending', value: 'pending' },
         { label: 'Blocked', value: 'blocked' },
@@ -289,14 +419,34 @@ export function UsersList({
             </span>
           )
         }
-        return user.emailVerified ? (
-          <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 font-medium">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" /> Verified
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 text-xs text-stone-500 font-medium">
-            <span className="w-2 h-2 rounded-full bg-stone-300" /> Pending
-          </span>
+        const online = isUserOnline(user.lastSeenAt, presenceNowMs)
+        const presenceLabel = formatLastSeenLabel(
+          user.lastSeenAt,
+          presenceNowMs,
+        )
+        return (
+          <div className="flex flex-col gap-0.5">
+            {user.emailVerified ? (
+              <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 font-medium">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" /> Verified
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs text-stone-500 font-medium">
+                <span className="w-2 h-2 rounded-full bg-stone-300" /> Pending
+              </span>
+            )}
+            <span
+              className={`text-[10px] font-medium ${
+                online ? 'text-emerald-600' : 'text-stone-400'
+              }`}
+            >
+              {online
+                ? '● Online now'
+                : presenceLabel === 'Offline'
+                  ? 'Offline'
+                  : `Last seen ${presenceLabel}`}
+            </span>
+          </div>
         )
       },
     },
@@ -332,7 +482,15 @@ export function UsersList({
   return (
     <>
       {canViewDirectory ? (
-        <AdminDataTable
+        <div className="space-y-3">
+          <div className="flex items-center justify-end">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              {onlineUsersCount} {onlineUsersCount === 1 ? 'user' : 'users'}{' '}
+              online now
+            </span>
+          </div>
+          <AdminDataTable
           title="Users"
           data={paginatedUsers}
           columns={columns}
@@ -343,7 +501,7 @@ export function UsersList({
           searchValues={searchValues}
           onSearchChange={handleSearchChange}
           onResetFilters={handleResetFilters}
-          currentPage={currentPage}
+          currentPage={safeCurrentPage}
           pageSize={pageSize}
           totalItems={filteredAndSortedUsers.length}
           onPageChange={setCurrentPage}
@@ -356,6 +514,7 @@ export function UsersList({
             canViewCreateAction ? () => setIsAddModalOpen(true) : undefined
           }
         />
+        </div>
       ) : (
         <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center space-y-2">
           <h1 className="text-lg font-bold text-stone-900">Users</h1>

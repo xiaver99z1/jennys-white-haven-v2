@@ -89,14 +89,17 @@ describe('notification-actions', () => {
     const allRes = await getNotificationsHandler({})
     expect(allRes.unreadCount).toBe(1)
     expect(mockNotificationFindMany).toHaveBeenCalledWith({
-      where: {},
+      where: { OR: [{ userId: null }, { userId: 'u1' }] },
       orderBy: { createdAt: 'desc' },
       take: 50,
     })
 
     await getNotificationsHandler({ data: { filter: 'unread', limit: 5 } })
     expect(mockNotificationFindMany).toHaveBeenLastCalledWith({
-      where: { isRead: false },
+      where: {
+        OR: [{ userId: null }, { userId: 'u1' }],
+        isRead: false,
+      },
       orderBy: { createdAt: 'desc' },
       take: 5,
     })
@@ -107,10 +110,19 @@ describe('notification-actions', () => {
 
     const res1 = await markNotificationReadHandler({ data: { id: 'n1' } })
     expect(res1.success).toBe(true)
-    expect(mockNotificationUpdate).toHaveBeenCalled()
+    expect(mockNotificationUpdateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'n1',
+        OR: [{ userId: null }, { userId: 'u1' }],
+      },
+      data: {
+        isRead: true,
+        readAt: expect.any(Date),
+      },
+    })
 
     const res2 = await markAllNotificationsReadHandler()
     expect(res2.success).toBe(true)
-    expect(mockNotificationUpdateMany).toHaveBeenCalled()
+    expect(mockNotificationUpdateMany).toHaveBeenCalledTimes(2)
   })
 })

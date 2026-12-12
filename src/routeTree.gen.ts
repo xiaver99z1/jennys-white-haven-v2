@@ -33,6 +33,7 @@ import { Route as AdminRoomsRouteImport } from './routes/admin/rooms'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
 import { Route as AdminSetupRouteImport } from './routes/admin/setup'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
+import { Route as ReviewInviteTokenRouteImport } from './routes/review-invite.$token'
 import { Route as RoomsIndexRouteImport } from './routes/rooms/index'
 import { Route as RoomsIdRouteImport } from './routes/rooms/$id'
 import { Route as AdminReportsIndexRouteImport } from './routes/admin/reports/index'
@@ -164,6 +165,11 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const ReviewInviteTokenRoute = ReviewInviteTokenRouteImport.update({
+  id: '/review-invite/$token',
+  path: '/review-invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RoomsIndexRoute = RoomsIndexRouteImport.update({
   id: '/rooms/',
   path: '/rooms/',
@@ -239,6 +245,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/setup': typeof AdminSetupRoute
   '/admin/users': typeof AdminUsersRoute
+  '/review-invite/$token': typeof ReviewInviteTokenRoute
   '/rooms/$id': typeof RoomsIdRoute
   '/admin/': typeof AdminIndexRoute
   '/rooms/': typeof RoomsIndexRoute
@@ -274,6 +281,7 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/setup': typeof AdminSetupRoute
   '/admin/users': typeof AdminUsersRoute
+  '/review-invite/$token': typeof ReviewInviteTokenRoute
   '/rooms/$id': typeof RoomsIdRoute
   '/admin': typeof AdminIndexRoute
   '/rooms': typeof RoomsIndexRoute
@@ -311,6 +319,7 @@ export interface FileRoutesById {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/setup': typeof AdminSetupRoute
   '/admin/users': typeof AdminUsersRoute
+  '/review-invite/$token': typeof ReviewInviteTokenRoute
   '/rooms/$id': typeof RoomsIdRoute
   '/admin/': typeof AdminIndexRoute
   '/rooms/': typeof RoomsIndexRoute
@@ -349,6 +358,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/setup'
     | '/admin/users'
+    | '/review-invite/$token'
     | '/rooms/$id'
     | '/admin/'
     | '/rooms/'
@@ -384,6 +394,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/setup'
     | '/admin/users'
+    | '/review-invite/$token'
     | '/rooms/$id'
     | '/admin'
     | '/rooms'
@@ -420,6 +431,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/setup'
     | '/admin/users'
+    | '/review-invite/$token'
     | '/rooms/$id'
     | '/admin/'
     | '/rooms/'
@@ -444,6 +456,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReviewsRoute: typeof ReviewsRoute
   VerifyActivationRoute: typeof VerifyActivationRoute
+  ReviewInviteTokenRoute: typeof ReviewInviteTokenRoute
   RoomsIdRoute: typeof RoomsIdRoute
   RoomsIndexRoute: typeof RoomsIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -620,6 +633,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/review-invite/$token': {
+      id: '/review-invite/$token'
+      path: '/review-invite/$token'
+      fullPath: '/review-invite/$token'
+      preLoaderRoute: typeof ReviewInviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rooms/': {
       id: '/rooms/'
       path: '/rooms'
@@ -754,6 +774,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ReviewsRoute: ReviewsRoute,
   VerifyActivationRoute: VerifyActivationRoute,
+  ReviewInviteTokenRoute: ReviewInviteTokenRoute,
   RoomsIdRoute: RoomsIdRoute,
   RoomsIndexRoute: RoomsIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

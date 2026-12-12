@@ -41,6 +41,9 @@ describe('analytics-actions', () => {
     expect(normalizePublicPath('/')).toBe('/')
     expect(normalizePublicPath('/admin/settings')).toBeNull()
     expect(normalizePublicPath('/api/media/view')).toBeNull()
+    expect(normalizePublicPath('/review-invite/secret-token-123')).toBeNull()
+    expect(normalizePublicPath('/verify-email')).toBeNull()
+    expect(normalizePublicPath('/reset-password')).toBeNull()
 
     expect(
       normalizeReferrerHost(
