@@ -988,3 +988,16 @@ export interface AdminChatThreadDetail {
   messages: ChatMessageItem[]
   olderCursor?: string | null
 }
+
+export interface DiscountRoomOption {
+  id: string
+  roomNumber: string
+  name: string
+  type: string
+  pricePerNight: number
+}
+
+export interface GroupedAmenitySection {
+  category: string
+  items: string[]
+}

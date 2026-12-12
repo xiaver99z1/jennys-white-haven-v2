@@ -2,7 +2,7 @@ import {
   DEFAULT_EXTRA_CHILD_FEE,
   DEFAULT_EXTRA_PERSON_FEE,
 } from '#/lib/constants/rooms'
-import { formatPeso, isValidCalendarDate } from '#/lib/formatters'
+import { formatPeso, formatPhDate, isValidCalendarDate } from '#/lib/formatters'
 import type {
   DiscountItem,
   RoomDateOverrideItem,
@@ -36,7 +36,9 @@ export type DiscountLifecycleStatus =
   | 'INACTIVE'
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-const PH_OFFSET_MS = 8 * 60 * 60 * 1000
+
+/** Maximum inclusive days that can be bulk-updated or reset at once on the rate calendar. */
+export const MAX_ROOM_RATE_RANGE_DAYS = 90
 
 export const UNAVAILABLE_ROOM_DAY_STATUSES: RoomDayStatus[] = [
   'OCCUPIED',
@@ -44,6 +46,33 @@ export const UNAVAILABLE_ROOM_DAY_STATUSES: RoomDayStatus[] = [
   'CLEANING',
   'BLOCKED',
 ]
+
+export interface PrecomputedDiscount {
+  discount: DiscountItem
+  startIso: string
+  endIso: string
+}
+
+/**
+ * Pre-filters active discounts applicable to a room and pre-normalizes their
+ * Philippine YYYY-MM-DD date bounds once per render so monthly calendar cells
+ * avoid repeated Date parsing.
+ */
+export function prepareDiscountsForRoom(
+  discounts: readonly DiscountItem[],
+  roomId: string,
+): PrecomputedDiscount[] {
+  const out: PrecomputedDiscount[] = []
+  for (const discount of discounts) {
+    if (!discount.isActive) continue
+    if (discount.roomId !== null && discount.roomId !== roomId) continue
+    const startIso = toIsoDayString(discount.startDate)
+    const endIso = toIsoDayString(discount.endDate)
+    if (!startIso || !endIso) continue
+    out.push({ discount, startIso, endIso })
+  }
+  return out
+}
 
 /**
  * Converts a YYYY-MM-DD string or timestamp into a canonical Philippine (UTC+8)
@@ -53,9 +82,7 @@ export function toIsoDayString(input: Date | string): string {
   if (typeof input === 'string' && ISO_DATE_RE.test(input.trim())) {
     return input.trim()
   }
-  const parsed = input instanceof Date ? input : new Date(input)
-  if (Number.isNaN(parsed.getTime())) return ''
-  return new Date(parsed.getTime() + PH_OFFSET_MS).toISOString().slice(0, 10)
+  return formatPhDate(input)
 }
 
 /**
@@ -144,8 +171,15 @@ export function resolveDayPricing(params: {
   room: PricingRoomBase
   override?: RoomDateOverrideItem | null
   discounts?: readonly DiscountItem[]
+  precomputedDiscounts?: readonly PrecomputedDiscount[]
 }): ResolvedDayPricing {
-  const { dateIso, room, override = null, discounts = [] } = params
+  const {
+    dateIso,
+    room,
+    override = null,
+    discounts = [],
+    precomputedDiscounts,
+  } = params
 
   const basePrice =
     override?.pricePerNight !== null && override?.pricePerNight !== undefined
@@ -165,17 +199,28 @@ export function resolveDayPricing(params: {
   let bestDiscount: DiscountItem | null = null
   let bestSavings = 0
 
-  for (const discount of discounts) {
-    if (!discount.isActive) continue
-    if (discount.roomId !== null && discount.roomId !== room.id) continue
-    const startIso = toIsoDayString(discount.startDate)
-    const endIso = toIsoDayString(discount.endDate)
-    if (dateIso < startIso || dateIso > endIso) continue
+  if (precomputedDiscounts) {
+    for (const entry of precomputedDiscounts) {
+      if (dateIso < entry.startIso || dateIso > entry.endIso) continue
+      const savings = computeDiscountSavings(basePrice, entry.discount)
+      if (savings > bestSavings) {
+        bestSavings = savings
+        bestDiscount = entry.discount
+      }
+    }
+  } else {
+    for (const discount of discounts) {
+      if (!discount.isActive) continue
+      if (discount.roomId !== null && discount.roomId !== room.id) continue
+      const startIso = toIsoDayString(discount.startDate)
+      const endIso = toIsoDayString(discount.endDate)
+      if (dateIso < startIso || dateIso > endIso) continue
 
-    const savings = computeDiscountSavings(basePrice, discount)
-    if (savings > bestSavings) {
-      bestSavings = savings
-      bestDiscount = discount
+      const savings = computeDiscountSavings(basePrice, discount)
+      if (savings > bestSavings) {
+        bestSavings = savings
+        bestDiscount = discount
+      }
     }
   }
 

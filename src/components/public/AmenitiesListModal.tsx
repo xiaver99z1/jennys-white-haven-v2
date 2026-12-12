@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Check, Search, Sparkles, X } from 'lucide-react'
 import {
   groupAmenitiesByCategory,
   normalizeAmenitiesList,
 } from '#/lib/constants/rooms'
+import { useDialogA11y } from '#/lib/use-dialog-a11y'
 
 interface AmenitiesListModalProps {
   isOpen: boolean
@@ -33,50 +34,12 @@ export function AmenitiesListModal({
   closeLabel = 'Close amenities dialog',
 }: AmenitiesListModalProps) {
   const [searchQuery, setSearchQuery] = useState('')
-  const dialogRef = useRef<HTMLDivElement | null>(null)
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
-
-  useEffect(() => {
-    if (!isOpen) return
-    setSearchQuery('')
-
-    const previousActive =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    dialogRef.current?.focus()
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onCloseRef.current()
-        return
-      }
-      if (event.key === 'Tab' && dialogRef.current) {
-        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        )
-        if (focusables.length === 0) return
-        const first = focusables[0]
-        const last = focusables[focusables.length - 1]
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault()
-          last.focus()
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault()
-          first.focus()
-        }
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.body.style.overflow = prevOverflow
-      window.removeEventListener('keydown', handleKeyDown)
-      previousActive?.focus()
-    }
-  }, [isOpen])
+  const dialogRef = useDialogA11y({
+    isOpen,
+    onClose,
+    lockScroll: true,
+    onOpen: () => setSearchQuery(''),
+  })
 
   const normalizedHighlights = useMemo(
     () => normalizeAmenitiesList(highlights),

@@ -21,7 +21,7 @@ We use **Better Auth** for authentication and role-based access control (`src/li
 
 - System roles stored & seeded in PostgreSQL (`RoleDefinition`, `AdminResource`, `RoleResourceAccess`): `super_admin` | `owner` | `manager` | `receptionist` | `cms_only` (plus custom roles configurable via `/admin/roles`).
 - Database RBAC catalog (`src/lib/constants/rbac.ts`, `src/server/rbac.ts`, `src/server/role-actions.ts`):
-  - Every admin page (`page.*`) and nested page section (`section.*`, including all 9 Website CMS sections inside Settings) is synced to `AdminResource` and assigned per role (`canView`) in `RoleResourceAccess` from **Admin → Roles & Access** (`/admin/roles`).
+  - Every admin page (`page.*`, including `page.discounts` for `/admin/discounts`) and nested page section (`section.*`, including all 9 Website CMS sections inside Settings) is synced to `AdminResource` and assigned per role (`canView`) in `RoleResourceAccess` from **Admin → Roles & Access** (`/admin/roles`).
   - `super_admin` & `owner`: full permissions across rooms, bookings, guests, users, reports (`view:reports`), CMS & review moderation (`manage:cms`), live chat support (`manage:chat`), and role/resource management (`manage:roles`). `super_admin`'s `page.roles` / `manage:roles` access is protected against self-lockout.
   - `manager`: view/create/update rooms, bookings, and guests; view users and reports; `manage:cms`; `manage:chat`.
   - `receptionist`: view rooms; view/create bookings and guests; `manage:chat` (live chat inbox & visitor presence).

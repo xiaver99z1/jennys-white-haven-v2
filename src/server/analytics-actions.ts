@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
 import { prisma } from '#/lib/prisma'
+import { formatPhDate } from '#/lib/formatters'
 import { requirePermission } from '#/lib/require-permission'
 import { canViewResource } from '#/lib/constants/rbac'
 import { resolveRoleRbac } from '#/server/rbac'
@@ -10,7 +11,6 @@ import {
 } from '#/server/report-actions'
 import type { AnalyticsReportData, ReportDateRangeInput } from '#/types'
 
-const PH_OFFSET_MS = 8 * 60 * 60 * 1000
 const BOT_UA_RE =
   /bot|crawl|spider|slurp|mediapartners|headless|lighthouse|pingdom|uptime|facebookexternalhit|whatsapp|preview|curl|wget|python-requests/i
 const TABLET_UA_RE = /ipad|tablet|playbook|silk|(android(?!.*mobile))/i
@@ -18,7 +18,7 @@ const MOBILE_UA_RE =
   /mobile|iphone|ipod|android.*mobile|blackberry|opera mini|iemobile|wpdesktop/i
 
 function toPhDateString(date: Date): string {
-  return new Date(date.getTime() + PH_OFFSET_MS).toISOString().slice(0, 10)
+  return formatPhDate(date)
 }
 
 export function isBotUserAgent(userAgent?: string | null): boolean {

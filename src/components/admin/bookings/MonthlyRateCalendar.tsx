@@ -13,6 +13,7 @@ import {
   ROOM_DAY_STATUS_OPTIONS,
   formatDiscountBadge,
   isUnavailableOverrideStatus,
+  prepareDiscountsForRoom,
   resolveDayPricing,
   toIsoDayString,
 } from '#/lib/pricing'
@@ -190,16 +191,144 @@ export function MonthlyRateCalendar({
     new Date(viewYear, viewMonth + 1, 0).getDate(),
   )
 
+  const precomputedDiscounts = useMemo(
+    () =>
+      selectedRoom ? prepareDiscountsForRoom(discounts, selectedRoom.id) : [],
+    [discounts, selectedRoom],
+  )
+
   const monthActiveDiscounts = useMemo(() => {
+    return precomputedDiscounts
+      .filter((entry) => entry.startIso <= monthEndIso && entry.endIso >= monthStartIso)
+      .map((entry) => entry.discount)
+  }, [precomputedDiscounts, monthStartIso, monthEndIso])
+
+  const renderedCalendarCells = useMemo(() => {
     if (!selectedRoom) return []
-    return discounts.filter((d) => {
-      if (!d.isActive) return false
-      if (d.roomId !== null && d.roomId !== selectedRoom.id) return false
-      const s = toIsoDayString(d.startDate)
-      const e = toIsoDayString(d.endDate)
-      return s <= monthEndIso && e >= monthStartIso
+    return calendarCells.map((cell) => {
+      if (!cell) return null
+      const { dayNumber, iso } = cell
+      const isToday = iso === todayIso
+      const isPast = iso < todayIso
+      const override = overridesByDate.get(iso) ?? null
+      const crossRoomOverride = crossRoomUnavailableByDate.get(iso) ?? null
+      const pricing = resolveDayPricing({
+        dateIso: iso,
+        room: selectedRoom,
+        override,
+        precomputedDiscounts,
+      })
+
+      let activeBooking = null
+      let checkInToday = false
+      let checkOutToday = false
+      for (const b of roomBookings) {
+        if (!activeBooking && iso >= b.checkInIso && iso < b.checkOutIso) {
+          activeBooking = b
+        }
+        if (b.checkInIso === iso) checkInToday = true
+        if (b.checkOutIso === iso) checkOutToday = true
+      }
+
+      const matchingBlock = roomBlocks.find(
+        (b) => iso >= b.startIso && iso < b.endIso,
+      )
+
+      const roomBaseUnavailable =
+        !override &&
+        (selectedRoom.status === 'MAINTENANCE' ||
+          selectedRoom.status === 'CLEANING')
+
+      const overrideUnavailable =
+        isUnavailableOverrideStatus(override?.status) ||
+        Boolean(crossRoomOverride)
+
+      const isFullyUnavailable =
+        Boolean(matchingBlock) ||
+        overrideUnavailable ||
+        roomBaseUnavailable ||
+        (Boolean(activeBooking) && !checkInToday)
+
+      // Diagonal check-in / check-out visual styling matching Image 3
+      const isCheckInSplit =
+        !matchingBlock &&
+        !overrideUnavailable &&
+        !roomBaseUnavailable &&
+        checkInToday &&
+        !checkOutToday
+      const isCheckOutSplit =
+        !matchingBlock &&
+        !overrideUnavailable &&
+        !roomBaseUnavailable &&
+        checkOutToday &&
+        !checkInToday &&
+        !activeBooking
+
+      let statusTag: string | null = null
+      if (matchingBlock) {
+        statusTag = 'Blocked'
+      } else if (override && isUnavailableOverrideStatus(override.status)) {
+        statusTag =
+          DAY_STATUS_SHORT_LABEL.get(override.status) ?? override.status
+      } else if (crossRoomOverride) {
+        statusTag =
+          DAY_STATUS_SHORT_LABEL.get(crossRoomOverride.status) ?? 'Blocked'
+      } else if (activeBooking) {
+        statusTag = checkInToday ? 'Check-in' : 'Occupied'
+      } else if (roomBaseUnavailable) {
+        statusTag =
+          selectedRoom.status === 'MAINTENANCE' ? 'Maint.' : 'Cleaning'
+      }
+
+      let cellClass =
+        'bg-emerald-100/85 hover:bg-emerald-200/80 text-emerald-950 border-emerald-200/70'
+      let cellStyle: React.CSSProperties | undefined
+
+      if (isFullyUnavailable) {
+        cellClass =
+          'bg-rose-200/85 hover:bg-rose-300/80 text-rose-950 border-rose-300/80'
+      } else if (isCheckInSplit) {
+        cellClass = 'text-stone-900 border-rose-200/80 hover:opacity-90'
+        cellStyle = {
+          background: 'linear-gradient(135deg, #dcfce7 50%, #fecdd3 50%)',
+        }
+      } else if (isCheckOutSplit) {
+        cellClass = 'text-stone-900 border-emerald-200/80 hover:opacity-90'
+        cellStyle = {
+          background: 'linear-gradient(135deg, #fecdd3 50%, #dcfce7 50%)',
+        }
+      } else if (isPast && !override && !pricing.appliedDiscount) {
+        cellClass =
+          'bg-white hover:bg-stone-50 text-stone-400 border-stone-100'
+      }
+
+      const showPrice =
+        (!isFullyUnavailable && !isCheckInSplit && !isPast) ||
+        isCheckOutSplit ||
+        Boolean(override)
+
+      return {
+        dayNumber,
+        iso,
+        isToday,
+        override,
+        pricing,
+        statusTag,
+        cellClass,
+        cellStyle,
+        showPrice,
+      }
     })
-  }, [discounts, selectedRoom, monthStartIso, monthEndIso])
+  }, [
+    calendarCells,
+    selectedRoom,
+    todayIso,
+    overridesByDate,
+    crossRoomUnavailableByDate,
+    precomputedDiscounts,
+    roomBookings,
+    roomBlocks,
+  ])
 
   function handlePrevMonth() {
     if (viewMonth === 0) {
@@ -255,7 +384,7 @@ export function MonthlyRateCalendar({
         dateIso: activeDateIso,
         room: selectedRoom,
         override: selectedDayOverride,
-        discounts,
+        precomputedDiscounts,
       })
     : null
 
@@ -404,7 +533,7 @@ export function MonthlyRateCalendar({
 
         {/* Calendar Grid */}
         <div className="grid grid-cols-7 gap-1 p-1.5 sm:p-2 bg-white">
-          {calendarCells.map((cell, idx) => {
+          {renderedCalendarCells.map((cell, idx) => {
             if (!cell) {
               return (
                 <div
@@ -414,104 +543,17 @@ export function MonthlyRateCalendar({
               )
             }
 
-            const { dayNumber, iso } = cell
-            const isToday = iso === todayIso
-            const isPast = iso < todayIso
-            const override = overridesByDate.get(iso) ?? null
-            const crossRoomOverride = crossRoomUnavailableByDate.get(iso) ?? null
-            const pricing = resolveDayPricing({
-              dateIso: iso,
-              room: selectedRoom,
+            const {
+              dayNumber,
+              iso,
+              isToday,
               override,
-              discounts,
-            })
-
-            const activeBooking = roomBookings.find(
-              (b) => iso >= b.checkInIso && iso < b.checkOutIso,
-            )
-            const checkInToday = roomBookings.some((b) => b.checkInIso === iso)
-            const checkOutToday = roomBookings.some(
-              (b) => b.checkOutIso === iso,
-            )
-            const matchingBlock = roomBlocks.find(
-              (b) => iso >= b.startIso && iso < b.endIso,
-            )
-
-            const roomBaseUnavailable =
-              !override &&
-              (selectedRoom.status === 'MAINTENANCE' ||
-                selectedRoom.status === 'CLEANING')
-
-            const overrideUnavailable =
-              isUnavailableOverrideStatus(override?.status) ||
-              Boolean(crossRoomOverride)
-
-            const isFullyUnavailable =
-              Boolean(matchingBlock) ||
-              overrideUnavailable ||
-              roomBaseUnavailable ||
-              (Boolean(activeBooking) && !checkInToday)
-
-            // Diagonal check-in / check-out visual styling matching Image 3
-            const isCheckInSplit =
-              !matchingBlock &&
-              !overrideUnavailable &&
-              !roomBaseUnavailable &&
-              checkInToday &&
-              !checkOutToday
-            const isCheckOutSplit =
-              !matchingBlock &&
-              !overrideUnavailable &&
-              !roomBaseUnavailable &&
-              checkOutToday &&
-              !checkInToday &&
-              !activeBooking
-
-            let statusTag: string | null = null
-            if (matchingBlock) {
-              statusTag = 'Blocked'
-            } else if (override && isUnavailableOverrideStatus(override.status)) {
-              statusTag =
-                DAY_STATUS_SHORT_LABEL.get(override.status) ?? override.status
-            } else if (crossRoomOverride) {
-              statusTag =
-                DAY_STATUS_SHORT_LABEL.get(crossRoomOverride.status) ??
-                'Blocked'
-            } else if (activeBooking) {
-              statusTag = checkInToday ? 'Check-in' : 'Occupied'
-            } else if (roomBaseUnavailable) {
-              statusTag =
-                selectedRoom.status === 'MAINTENANCE' ? 'Maint.' : 'Cleaning'
-            }
-
-            let cellClass =
-              'bg-emerald-100/85 hover:bg-emerald-200/80 text-emerald-950 border-emerald-200/70'
-            let cellStyle: React.CSSProperties | undefined
-
-            if (isFullyUnavailable) {
-              cellClass =
-                'bg-rose-200/85 hover:bg-rose-300/80 text-rose-950 border-rose-300/80'
-            } else if (isCheckInSplit) {
-              cellClass = 'text-stone-900 border-rose-200/80 hover:opacity-90'
-              cellStyle = {
-                background:
-                  'linear-gradient(135deg, #dcfce7 50%, #fecdd3 50%)',
-              }
-            } else if (isCheckOutSplit) {
-              cellClass = 'text-stone-900 border-emerald-200/80 hover:opacity-90'
-              cellStyle = {
-                background:
-                  'linear-gradient(135deg, #fecdd3 50%, #dcfce7 50%)',
-              }
-            } else if (isPast && !override && !pricing.appliedDiscount) {
-              cellClass =
-                'bg-white hover:bg-stone-50 text-stone-400 border-stone-100'
-            }
-
-            const showPrice =
-              (!isFullyUnavailable && !isCheckInSplit && !isPast) ||
-              isCheckOutSplit ||
-              Boolean(override)
+              pricing,
+              statusTag,
+              cellClass,
+              cellStyle,
+              showPrice,
+            } = cell
 
             return (
               <button

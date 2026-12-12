@@ -9,6 +9,7 @@ import type {
   BookedDateRange,
   BookingItem,
   BookingStatus,
+  GroupedAmenitySection,
   GuestIdType,
   PaymentMethod,
   PaymentProofMethod,
@@ -21,6 +22,7 @@ import type {
 export type {
   AmenityCategory,
   BookingStatus,
+  GroupedAmenitySection,
   GuestIdType,
   PaymentMethod,
   PaymentProofMethod,
@@ -641,11 +643,6 @@ export const RESORT_AMENITY_CATEGORIES: readonly AmenityCategory[] = [
     ],
   },
 ] as const
-
-export interface GroupedAmenitySection {
-  category: string
-  items: string[]
-}
 
 /**
  * Groups a flat amenities list into canonical resort amenity categories

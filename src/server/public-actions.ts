@@ -7,7 +7,11 @@ import {
   formatExtraGuestsNote,
   isWholeHouseRoom,
 } from '#/lib/constants/rooms'
-import { isValidCalendarDate, formatPeso } from '#/lib/formatters'
+import {
+  formatPeso,
+  formatPhDate,
+  isValidCalendarDate,
+} from '#/lib/formatters'
 import { nextIsoDay, UNAVAILABLE_ROOM_DAY_STATUSES } from '#/lib/pricing'
 import { normalizePhoneForStorage, phonesMatch } from '#/lib/phone'
 import { isBase64DataUrl, resolvePublicMediaUrl } from '#/lib/r2'
@@ -205,11 +209,6 @@ export function validatePublicRoomId(data: { id: string }) {
   return data
 }
 
-function toPhIsoDate(date: Date): string {
-  const phOffsetMs = 8 * 60 * 60 * 1000
-  return new Date(date.getTime() + phOffsetMs).toISOString().slice(0, 10)
-}
-
 export async function getPublicRoomByIdHandler({
   data,
 }: {
@@ -226,7 +225,7 @@ export async function getPublicRoomByIdHandler({
   let bookedRanges: Array<{ checkIn: string; checkOut: string }> = []
   try {
     const isWholeHouse = isWholeHouseRoom(room)
-    const todayPhIso = toPhIsoDate(startOfToday)
+    const todayPhIso = formatPhDate(startOfToday)
     const overrideClient = (
       prisma as { roomDateOverride?: typeof prisma.roomDateOverride }
     ).roomDateOverride
@@ -306,12 +305,12 @@ export async function getPublicRoomByIdHandler({
       ])
     bookedRanges = [
       ...activeBookings.map((b) => ({
-        checkIn: toPhIsoDate(new Date(b.checkIn)),
-        checkOut: toPhIsoDate(new Date(b.checkOut)),
+        checkIn: formatPhDate(b.checkIn),
+        checkOut: formatPhDate(b.checkOut),
       })),
       ...activeBlockedDates.map((b) => ({
-        checkIn: toPhIsoDate(new Date(b.startDate)),
-        checkOut: toPhIsoDate(new Date(b.endDate)),
+        checkIn: formatPhDate(b.startDate),
+        checkOut: formatPhDate(b.endDate),
       })),
       ...activeOverrides.map((ov) => ({
         checkIn: ov.date,

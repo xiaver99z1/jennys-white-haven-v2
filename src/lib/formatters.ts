@@ -35,6 +35,15 @@ const CALENDAR_MONTH_DAY_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
 })
+const LONG_CALENDAR_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+})
+
+/** Philippine Standard Time (UTC+8) offset in milliseconds. */
+export const PH_OFFSET_MS = 8 * 60 * 60 * 1000
 
 /**
  * Formats a numeric amount using the shared `Intl.NumberFormat('en-US')` formatter.
@@ -55,6 +64,26 @@ export function formatPeso(amount: number | string): string {
  */
 export function formatDate(value: Date | string): string {
   return new Date(value).toISOString().slice(0, 10)
+}
+
+/**
+ * Formats a Date or timestamp as a Philippine (UTC+8) "YYYY-MM-DD" calendar day.
+ * Returns "" if the input is not a valid date.
+ */
+export function formatPhDate(value: Date | string): string {
+  const parsed = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(parsed.getTime())) return ''
+  return new Date(parsed.getTime() + PH_OFFSET_MS).toISOString().slice(0, 10)
+}
+
+/**
+ * Formats a canonical "YYYY-MM-DD" calendar date into a readable long date
+ * (e.g., "Saturday, December 12, 2026") using a cached Intl formatter.
+ */
+export function formatLongCalendarDate(isoDate: string): string {
+  const parsed = parseLocalIsoDate(isoDate)
+  if (!parsed) return isoDate
+  return LONG_CALENDAR_DATE_FORMATTER.format(parsed)
 }
 
 /**
