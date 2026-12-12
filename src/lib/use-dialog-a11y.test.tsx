@@ -34,13 +34,18 @@ describe('useDialogA11y', () => {
     expect(document.activeElement).toBe(dialog)
     expect(document.body.style.overflow).toBe('hidden')
 
+    const firstBtn = screen.getByRole('button', { name: 'First' })
+    const lastBtn = screen.getByRole('button', { name: 'Last' })
+
+    // Immediate Shift+Tab while dialog container is focused wraps to last focusable item
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(lastBtn)
+
     // Escape blocked while disabled
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onClose).not.toHaveBeenCalled()
 
     // Focus trap cycles from last to first
-    const firstBtn = screen.getByRole('button', { name: 'First' })
-    const lastBtn = screen.getByRole('button', { name: 'Last' })
     lastBtn.focus()
     fireEvent.keyDown(window, { key: 'Tab' })
     expect(document.activeElement).toBe(firstBtn)

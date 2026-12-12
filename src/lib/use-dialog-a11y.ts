@@ -62,15 +62,24 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>({
       }
 
       if (event.key === 'Tab' && dialogRef.current) {
+        const dialog = dialogRef.current
         const focusables =
-          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-        if (focusables.length === 0) return
+          dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        if (focusables.length === 0) {
+          event.preventDefault()
+          dialog.focus()
+          return
+        }
         const first = focusables[0]
         const last = focusables[focusables.length - 1]
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault()
-          last.focus()
-        } else if (!event.shiftKey && document.activeElement === last) {
+        const active = document.activeElement
+        const isOutside = !active || !dialog.contains(active)
+        if (event.shiftKey) {
+          if (isOutside || active === dialog || active === first) {
+            event.preventDefault()
+            last.focus()
+          }
+        } else if (isOutside || active === last) {
           event.preventDefault()
           first.focus()
         }
