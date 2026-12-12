@@ -51,6 +51,30 @@ export function normalizePublicPath(rawPath?: string | null): string | null {
   return normalized.slice(0, 200)
 }
 
+const SOCIAL_HOST_ALIASES: ReadonlyMap<string, string> = new Map([
+  ['l.facebook.com', 'facebook.com'],
+  ['lm.facebook.com', 'facebook.com'],
+  ['m.facebook.com', 'facebook.com'],
+  ['web.facebook.com', 'facebook.com'],
+  ['fb.com', 'facebook.com'],
+  ['fb.me', 'facebook.com'],
+  ['l.instagram.com', 'instagram.com'],
+  ['m.instagram.com', 'instagram.com'],
+  ['vm.tiktok.com', 'tiktok.com'],
+  ['m.tiktok.com', 'tiktok.com'],
+  ['t.co', 'x.com'],
+])
+
+function sanitizeUtmToken(raw?: string | null, maxLen = 40): string {
+  if (!raw || typeof raw !== 'string') return ''
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, maxLen)
+}
+
 export function normalizeReferrerHost(
   rawReferrer?: string | null,
   currentHost?: string | null,
@@ -61,7 +85,8 @@ export function normalizeReferrerHost(
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return 'Direct'
     }
-    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
+    const rawHost = parsed.hostname.replace(/^www\./i, '').toLowerCase()
+    const host = SOCIAL_HOST_ALIASES.get(rawHost) ?? rawHost
     const ownHost = (currentHost ?? '')
       .split(':')[0]
       .replace(/^www\./i, '')
@@ -71,6 +96,33 @@ export function normalizeReferrerHost(
   } catch {
     return 'Direct'
   }
+}
+
+/**
+ * Resolves a visitor's traffic attribution label for `PageView.referrer`.
+ * Prefers explicit UTM campaign tags (`utm:<source> / <campaign>`) when present,
+ * falling back to the normalized referrer host (grouping mobile/link-shim social hosts).
+ */
+export function normalizeAttributionSource(params: {
+  utmSource?: string | null
+  utmMedium?: string | null
+  utmCampaign?: string | null
+  referrer?: string | null
+  currentHost?: string | null
+}): string {
+  const source = sanitizeUtmToken(params.utmSource, 32)
+  if (source) {
+    const campaign = sanitizeUtmToken(params.utmCampaign, 48)
+    const medium = sanitizeUtmToken(params.utmMedium, 24)
+    if (campaign) {
+      return `utm:${source} / ${campaign}`.slice(0, 120)
+    }
+    if (medium) {
+      return `utm:${source} (${medium})`.slice(0, 120)
+    }
+    return `utm:${source}`.slice(0, 120)
+  }
+  return normalizeReferrerHost(params.referrer, params.currentHost)
 }
 
 export function normalizeCountryCode(
@@ -105,6 +157,9 @@ export interface RecordPageViewInput {
   path: string
   referrer?: string
   visitorId?: string
+  utmSource?: string
+  utmMedium?: string
+  utmCampaign?: string
 }
 
 export function validateRecordPageView(
@@ -116,6 +171,12 @@ export function validateRecordPageView(
       typeof data.referrer === 'string' ? data.referrer.slice(0, 500) : '',
     visitorId:
       typeof data.visitorId === 'string' ? data.visitorId.slice(0, 80) : '',
+    utmSource:
+      typeof data.utmSource === 'string' ? data.utmSource.slice(0, 64) : '',
+    utmMedium:
+      typeof data.utmMedium === 'string' ? data.utmMedium.slice(0, 64) : '',
+    utmCampaign:
+      typeof data.utmCampaign === 'string' ? data.utmCampaign.slice(0, 80) : '',
   }
 }
 
@@ -161,10 +222,13 @@ export const recordPageViewHandler = createServerOnlyFn(
     const deviceType = classifyDeviceType(userAgent)
     const currentHost =
       headers.get('x-forwarded-host') || headers.get('host') || ''
-    const referrer = normalizeReferrerHost(
-      data.referrer || headers.get('referer'),
+    const referrer = normalizeAttributionSource({
+      utmSource: data.utmSource,
+      utmMedium: data.utmMedium,
+      utmCampaign: data.utmCampaign,
+      referrer: data.referrer || headers.get('referer'),
       currentHost,
-    )
+    })
 
     const todayPh = toPhDateString(new Date())
     const forwardedFor =
@@ -365,6 +429,12 @@ export const getAnalyticsReportHandler = createServerOnlyFn(
       ''
     ).trim()
     const gaConfigured = /^G-[A-Z0-9]+$/i.test(gaId)
+    const metaPixelId = (
+      (import.meta.env.VITE_META_PIXEL_ID as string | undefined) ||
+      process.env.VITE_META_PIXEL_ID ||
+      ''
+    ).trim()
+    const metaPixelConfigured = /^\d{5,20}$/.test(metaPixelId)
 
     return {
       range: {
@@ -389,6 +459,7 @@ export const getAnalyticsReportHandler = createServerOnlyFn(
       integrations: {
         gaConfigured,
         vercelAnalyticsReady: true,
+        metaPixelConfigured,
       },
     }
   },

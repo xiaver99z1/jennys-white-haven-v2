@@ -1,7 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AboutPageView } from '#/components/public/AboutPageView'
 import { PublicLayout } from '#/components/public/PublicLayout'
-import { buildPublicSeoHead } from '#/lib/constants/seo'
+import {
+  buildPublicSeoHead,
+  resolveCmsShareImage,
+} from '#/lib/constants/seo'
 import { getPublicCmsSections } from '#/server/cms-actions'
 
 export const Route = createFileRoute('/about')({
@@ -9,12 +12,13 @@ export const Route = createFileRoute('/about')({
     const sections = await getPublicCmsSections()
     return { sections }
   },
-  head: () =>
+  head: ({ loaderData }) =>
     buildPublicSeoHead({
       title: "About Us | Jenny's White Haven",
       description:
         "Learn the story and hospitality ethos behind Jenny's White Haven, a calm boutique staycation sanctuary on Camotes Island, Cebu.",
       path: '/about',
+      image: resolveCmsShareImage(loaderData?.sections, ['about', 'story']),
     }),
   component: AboutPage,
 })

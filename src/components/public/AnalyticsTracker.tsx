@@ -4,6 +4,12 @@ import { Analytics as VercelAnalytics } from '@vercel/analytics/react'
 import type { BeforeSendEvent } from '@vercel/analytics/react'
 import { COOKIE_CONSENT_EVENT, readCookieConsent } from '#/lib/cookie-consent'
 import type { CookieConsentPreferences } from '#/lib/cookie-consent'
+import {
+  ensureMetaPixelLoaded,
+  getMetaPixelId,
+  revokeMetaPixelConsent,
+  trackMetaPageView,
+} from '#/lib/meta-pixel'
 import { recordPageView } from '#/server/analytics-actions'
 
 const VISITOR_SESSION_KEY = 'jwh_analytics_visitor_id'
@@ -87,21 +93,46 @@ export function filterVercelAnalyticsEvent(
   return event
 }
 
+function readCurrentUtmParams(): {
+  utmSource: string
+  utmMedium: string
+  utmCampaign: string
+} {
+  if (typeof window === 'undefined') {
+    return { utmSource: '', utmMedium: '', utmCampaign: '' }
+  }
+  try {
+    const params = new URLSearchParams(window.location.search)
+    return {
+      utmSource: params.get('utm_source')?.trim() ?? '',
+      utmMedium: params.get('utm_medium')?.trim() ?? '',
+      utmCampaign: params.get('utm_campaign')?.trim() ?? '',
+    }
+  } catch {
+    return { utmSource: '', utmMedium: '', utmCampaign: '' }
+  }
+}
+
 export function AnalyticsTracker() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
   const [hasPerformanceConsent, setHasPerformanceConsent] = useState(false)
+  const [hasTargetingConsent, setHasTargetingConsent] = useState(false)
   const lastTrackedPathRef = useRef<string | null>(null)
+  const lastMetaTrackedPathRef = useRef<string | null>(null)
   const hasSentInitialReferrerRef = useRef(false)
   const gaMeasurementId = getGaMeasurementId()
+  const metaPixelId = getMetaPixelId()
 
   useEffect(() => {
     const syncConsent = (prefs: CookieConsentPreferences | null) => {
-      const allowed = Boolean(prefs?.performance)
-      setHasPerformanceConsent(allowed)
+      const allowedPerformance = Boolean(prefs?.performance)
+      const allowedTargeting = Boolean(prefs?.targeting)
+      setHasPerformanceConsent(allowedPerformance)
+      setHasTargetingConsent(allowedTargeting)
       if (typeof window !== 'undefined') {
-        if (!allowed) {
+        if (!allowedPerformance) {
           // Immediately block any already-loaded Vercel Analytics script
           window.va?.('beforeSend', () => null)
           if (gaMeasurementId) {
@@ -114,6 +145,14 @@ export function AnalyticsTracker() {
           window.va?.('beforeSend', filterVercelAnalyticsEvent)
           if (gaMeasurementId) {
             window[`ga-disable-${gaMeasurementId}`] = false
+          }
+        }
+
+        if (metaPixelId) {
+          if (allowedTargeting) {
+            ensureMetaPixelLoaded(metaPixelId)
+          } else {
+            revokeMetaPixelConsent()
           }
         }
       }
@@ -131,7 +170,7 @@ export function AnalyticsTracker() {
     window.addEventListener(COOKIE_CONSENT_EVENT, handleConsentUpdate)
     return () =>
       window.removeEventListener(COOKIE_CONSENT_EVENT, handleConsentUpdate)
-  }, [gaMeasurementId])
+  }, [gaMeasurementId, metaPixelId])
 
   useEffect(() => {
     if (!hasPerformanceConsent) {
@@ -148,12 +187,16 @@ export function AnalyticsTracker() {
         : ''
     hasSentInitialReferrerRef.current = true
 
+    const { utmSource, utmMedium, utmCampaign } = readCurrentUtmParams()
     const visitorId = getOrCreateSessionVisitorId()
     void recordPageView({
       data: {
         path: pathname,
         referrer,
         visitorId,
+        utmSource,
+        utmMedium,
+        utmCampaign,
       },
     }).catch(() => {
       // Never surface analytics network errors to guests
@@ -169,6 +212,18 @@ export function AnalyticsTracker() {
       })
     }
   }, [hasPerformanceConsent, pathname, gaMeasurementId])
+
+  useEffect(() => {
+    if (!hasTargetingConsent || !metaPixelId) {
+      lastMetaTrackedPathRef.current = null
+      return
+    }
+    if (!pathname || pathname.startsWith('/admin')) return
+    if (lastMetaTrackedPathRef.current === pathname) return
+    lastMetaTrackedPathRef.current = pathname
+
+    trackMetaPageView(metaPixelId)
+  }, [hasTargetingConsent, metaPixelId, pathname])
 
   // Render Vercel Web Analytics only when the guest has granted Performance Cookies consent
   if (!hasPerformanceConsent) return null
