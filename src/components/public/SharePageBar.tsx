@@ -24,8 +24,15 @@ export function SharePageBar({
   facebookLabel = 'Share on Facebook',
   nativeShareLabel = 'Share room',
 }: SharePageBarProps) {
-  const [copied, setCopied] = useState(false)
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>(
+    'idle',
+  )
   const [canNativeShare, setCanNativeShare] = useState(false)
+
+  const shareUrl = buildCanonicalUrl(path) ?? ''
+  const facebookShareUrl = shareUrl
+    ? `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`
+    : ''
 
   useEffect(() => {
     setCanNativeShare(
@@ -34,23 +41,22 @@ export function SharePageBar({
   }, [])
 
   useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 2200)
-    return () => window.clearTimeout(timer)
-  }, [copied])
+    setCopyState('idle')
+  }, [shareUrl])
 
-  const shareUrl = buildCanonicalUrl(path) ?? ''
-  const facebookShareUrl = shareUrl
-    ? `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`
-    : ''
+  useEffect(() => {
+    if (copyState === 'idle') return
+    const timer = window.setTimeout(() => setCopyState('idle'), 2200)
+    return () => window.clearTimeout(timer)
+  }, [copyState])
 
   async function handleCopyLink() {
     if (!shareUrl) return
     try {
       await navigator.clipboard.writeText(shareUrl)
-      setCopied(true)
+      setCopyState('copied')
     } catch {
-      // Ignore clipboard permission denials cleanly
+      setCopyState('failed')
     }
   }
 
@@ -91,13 +97,18 @@ export function SharePageBar({
       <button
         type="button"
         onClick={handleCopyLink}
-        aria-label={copied ? copiedLabel : copyLabel}
+        aria-label={copyState === 'copied' ? copiedLabel : copyLabel}
         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-stone-200/90 bg-white hover:border-amber-700/50 hover:text-amber-900 text-[11px] font-semibold text-stone-700 transition cursor-pointer"
       >
-        {copied ? (
+        {copyState === 'copied' ? (
           <>
             <Check className="w-3.5 h-3.5 text-emerald-700" />
             <span className="text-emerald-800">{copiedLabel}</span>
+          </>
+        ) : copyState === 'failed' ? (
+          <>
+            <Link2 className="w-3.5 h-3.5 text-rose-600" />
+            <span className="text-rose-700">Copy failed</span>
           </>
         ) : (
           <>

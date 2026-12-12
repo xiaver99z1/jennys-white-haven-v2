@@ -88,5 +88,15 @@ describe('meta-pixel helpers', () => {
 
     revokeMetaPixelConsent()
     expect(spy).toHaveBeenCalledWith('consent', 'revoke')
+
+    // Failed script load removes broken tag so later events can retry
+    const script = document.querySelector<HTMLScriptElement>(
+      'script[data-jwh-meta-pixel="123456789012345"]',
+    )
+    expect(script).not.toBeNull()
+    script?.onerror?.(new Event('error'))
+    expect(
+      document.querySelector('script[data-jwh-meta-pixel="123456789012345"]'),
+    ).toBeNull()
   })
 })

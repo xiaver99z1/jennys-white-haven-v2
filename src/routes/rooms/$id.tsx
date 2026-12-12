@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
@@ -27,6 +27,7 @@ import {
   normalizeAmenitiesList,
 } from '#/lib/constants/rooms'
 import { buildPublicSeoHead } from '#/lib/constants/seo'
+import { COOKIE_CONSENT_EVENT, readCookieConsent } from '#/lib/cookie-consent'
 import { useCurrency } from '#/lib/currency'
 import { useI18n } from '#/lib/i18n'
 import { trackMetaLead, trackMetaViewContent } from '#/lib/meta-pixel'
@@ -199,14 +200,25 @@ function PublicRoomDetailPage() {
   )
   const hasMoreRoomAmenities = normalizedRoomAmenities.length > 8
 
+  const trackedMetaRoomIdRef = useRef<string | null>(null)
+
   useEffect(() => {
     if (!room) return
-    trackMetaViewContent({
-      contentName: room.name,
-      contentId: room.id,
-      value: room.pricePerNight,
-      currency: 'PHP',
-    })
+    const tryTrackView = () => {
+      if (trackedMetaRoomIdRef.current === room.id) return
+      if (!readCookieConsent()?.targeting) return
+      trackedMetaRoomIdRef.current = room.id
+      trackMetaViewContent({
+        contentName: room.name,
+        contentId: room.id,
+        value: room.pricePerNight,
+        currency: 'PHP',
+      })
+    }
+
+    tryTrackView()
+    window.addEventListener(COOKIE_CONSENT_EVENT, tryTrackView)
+    return () => window.removeEventListener(COOKIE_CONSENT_EVENT, tryTrackView)
   }, [room?.id, room?.name, room?.pricePerNight])
 
   if (!room) {

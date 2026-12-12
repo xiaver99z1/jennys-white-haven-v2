@@ -74,6 +74,9 @@ export function ensureMetaPixelLoaded(pixelId: string): boolean {
     script.async = true
     script.src = 'https://connect.facebook.net/en_US/fbevents.js'
     script.dataset.jwhMetaPixel = pixelId
+    script.onerror = () => {
+      script.remove()
+    }
     document.head.appendChild(script)
   } else {
     window.fbq?.('consent', 'grant')

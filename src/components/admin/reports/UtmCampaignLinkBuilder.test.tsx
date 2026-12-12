@@ -36,5 +36,18 @@ describe('UtmCampaignLinkBuilder', () => {
       expect(writeText).toHaveBeenCalledWith(expectedUrl)
       expect(screen.getByText('Copied!')).toBeInTheDocument()
     })
+
+    // Changing the URL clears stale Copied! state immediately
+    fireEvent.change(screen.getByLabelText('Campaign Name'), {
+      target: { value: 'weekend-escape' },
+    })
+    expect(screen.queryByText('Copied!')).not.toBeInTheDocument()
+
+    // Clipboard failure shows feedback
+    writeText.mockRejectedValueOnce(new Error('denied'))
+    fireEvent.click(screen.getByRole('button', { name: /Copy Campaign Link/i }))
+    await waitFor(() => {
+      expect(screen.getByText('Copy failed')).toBeInTheDocument()
+    })
   })
 })

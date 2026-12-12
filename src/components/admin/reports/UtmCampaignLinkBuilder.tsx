@@ -31,13 +31,9 @@ export function UtmCampaignLinkBuilder() {
   const [destination, setDestination] = useState<string>('/rooms')
   const [source, setSource] = useState<string>('facebook')
   const [campaign, setCampaign] = useState<string>('summer-promo')
-  const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 2200)
-    return () => window.clearTimeout(timer)
-  }, [copied])
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>(
+    'idle',
+  )
 
   const generatedUrl = useMemo(() => {
     const platform = PLATFORM_OPTIONS.find((p) => p.value === source)
@@ -54,12 +50,22 @@ export function UtmCampaignLinkBuilder() {
     return `${PUBLIC_SITE_ORIGIN}${normalizedPath}?${params.toString()}`
   }, [destination, source, campaign])
 
+  useEffect(() => {
+    setCopyState('idle')
+  }, [generatedUrl])
+
+  useEffect(() => {
+    if (copyState === 'idle') return
+    const timer = window.setTimeout(() => setCopyState('idle'), 2200)
+    return () => window.clearTimeout(timer)
+  }, [copyState])
+
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(generatedUrl)
-      setCopied(true)
+      setCopyState('copied')
     } catch {
-      // Ignore clipboard denial or unsupported browser
+      setCopyState('failed')
     }
   }
 
@@ -152,10 +158,15 @@ export function UtmCampaignLinkBuilder() {
           onClick={handleCopy}
           className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold transition cursor-pointer shrink-0"
         >
-          {copied ? (
+          {copyState === 'copied' ? (
             <>
               <Check className="w-3.5 h-3.5 text-emerald-400" />
               Copied!
+            </>
+          ) : copyState === 'failed' ? (
+            <>
+              <Copy className="w-3.5 h-3.5 text-rose-300" />
+              Copy failed
             </>
           ) : (
             <>
