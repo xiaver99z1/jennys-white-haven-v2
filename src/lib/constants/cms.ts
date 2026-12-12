@@ -18,6 +18,7 @@ import {
   buildDefaultHeroContentHtml,
   sanitizeHeroRichText,
 } from '#/lib/hero-rich-text'
+import { normalizeAmenitiesList } from '#/lib/constants/rooms'
 
 export const DEFAULT_ADMIN_ICON_LOGO = '/logo.png'
 export const DEFAULT_ADMIN_AUTH_LOGO = '/admin-login-logo.png'
@@ -687,6 +688,23 @@ export function serializeAboutConfig(config: AboutLayoutConfig): string {
   return JSON.stringify(config)
 }
 
+export function parseCmsAmenities(rawJson?: string | null): string[] {
+  if (!rawJson || !rawJson.trim()) return []
+  try {
+    const parsed: unknown = JSON.parse(rawJson)
+    if (!Array.isArray(parsed)) return []
+    return normalizeAmenitiesList(
+      parsed.filter((item): item is string => typeof item === 'string'),
+    )
+  } catch {
+    return []
+  }
+}
+
+export function serializeCmsAmenities(items: readonly string[]): string {
+  return JSON.stringify(normalizeAmenitiesList(items))
+}
+
 export function parseAboutConfig(
   rawJson?: string | null,
   options?: { totalParagraphs?: number; preserveDrafts?: boolean },
@@ -807,7 +825,7 @@ export const CMS_SECTION_META: Record<
   amenities: {
     label: 'Amenities & Experience',
     description:
-      'Included With Every Stay checklist items shown in the Home Sanctuary section.',
+      'Signature "Included With Every Stay" highlights (up to 6 shown inline) and full Resort Amenities for the "See More Amenities" modal.',
     showTitle: false,
     showSubtitle: false,
     showBody: false,
@@ -816,7 +834,7 @@ export const CMS_SECTION_META: Record<
     metadataFields: [
       {
         key: 'items',
-        label: 'Included With Every Stay (comma-separated)',
+        label: 'Featured Stay Highlights (comma-separated, up to 6 shown inline)',
         placeholder:
           'Air-Conditioned Coastal Rooms, High-Speed Fiber Wi-Fi, Private En-Suite Bath, Fresh Linens & Bath Essentials, Port Transfer Assistance, Curated Island Tour Tips',
       },

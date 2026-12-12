@@ -641,3 +641,46 @@ export const RESORT_AMENITY_CATEGORIES: readonly AmenityCategory[] = [
     ],
   },
 ] as const
+
+export interface GroupedAmenitySection {
+  category: string
+  items: string[]
+}
+
+/**
+ * Groups a flat amenities list into canonical resort amenity categories
+ * (`Essentials`, `Bedroom`, `Bathroom`, `Kitchen`, `Living Room`, `Outdoor / Misc.`),
+ * placing any custom amenities into a trailing fallback group.
+ */
+export function groupAmenitiesByCategory(
+  items: readonly string[],
+  customCategoryLabel = 'More Amenities',
+): GroupedAmenitySection[] {
+  const normalized = normalizeAmenitiesList(items)
+  if (normalized.length === 0) return []
+
+  const lowerSet = new Set(normalized.map((item) => item.toLowerCase()))
+  const matchedLower = new Set<string>()
+  const groups: GroupedAmenitySection[] = []
+
+  for (const cat of RESORT_AMENITY_CATEGORIES) {
+    const catItems = cat.items.filter((item) => {
+      const lower = item.toLowerCase()
+      if (!lowerSet.has(lower)) return false
+      matchedLower.add(lower)
+      return true
+    })
+    if (catItems.length > 0) {
+      groups.push({ category: cat.category, items: catItems })
+    }
+  }
+
+  const customItems = normalized.filter(
+    (item) => !matchedLower.has(item.toLowerCase()),
+  )
+  if (customItems.length > 0) {
+    groups.push({ category: customCategoryLabel, items: customItems })
+  }
+
+  return groups
+}

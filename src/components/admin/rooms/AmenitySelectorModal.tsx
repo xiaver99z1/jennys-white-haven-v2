@@ -13,6 +13,9 @@ interface AmenitySelectorModalProps {
   onSave: (amenities: string[]) => void
   copyFromRooms?: RoomAmenityCopyOption[]
   currentRoomId?: string
+  title?: string
+  subtitle?: string
+  applyLabel?: string
 }
 
 export function AmenitySelectorModal({
@@ -22,6 +25,9 @@ export function AmenitySelectorModal({
   onSave,
   copyFromRooms = [],
   currentRoomId,
+  title = 'Select Resort Amenities',
+  subtitle = 'Check off all available amenities for this room',
+  applyLabel = 'Apply Amenities',
 }: AmenitySelectorModalProps) {
   const [tempSelected, setTempSelected] = useState<string[]>(() =>
     normalizeAmenitiesList(selectedAmenities),
@@ -48,6 +54,15 @@ export function AmenitySelectorModal({
       setCopiedNotice(null)
     }
   }, [isOpen, selectedAmenities])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, onClose])
 
   if (!isOpen) return null
 
@@ -86,8 +101,17 @@ export function AmenitySelectorModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-60 p-3 sm:p-6">
-      <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div
+      className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-60 p-3 sm:p-6"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-3xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+      >
         {/* Header */}
         <div className="flex flex-col gap-3 border-b border-stone-100 p-4 sm:p-5 bg-stone-50/50 shrink-0">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -98,11 +122,10 @@ export function AmenitySelectorModal({
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-base sm:text-lg font-bold text-stone-900 truncate">
-                    Select Resort Amenities
+                    {title}
                   </h3>
                   <p className="text-xs text-stone-500">
-                    Check off all available amenities for this room (
-                    {tempSelected.length} selected)
+                    {subtitle} ({tempSelected.length} selected)
                   </p>
                 </div>
               </div>
@@ -277,7 +300,7 @@ export function AmenitySelectorModal({
               onClick={handleApply}
               className="px-5 py-2 bg-amber-800 hover:bg-amber-900 text-white font-semibold rounded-xl shadow-md cursor-pointer transition text-xs"
             >
-              Apply Amenities
+              {applyLabel}
             </button>
           </div>
         </div>

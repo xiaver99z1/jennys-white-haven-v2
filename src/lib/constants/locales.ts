@@ -123,6 +123,13 @@ export interface TranslationDictionary {
     theSanctuary: string
     allPictures: string
     includedWithEveryStay: string
+    seeMoreAmenities: (count: number) => string
+    sanctuaryAmenitiesTitle: string
+    stayHighlights: string
+    searchAmenitiesPlaceholder: string
+    noAmenitiesMatch: string
+    moreAmenitiesCategory: string
+    closeAmenitiesModal: string
     viewAllRooms: string
     reserveArrow: string
     roomsPreparedSoon: string
@@ -516,6 +523,13 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       theSanctuary: 'The Sanctuary',
       allPictures: 'All Pictures',
       includedWithEveryStay: 'Included With Every Stay',
+      seeMoreAmenities: (count) => `See All ${count} Amenities`,
+      sanctuaryAmenitiesTitle: 'What This Sanctuary Offers',
+      stayHighlights: 'Stay Highlights',
+      searchAmenitiesPlaceholder: 'Search amenities...',
+      noAmenitiesMatch: 'No amenities match your search.',
+      moreAmenitiesCategory: 'More Amenities',
+      closeAmenitiesModal: 'Close amenities dialog',
       viewAllRooms: 'View All Rooms',
       reserveArrow: 'Reserve →',
       roomsPreparedSoon:
@@ -1003,6 +1017,13 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       theSanctuary: '더 생추어리',
       allPictures: '전체 사진 보기',
       includedWithEveryStay: '모든 투숙 기본 제공 혜택',
+      seeMoreAmenities: (count) => `편의시설 ${count}개 모두 보기`,
+      sanctuaryAmenitiesTitle: '숙소 제공 편의시설',
+      stayHighlights: '기본 제공 혜택',
+      searchAmenitiesPlaceholder: '편의시설 검색...',
+      noAmenitiesMatch: '검색 결과와 일치하는 편의시설이 없습니다.',
+      moreAmenitiesCategory: '기타 편의시설',
+      closeAmenitiesModal: '편의시설 창 닫기',
       viewAllRooms: '전체 객실 보기',
       reserveArrow: '예약하기 →',
       roomsPreparedSoon: '현재 객실 정보를 준비 중입니다. 잠시 후 다시 확인해 주세요.',
@@ -1488,6 +1509,13 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       theSanctuary: 'ザ・サンクチュアリ',
       allPictures: 'すべての写真',
       includedWithEveryStay: 'すべてのご滞在に含まれる特典',
+      seeMoreAmenities: (count) => `全${count}件のアメニティを見る`,
+      sanctuaryAmenitiesTitle: 'ご滞在中の設備・アメニティ',
+      stayHighlights: 'ご滞在の基本特典',
+      searchAmenitiesPlaceholder: 'アメニティを検索...',
+      noAmenitiesMatch: '条件に一致するアメニティがありません。',
+      moreAmenitiesCategory: 'その他の設備',
+      closeAmenitiesModal: 'アメニティ一覧を閉じる',
       viewAllRooms: 'すべての客室を見る',
       reserveArrow: '予約へ進む →',
       roomsPreparedSoon: '現在客室情報を準備中です。しばらくしてから再度ご確認ください。',

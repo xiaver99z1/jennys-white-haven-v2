@@ -1,9 +1,17 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, CheckCircle2, Loader2, Sparkles, Users } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Loader2,
+  Sparkles,
+  Users,
+} from 'lucide-react'
 import { getPublicCmsSections } from '#/server/cms-actions'
 import { createPublicBooking, getPublicRoomById } from '#/server/public-actions'
+import { AmenitiesListModal } from '#/components/public/AmenitiesListModal'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { PaymentProofUploadCard } from '#/components/public/PaymentProofUploadCard'
 import { StayDateRangePicker } from '#/components/public/StayDateRangePicker'
@@ -13,7 +21,10 @@ import {
   getFieldValidationClass,
 } from '#/components/common/FormFieldError'
 import { PhoneNumberInput } from '#/components/common/PhoneNumberInput'
-import { calculateExtraGuestsFee } from '#/lib/constants/rooms'
+import {
+  calculateExtraGuestsFee,
+  normalizeAmenitiesList,
+} from '#/lib/constants/rooms'
 import { buildPublicSeoHead } from '#/lib/constants/seo'
 import { useCurrency } from '#/lib/currency'
 import { useI18n } from '#/lib/i18n'
@@ -89,6 +100,7 @@ function PublicRoomDetailPage() {
   const showExploreLink = sections.some((s) => s.key === 'explore')
   const showAboutLink = sections.some((s) => s.key === 'about')
   const [selectedImageIdx, setSelectedImageIdx] = useState(0)
+  const [amenitiesModalOpen, setAmenitiesModalOpen] = useState(false)
 
   const [checkIn, setCheckIn] = useState(search.checkIn ?? '')
   const [checkOut, setCheckOut] = useState(search.checkOut ?? '')
@@ -213,6 +225,9 @@ function PublicRoomDetailPage() {
   )
   const estimatedTotal = baseRoomTotal + extraGuestsTotal
   const activeImage = room.images[selectedImageIdx] ?? room.images[0]
+  const normalizedRoomAmenities = normalizeAmenitiesList(room.amenities)
+  const previewRoomAmenities = normalizedRoomAmenities.slice(0, 8)
+  const hasMoreRoomAmenities = normalizedRoomAmenities.length > 8
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -359,13 +374,27 @@ function PublicRoomDetailPage() {
               )}
             </div>
 
-            {room.amenities.length > 0 && (
+            {normalizedRoomAmenities.length > 0 && (
               <div className="pt-6 border-t border-stone-200/80 space-y-4">
-                <h2 className="text-xs uppercase tracking-[0.22em] text-stone-500 font-semibold">
-                  {t.roomDetail.roomAmenities}
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xs uppercase tracking-[0.22em] text-stone-500 font-semibold">
+                    {t.roomDetail.roomAmenities}
+                  </h2>
+                  {hasMoreRoomAmenities && (
+                    <button
+                      type="button"
+                      onClick={() => setAmenitiesModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.16em] font-semibold text-stone-700 hover:text-amber-900 transition cursor-pointer"
+                    >
+                      <span>
+                        {t.home.seeMoreAmenities(normalizedRoomAmenities.length)}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {room.amenities.map((item) => (
+                  {previewRoomAmenities.map((item) => (
                     <li
                       key={item}
                       className="flex items-center gap-2.5 text-sm text-stone-800"
@@ -855,6 +884,17 @@ function PublicRoomDetailPage() {
           </div>
         </div>
       </div>
+      <AmenitiesListModal
+        isOpen={amenitiesModalOpen}
+        onClose={() => setAmenitiesModalOpen(false)}
+        eyebrow={t.roomDetail.roomAmenities}
+        title={room.name}
+        amenities={normalizedRoomAmenities}
+        customCategoryLabel={t.home.moreAmenitiesCategory}
+        searchPlaceholder={t.home.searchAmenitiesPlaceholder}
+        emptySearchMessage={t.home.noAmenitiesMatch}
+        closeLabel={t.home.closeAmenitiesModal}
+      />
     </PublicLayout>
   )
 }
