@@ -144,6 +144,8 @@ model Room {
 
   bookings      Booking[]
   blockedDates  BlockedDate[]
+  dateOverrides RoomDateOverride[]
+  discounts     Discount[]
   media         RoomMedia[]
 
   createdAt     DateTime   @default(now())
@@ -171,6 +173,61 @@ model BlockedDate {
   @@index([roomId])
   @@index([startDate, endDate])
   @@map("blocked_date")
+}
+
+enum RoomDayStatus {
+  AVAILABLE
+  OCCUPIED
+  MAINTENANCE
+  CLEANING
+  BLOCKED
+}
+
+model RoomDateOverride {
+  id             String        @id @default(cuid())
+  roomId         String
+  room           Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  // Canonical YYYY-MM-DD Philippines calendar day
+  date           String
+  pricePerNight  Decimal?      @db.Decimal(10, 2)
+  extraPersonFee Decimal?      @db.Decimal(10, 2)
+  extraChildFee  Decimal?      @db.Decimal(10, 2)
+  status         RoomDayStatus @default(AVAILABLE)
+  note           String?
+  updatedById    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([roomId, date])
+  @@index([roomId, date])
+  @@index([date])
+  @@map("room_date_override")
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+}
+
+model Discount {
+  id           String       @id @default(cuid())
+  name         String
+  description  String?
+  discountType DiscountType @default(PERCENTAGE)
+  value        Decimal      @db.Decimal(10, 2)
+  startDate    DateTime
+  endDate      DateTime
+  // null = applies to All Rooms; non-null = applies only to that room
+  roomId       String?
+  room         Room?        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  isActive     Boolean      @default(true)
+  createdById  String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([isActive, startDate, endDate])
+  @@index([roomId])
+  @@map("discount")
 }
 
 model Guest {

@@ -275,10 +275,58 @@ export interface BookingRoomOption {
   roomNumber: string
   name: string
   type: string
+  status?: string
   capacity: number
   pricePerNight: number
   extraPersonFee?: number
   extraChildFee?: number
+}
+
+export interface RoomAmenityCopyOption {
+  id: string
+  roomNumber: string
+  name: string
+  amenities: string[]
+}
+
+export type RoomDayStatus =
+  | 'AVAILABLE'
+  | 'OCCUPIED'
+  | 'MAINTENANCE'
+  | 'CLEANING'
+  | 'BLOCKED'
+
+export interface RoomDateOverrideItem {
+  id: string
+  roomId: string
+  date: string
+  pricePerNight: number | null
+  extraPersonFee: number | null
+  extraChildFee: number | null
+  status: RoomDayStatus
+  note?: string | null
+  updatedAt?: Date | string
+}
+
+export type DiscountType = 'PERCENTAGE' | 'FIXED_AMOUNT'
+
+export interface DiscountItem {
+  id: string
+  name: string
+  description?: string | null
+  discountType: DiscountType
+  value: number
+  startDate: Date | string
+  endDate: Date | string
+  roomId: string | null
+  isActive: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  room?: {
+    id: string
+    roomNumber: string
+    name: string
+  } | null
 }
 
 export interface BookingGuestOption {

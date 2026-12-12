@@ -115,6 +115,27 @@ export const ADMIN_RESOURCE_CATALOG: readonly AdminResourcePageDef[] = [
     ],
   },
   {
+    key: 'page.discounts',
+    label: 'Discounts',
+    description: 'Date-based seasonal discounts and room promotions displayed on the booking calendar',
+    routePath: '/admin/discounts',
+    sortOrder: 3,
+    sections: [
+      {
+        key: 'section.discounts.overview',
+        label: 'Discounts List & Status Filters',
+        description: 'Active, upcoming, expired, and paused seasonal promotions',
+        sortOrder: 0,
+      },
+      {
+        key: 'section.discounts.manage',
+        label: 'Create & Edit Discounts',
+        description: 'Create, edit, pause, or delete room & property-wide discounts',
+        sortOrder: 1,
+      },
+    ],
+  },
+  {
     key: 'page.guests',
     label: 'Guests',
     description: 'Guest directory, ID records, and stay history',
@@ -651,6 +672,7 @@ export type AdminRoutePath =
   | '/admin/setup'
   | '/admin/bookings'
   | '/admin/rooms'
+  | '/admin/discounts'
   | '/admin/guests'
   | '/admin/chat'
   | '/admin/reports/revenue'
@@ -711,6 +733,11 @@ export function getFirstAllowedAdminRoute(
     {
       pageKey: 'page.rooms',
       path: '/admin/rooms',
+      requiredCapability: 'view:rooms',
+    },
+    {
+      pageKey: 'page.discounts',
+      path: '/admin/discounts',
       requiredCapability: 'view:rooms',
     },
     {

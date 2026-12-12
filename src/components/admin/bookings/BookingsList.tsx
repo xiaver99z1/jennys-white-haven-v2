@@ -3,6 +3,7 @@ import { AddBookingModal } from '#/components/admin/bookings/AddBookingModal'
 import { BlockedDatesModal } from '#/components/admin/bookings/BlockedDatesModal'
 import { EditBookingModal } from '#/components/admin/bookings/EditBookingModal'
 import { BookingCalendar } from '#/components/admin/bookings/BookingCalendar'
+import { MonthlyRateCalendar } from '#/components/admin/bookings/MonthlyRateCalendar'
 import { PaymentHistoryModal } from '#/components/admin/bookings/PaymentHistoryModal'
 import type {
   AdminRouter,
@@ -11,6 +12,8 @@ import type {
   BookingItem,
   BookingRoomOption,
   BookingStatus,
+  DiscountItem,
+  RoomDateOverrideItem,
 } from '#/types'
 import { ConfirmModal } from '#/components/common/ConfirmModal'
 import { EmptyState } from '#/components/common/EmptyState'
@@ -38,6 +41,7 @@ import {
   Loader2,
   List,
   CalendarDays,
+  CalendarRange,
   CalendarOff,
   Receipt,
 } from 'lucide-react'
@@ -47,6 +51,8 @@ interface BookingsListProps {
   rooms: BookingRoomOption[]
   guests: BookingGuestOption[]
   blockedDates?: BlockedDateItem[]
+  roomDateOverrides?: RoomDateOverrideItem[]
+  discounts?: DiscountItem[]
   router: AdminRouter
 }
 
@@ -55,6 +61,8 @@ export function BookingsList({
   rooms,
   guests,
   blockedDates = [],
+  roomDateOverrides = [],
+  discounts = [],
   router,
 }: BookingsListProps) {
   const showListCalendar = useCanViewResource('section.bookings.list_calendar')
@@ -63,7 +71,9 @@ export function BookingsList({
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | BookingStatus>('ALL')
   const [showDeleted, setShowDeleted] = useState(false)
-  const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list')
+  const [viewMode, setViewMode] = useState<'list' | 'weekly' | 'calendar'>(
+    'list',
+  )
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [isBlockedDatesOpen, setIsBlockedDatesOpen] = useState(false)
@@ -132,7 +142,7 @@ export function BookingsList({
             Manage staycation reservations, check-ins, check-outs, and payments
           </p>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           {showListCalendar && (
             <div className="inline-flex rounded-xl border border-stone-200 bg-white p-0.5 shadow-2xs">
               <button
@@ -146,6 +156,18 @@ export function BookingsList({
               >
                 <List className="w-3.5 h-3.5" />
                 List
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('weekly')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                  viewMode === 'weekly'
+                    ? 'bg-stone-900 text-white'
+                    : 'text-stone-600 hover:bg-stone-100'
+                }`}
+              >
+                <CalendarRange className="w-3.5 h-3.5" />
+                Weekly
               </button>
               <button
                 type="button"
@@ -228,7 +250,7 @@ export function BookingsList({
         <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center text-xs text-stone-500">
           Reservations list and calendar viewing is disabled for your role.
         </div>
-      ) : viewMode === 'calendar' ? (
+      ) : viewMode === 'weekly' ? (
         <BookingCalendar
           bookings={initialBookings}
           rooms={rooms}
@@ -237,6 +259,16 @@ export function BookingsList({
           onManageBlockedDates={
             showBlockedDates ? () => setIsBlockedDatesOpen(true) : undefined
           }
+        />
+      ) : viewMode === 'calendar' ? (
+        <MonthlyRateCalendar
+          bookings={initialBookings}
+          rooms={rooms}
+          blockedDates={showBlockedDates ? blockedDates : []}
+          roomDateOverrides={roomDateOverrides}
+          discounts={discounts}
+          onSelectBooking={(booking) => setEditingBooking(booking)}
+          onRefresh={() => router.invalidate()}
         />
       ) : (
         <>

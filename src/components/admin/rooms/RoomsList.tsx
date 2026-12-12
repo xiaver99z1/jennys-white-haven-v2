@@ -356,6 +356,14 @@ export function RoomsList({ initialRooms, router }: RoomsListProps) {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onSuccess={() => router.invalidate()}
+        availableRooms={initialRooms
+          .filter((r) => !r.deletedAt)
+          .map((r) => ({
+            id: r.id,
+            roomNumber: r.roomNumber,
+            name: r.name,
+            amenities: r.amenities ?? [],
+          }))}
       />
 
       {/* Edit Room Modal */}
@@ -365,6 +373,14 @@ export function RoomsList({ initialRooms, router }: RoomsListProps) {
         onSaveStart={(roomId) => setSavingId(roomId)}
         onDeleteStart={(roomId) => setDeletingId(roomId)}
         onSuccess={() => router.invalidate()}
+        availableRooms={initialRooms
+          .filter((r) => !r.deletedAt)
+          .map((r) => ({
+            id: r.id,
+            roomNumber: r.roomNumber,
+            name: r.name,
+            amenities: r.amenities ?? [],
+          }))}
         room={editingRoom}
       />
 

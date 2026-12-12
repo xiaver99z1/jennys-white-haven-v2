@@ -123,6 +123,9 @@ export async function assertNoBookingOverlap(
     blockedDate?: {
       findFirst: typeof prisma.blockedDate.findFirst
     }
+    roomDateOverride?: {
+      findFirst: typeof prisma.roomDateOverride.findFirst
+    }
   },
   params: {
     targetRoom: {
@@ -199,6 +202,41 @@ export async function assertNoBookingOverlap(
     }
   }
 
+  if (tx.roomDateOverride?.findFirst) {
+    const unavailableOverride = await tx.roomDateOverride.findFirst({
+      where: {
+        date: { gte: bounds.startDay, lt: bounds.endDay },
+        status: { in: ['OCCUPIED', 'MAINTENANCE', 'CLEANING', 'BLOCKED'] },
+        ...(isWholeHouse
+          ? { room: { deletedAt: null } }
+          : {
+              OR: [
+                { roomId: targetRoom.id },
+                {
+                  room: {
+                    deletedAt: null,
+                    type: { equals: 'Whole House', mode: 'insensitive' },
+                  },
+                },
+              ],
+            }),
+      },
+      include: {
+        room: { select: { roomNumber: true, name: true, type: true } },
+      },
+      orderBy: { date: 'asc' },
+    })
+
+    if (unavailableOverride) {
+      const noteSuffix = unavailableOverride.note
+        ? ` — ${unavailableOverride.note}`
+        : ''
+      throw new Error(
+        `${prefix}Room ${unavailableOverride.room.roomNumber} is marked ${unavailableOverride.status.toLowerCase()} on ${unavailableOverride.date}${noteSuffix}.`,
+      )
+    }
+  }
+
   const overlapping = await tx.booking.findFirst({
     where: {
       ...(excludeBookingId ? { id: { not: excludeBookingId } } : {}),
@@ -271,39 +309,66 @@ export async function getBookingsListHandler() {
     )
   }
 
-  const [bookings, rooms, guests, blockedDates] = await Promise.all([
-    prisma.booking.findMany({
-      include: {
-        room: true,
-        guest: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    }),
-    prisma.room.findMany({
-      where: { deletedAt: null },
-      orderBy: { roomNumber: 'asc' },
-    }),
-    prisma.guest.findMany({
-      where: { deletedAt: null },
-      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
-    }),
-    prisma.blockedDate.findMany({
-      where: {
-        OR: [{ roomId: null }, { room: { deletedAt: null } }],
-      },
-      include: {
-        room: {
-          select: {
-            id: true,
-            roomNumber: true,
-            name: true,
-            type: true,
+  const overrideClient = (
+    prisma as { roomDateOverride?: typeof prisma.roomDateOverride }
+  ).roomDateOverride
+  const discountClient = (
+    prisma as { discount?: typeof prisma.discount }
+  ).discount
+
+  const [bookings, rooms, guests, blockedDates, roomDateOverrides, discounts] =
+    await Promise.all([
+      prisma.booking.findMany({
+        include: {
+          room: true,
+          guest: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.room.findMany({
+        where: { deletedAt: null },
+        orderBy: { roomNumber: 'asc' },
+      }),
+      prisma.guest.findMany({
+        where: { deletedAt: null },
+        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+      }),
+      prisma.blockedDate.findMany({
+        where: {
+          OR: [{ roomId: null }, { room: { deletedAt: null } }],
+        },
+        include: {
+          room: {
+            select: {
+              id: true,
+              roomNumber: true,
+              name: true,
+              type: true,
+            },
           },
         },
-      },
-      orderBy: { startDate: 'asc' },
-    }),
-  ])
+        orderBy: { startDate: 'asc' },
+      }),
+      overrideClient?.findMany
+        ? overrideClient.findMany({
+            where: { room: { deletedAt: null } },
+            orderBy: { date: 'asc' },
+          })
+        : Promise.resolve([]),
+      discountClient?.findMany
+        ? discountClient.findMany({
+            where: {
+              OR: [{ roomId: null }, { room: { deletedAt: null } }],
+            },
+            include: {
+              room: {
+                select: { id: true, roomNumber: true, name: true },
+              },
+            },
+            orderBy: [{ isActive: 'desc' }, { startDate: 'asc' }],
+          })
+        : Promise.resolve([]),
+    ])
 
   return {
     bookings: bookings.map((b) => ({
@@ -338,6 +403,18 @@ export async function getBookingsListHandler() {
     })),
     guests,
     blockedDates,
+    roomDateOverrides: roomDateOverrides.map((ov) => ({
+      ...ov,
+      pricePerNight: ov.pricePerNight !== null ? Number(ov.pricePerNight) : null,
+      extraPersonFee:
+        ov.extraPersonFee !== null ? Number(ov.extraPersonFee) : null,
+      extraChildFee:
+        ov.extraChildFee !== null ? Number(ov.extraChildFee) : null,
+    })),
+    discounts: discounts.map((d) => ({
+      ...d,
+      value: Number(d.value),
+    })),
   }
 }
 

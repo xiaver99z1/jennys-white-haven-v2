@@ -5,6 +5,7 @@ export interface EmptyStateProps {
   title?: string
   description?: string
   icon?: ReactNode
+  action?: ReactNode
 }
 
 export function EmptyState({
@@ -12,6 +13,7 @@ export function EmptyState({
   title,
   description,
   icon,
+  action,
 }: EmptyStateProps) {
   if (message && !title) {
     return (
@@ -32,6 +34,7 @@ export function EmptyState({
       {description ? (
         <p className="text-sm text-stone-500 mt-1 max-w-sm">{description}</p>
       ) : null}
+      {action ? <div className="mt-4">{action}</div> : null}
     </div>
   )
 }

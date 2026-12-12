@@ -13,6 +13,7 @@ import {
   saveLastRoomAmenities,
 } from '#/lib/constants/rooms'
 import type { RoomType } from '#/lib/constants/rooms'
+import type { RoomAmenityCopyOption } from '#/types'
 import { AmenitySelectorModal } from './AmenitySelectorModal'
 import {
   compressImageForUpload,
@@ -31,6 +32,7 @@ interface AddRoomModalProps {
   isOpen: boolean
   onClose: () => void
   onSuccess: () => void
+  availableRooms?: RoomAmenityCopyOption[]
 }
 
 type RoomFieldErrors = Partial<
@@ -66,6 +68,7 @@ export function AddRoomModal({
   isOpen,
   onClose,
   onSuccess,
+  availableRooms = [],
 }: AddRoomModalProps) {
   const [loading, setLoading] = useState(false)
   const [pendingUploads, setPendingUploads] = useState(0)
@@ -787,6 +790,7 @@ export function AddRoomModal({
         isOpen={isAmenityModalOpen}
         onClose={() => setIsAmenityModalOpen(false)}
         selectedAmenities={formData.amenities}
+        copyFromRooms={availableRooms}
         onSave={handleSaveAmenities}
       />
 

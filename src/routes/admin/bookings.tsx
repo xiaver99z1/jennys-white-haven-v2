@@ -24,7 +24,14 @@ export const Route = createFileRoute('/admin/bookings')({
 })
 
 function BookingsPage() {
-  const { bookings, rooms, guests, blockedDates } = Route.useLoaderData()
+  const {
+    bookings,
+    rooms,
+    guests,
+    blockedDates,
+    roomDateOverrides,
+    discounts,
+  } = Route.useLoaderData()
   const router = useRouter()
 
   return (
@@ -33,6 +40,8 @@ function BookingsPage() {
       rooms={rooms}
       guests={guests}
       blockedDates={blockedDates}
+      roomDateOverrides={roomDateOverrides}
+      discounts={discounts}
       router={router}
     />
   )

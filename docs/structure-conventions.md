@@ -10,7 +10,7 @@
   - `login.tsx` → Login page (no sidebar)
   - `route.tsx` → Protected layout + sidebar + initial-setup guard + staff chat presence heartbeat
   - `index.tsx` → Dashboard
-  - `bookings.tsx`, `rooms.tsx`, `guests.tsx`, `chat.tsx`, `reviews.tsx`, `notifications.tsx`, `users.tsx`, `settings.tsx`, `profile.tsx` → Admin feature modules
+  - `bookings.tsx`, `rooms.tsx`, `discounts.tsx`, `guests.tsx`, `chat.tsx`, `reviews.tsx`, `notifications.tsx`, `users.tsx`, `roles.tsx`, `settings.tsx`, `profile.tsx` → Admin feature modules
   - `reports/` (`index.tsx`, `revenue.tsx`, `occupancy.tsx`, `bookings.tsx`, `guests.tsx`, `analytics.tsx`) → Financial, operational, and traffic reports
 - `src/router.tsx` — TanStack Router configuration (`getRouter()`, `defaultPreload: 'intent'`, `defaultPreloadStaleTime: 30_000`)
 - `src/types/index.ts` — centralized shared TypeScript types (`RoomItem`, `GuestItem`, `BookingItem`, `BlockedDateItem`, `AdminReviewItem`, `PublicChatConversation`, `AdminChatConversationSummary`, `CmsSectionData`, `AboutLayoutConfig`, `DashboardStats`, `User`, `AdminRouter`, domain unions)
@@ -25,7 +25,7 @@
   - `phone.ts` — international phone composition, parsing, display formatting, cross-format matching (`phonesMatch`), and digits-only storage normalization (`normalizePhoneForStorage`, e.g., `639568198715`)
   - `formatters.ts` — memoized `Intl` formatters (`formatInteger`, `formatPeso`, `formatDate`, `formatDateInput`, `formatLocalDate`, `parseLocalIsoDate`, `computeStayNights`, `formatShortDate`, `formatLocalDateOnly`, `formatLocalDateTime`, `formatChatTime`, `formatUtcTimestamp`, `formatCalendarDayHeader`, `formatFullName`, `formatRoleLabel`, `getErrorMessage`) and status/role badge lookups
   - `validation.ts` — shared field validators (`validatePersonName`, `validatePersonNameLive`, `validateEmailField`, `validatePhoneField`, `validateNationalityField`, `validateGovernmentIdFields`, `validateBookingReferenceField`, `validateLookupContactField`, `validateTextField`, `validateLocationField`, `validateRoomNumberField`, `validateRoomDisplayNameField`, `validateIntegerField`, `validateMoneyField`, `validateStayDatesRange`, `validateReceiptFile`, `resolveReceiptMimeType`, `hasFieldErrors`) supporting localized messages (`en`, `ko`, `ja`)
-  - `cookie-consent.ts`, `csv.ts`, `hero-rich-text.ts`, `hero-video.ts`, `logger.ts`, `parse-user-agent.ts`, `use-undo-history.ts` — cookie consent state, CSV export builder, sanitized hero rich text, hero video validation (MP4/WebM/MOV, 25 MB, 30s max), audit logging, device/browser UA parsing, and bounded coalescing undo/redo history hook
+  - `cookie-consent.ts`, `csv.ts`, `hero-rich-text.ts`, `hero-video.ts`, `logger.ts`, `parse-user-agent.ts`, `pricing.ts`, `use-undo-history.ts` — cookie consent state, CSV export builder, sanitized hero rich text, hero video validation (MP4/WebM/MOV, 25 MB, 30s max), audit logging, device/browser UA parsing, per-day room rate/discount pricing resolver, and bounded coalescing undo/redo history hook
 - `src/lib/constants/` — centralized domain constants, presets, and validators
   - `auth.ts` — auth, token TTL, rate-limit, password complexity, and staff role constants & validators
   - `chat.ts` — live-chat presence windows, alert cooldowns, message page sizes, rate limits, polling intervals, and quick-reply presets
@@ -40,7 +40,7 @@
   - `seo.ts` — canonical domain URLs (`https://www.jennyswhitehaven.com`), Open Graph / Twitter metadata builder (`buildPublicSeoHead`)
 - `src/components/common/` — reusable UI components (`AdminDataTable`, `AdminNavbar`, `AdminSidebar`, `ConfirmModal`, `EmptyState`, `ExtraGuestsCounterField`, `FormFieldError`, `HeroSlideBackdrop`, `NotFoundPage`, `Panel`, `PasswordChallengeModal`, `PasswordInput`, `PhoneNumberInput`, `SocialIcons`, `StatCard`, `StatusBadge`)
 - `src/components/public/` — public visitor components (`PublicLayout`, `HeroCarouselSection`, `HeroRichTextContent`, `StayDateRangePicker`, `LanguageSelector`, `CurrencySelector`, `PublicChatWidget`, `PaymentProofUploadCard`, `ExploreGuideView`, `AboutPageView`, `AboutEditorialContent`, `CmsUnavailableSection`, `GalleryPageView`, `ReviewsPageView`, `SectionPhotoGalleryModal`, `CookieConsentCenter`, `AnalyticsTracker`)
-- `src/components/admin/` — admin feature components (`auth`, `bookings`, `chat`, `dashboard`, `guests`, `notifications`, `profile`, `reports`, `reviews`, `roles`, `rooms`, `settings`, `users`)
+- `src/components/admin/` — admin feature components (`auth`, `bookings`, `chat`, `dashboard`, `discounts`, `guests`, `notifications`, `profile`, `reports`, `reviews`, `roles`, `rooms`, `settings`, `users`)
 - `src/server/` — server functions and handlers (`*-actions.ts`, `rbac.ts`, `upload.ts`)
 - `src/test/setup.ts` — Vitest DOM setup
 - `prisma/schema.prisma` — Prisma data model

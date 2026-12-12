@@ -120,4 +120,45 @@ describe('AmenitySelectorModal', () => {
     await user.click(screen.getByRole('button', { name: /clear all/i }))
     expect(screen.getByText(/0 selected/i)).toBeInTheDocument()
   })
+
+  it('copies amenities from another selected room while excluding the current room', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(
+      <AmenitySelectorModal
+        {...defaultProps}
+        selectedAmenities={['Wi-Fi']}
+        currentRoomId="room-2"
+        copyFromRooms={[
+          {
+            id: 'room-1',
+            roomNumber: '001',
+            name: 'Standard Double Room',
+            amenities: ['Wi-Fi', 'Hair dryer', 'Microwave'],
+          },
+          {
+            id: 'room-2',
+            roomNumber: '002',
+            name: 'Deluxe King Room',
+            amenities: ['Wi-Fi'],
+          },
+        ]}
+        onSave={onSave}
+      />,
+    )
+
+    const copySelect = screen.getByLabelText('Copy amenities from room')
+    expect(copySelect).toBeInTheDocument()
+    expect(
+      screen.queryByRole('option', { name: /Room 002/i }),
+    ).not.toBeInTheDocument()
+
+    await user.selectOptions(copySelect, 'room-1')
+    expect(
+      screen.getByText(/Copied 3 amenities from Room 001/i),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /apply amenities/i }))
+    expect(onSave).toHaveBeenCalledWith(['Wi-Fi', 'Hair dryer', 'Microwave'])
+  })
 })

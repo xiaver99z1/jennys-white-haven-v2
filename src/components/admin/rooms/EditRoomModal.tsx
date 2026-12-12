@@ -19,6 +19,7 @@ import {
   saveLastRoomAmenities,
 } from '#/lib/constants/rooms'
 import type { RoomStatus, RoomType } from '#/lib/constants/rooms'
+import type { RoomAmenityCopyOption } from '#/types'
 import { AmenitySelectorModal } from '#/components/admin/rooms/AmenitySelectorModal'
 import { ConfirmModal } from '#/components/common/ConfirmModal'
 import { FieldError, getFieldValidationClass } from '#/components/common/FormFieldError'
@@ -57,6 +58,7 @@ interface EditRoomModalProps {
   onSuccess: () => Promise<void> | void
   onSaveStart: (roomId: string) => void
   onDeleteStart: (roomId: string) => void
+  availableRooms?: RoomAmenityCopyOption[]
   room: {
     id: string
     roomNumber: string
@@ -100,6 +102,7 @@ export function EditRoomModal({
   onSuccess,
   onSaveStart,
   onDeleteStart,
+  availableRooms = [],
   room,
 }: EditRoomModalProps) {
   const [loading, setLoading] = useState(false)
@@ -893,6 +896,8 @@ export function EditRoomModal({
         isOpen={isAmenityModalOpen}
         onClose={() => setIsAmenityModalOpen(false)}
         selectedAmenities={formData.amenities}
+        copyFromRooms={availableRooms}
+        currentRoomId={room.id}
         onSave={(newAmenities) =>
           setFormData((prev) => ({
             ...prev,
