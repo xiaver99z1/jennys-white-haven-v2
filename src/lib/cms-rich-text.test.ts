@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   hasCmsRichHtml,
+  parseCmsRichNodes,
   sanitizeCmsRichHtml,
   splitCmsEditorialBlocks,
   stripHtmlToPlainText,
@@ -8,7 +9,7 @@ import {
 } from './cms-rich-text'
 
 describe('cms-rich-text', () => {
-  it('sanitizes XSS vectors while preserving safe Tiptap formatting and styles', () => {
+  it('sanitizes XSS vectors including nested tag-fragment attacks while preserving safe Tiptap formatting', () => {
     const dirty =
       '<p style="text-align: center; background: url(javascript:alert(1))">Hello <strong onclick="alert(1)">Island</strong> <span style="color: #92400e">Warmth</span></p><script>alert(2)</script><iframe src="https://evil.test"></iframe><ul><li><em>Calm</em></li></ul>'
     const clean = sanitizeCmsRichHtml(dirty)
@@ -22,6 +23,23 @@ describe('cms-rich-text', () => {
     expect(clean).toContain('<strong>Island</strong>')
     expect(clean).toContain('<span style="color: #92400e">Warmth</span>')
     expect(clean).toContain('<ul><li><em>Calm</em></li></ul>')
+
+    // Nested tag-fragment bypass attempts must NEVER produce live HTML tags
+    const nestedScript = sanitizeCmsRichHtml(
+      '<scr<script>ipt>alert(1)</scr</script>ipt>',
+    )
+    expect(nestedScript).not.toContain('<script')
+    expect(nestedScript).not.toMatch(/<scr/i)
+
+    const nestedImg = sanitizeCmsRichHtml(
+      '<im<img src=x>g src=x onerror=alert(1)>',
+    )
+    expect(nestedImg).not.toContain('<')
+    expect(nestedImg).not.toContain('<img')
+
+    // Double-encoded entities must not double-decode into live tags
+    const doubleEncoded = sanitizeCmsRichHtml('<p>&amp;lt;script&amp;gt;</p>')
+    expect(doubleEncoded).toBe('<p>&amp;lt;script&amp;gt;</p>')
   })
 
   it('converts legacy plain text to editor HTML and splits both plain and rich editorial blocks', () => {
@@ -46,6 +64,8 @@ describe('cms-rich-text', () => {
       '<p>First <strong>story</strong></p>',
       '<ul><li>One</li></ul>',
     ])
+
+    expect(parseCmsRichNodes('<p><b>Hi</b></p>')).toHaveLength(1)
 
     expect(stripHtmlToPlainText('<p>Hello<br>World</p><p>Next</p>', true)).toBe(
       'Hello\nWorld\n\nNext',

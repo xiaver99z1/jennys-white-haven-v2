@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -22,6 +22,9 @@ import {
   X,
 } from 'lucide-react'
 import {
+  MAX_CMS_PLAIN_BODY_LENGTH,
+  MAX_CMS_PLAIN_FIELD_LENGTH,
+  MAX_CMS_RICH_BODY_HTML_LENGTH,
   sanitizeCmsRichHtml,
   stripHtmlToPlainText,
   toEditorInitialHtml,
@@ -45,6 +48,7 @@ export interface TiptapInlinePopperProps {
   rich?: boolean
   multiline?: boolean
   maxLength?: number
+  maxSerializedLength?: number
   adminLink?: CmsSettingsDeepLinkSearch
   onSave: (nextValue: string) => Promise<void>
   onClose: () => void
@@ -56,7 +60,8 @@ export default function TiptapInlinePopper({
   initialValue,
   rich = false,
   multiline = false,
-  maxLength = rich ? 8000 : 400,
+  maxLength = rich ? MAX_CMS_PLAIN_BODY_LENGTH : MAX_CMS_PLAIN_FIELD_LENGTH,
+  maxSerializedLength = MAX_CMS_RICH_BODY_HTML_LENGTH,
   adminLink,
   onSave,
   onClose,
@@ -66,6 +71,15 @@ export default function TiptapInlinePopper({
   const [charCount, setCharCount] = useState(
     () => stripHtmlToPlainText(initialValue, multiline || rich).length,
   )
+  const isMountedRef = useRef(true)
+  const handleSaveRef = useRef<() => Promise<void>>(async () => {})
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
 
   const dialogRef = useDialogA11y({
     isOpen,
@@ -110,12 +124,12 @@ export default function TiptapInlinePopper({
       handleKeyDown: (_view, event) => {
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
           event.preventDefault()
-          void handleSave()
+          void handleSaveRef.current()
           return true
         }
         if (!rich && !multiline && event.key === 'Enter') {
           event.preventDefault()
-          void handleSave()
+          void handleSaveRef.current()
           return true
         }
         return false
@@ -138,8 +152,6 @@ export default function TiptapInlinePopper({
     return () => window.clearTimeout(timer)
   }, [isOpen, initialValue, rich, editor])
 
-  if (!isOpen) return null
-
   const handleSave = async () => {
     if (!editor || saving) return
     setError(null)
@@ -152,17 +164,32 @@ export default function TiptapInlinePopper({
     }
 
     const nextValue = rich ? sanitizeCmsRichHtml(rawHtml) : plain
+    if (rich && nextValue.length > maxSerializedLength) {
+      setError(
+        `Formatted content exceeds the ${maxSerializedLength.toLocaleString()}-character storage limit. Please shorten the text or simplify formatting.`,
+      )
+      return
+    }
 
     setSaving(true)
     try {
       await onSave(nextValue)
-      onClose()
+      if (isMountedRef.current) {
+        onClose()
+      }
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to save wording changes.'))
+      if (isMountedRef.current) {
+        setError(getErrorMessage(err, 'Failed to save wording changes.'))
+      }
     } finally {
-      setSaving(false)
+      if (isMountedRef.current) {
+        setSaving(false)
+      }
     }
   }
+  handleSaveRef.current = handleSave
+
+  if (!isOpen) return null
 
   const toolbarBtnClass = (active: boolean) =>
     `p-1.5 rounded-lg text-xs transition cursor-pointer disabled:opacity-35 ${

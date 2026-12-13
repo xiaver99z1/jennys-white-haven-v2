@@ -1,8 +1,12 @@
-import { Suspense, lazy, useState } from 'react'
+import { Fragment, Suspense, createElement, lazy, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useRouter } from '@tanstack/react-router'
 import { Camera, Pencil } from 'lucide-react'
-import { hasCmsRichHtml, sanitizeCmsRichHtml } from '#/lib/cms-rich-text'
+import {
+  hasCmsRichHtml,
+  parseCmsRichNodes,
+} from '#/lib/cms-rich-text'
+import type { CmsRichNode } from '#/lib/cms-rich-text'
 import { usePublicEditMode } from '#/lib/public-edit-mode'
 import { patchCmsInlineField } from '#/server/cms-actions'
 import type {
@@ -27,8 +31,27 @@ interface CmsRichTextProps {
   as?: 'div' | 'p' | 'span'
 }
 
+function renderCmsRichNodes(nodes: CmsRichNode[], prefix = 'n'): ReactNode[] {
+  return nodes.map((node, idx) => {
+    const key = `${prefix}-${idx}`
+    if (node.type === 'text') {
+      return <Fragment key={key}>{node.text ?? ''}</Fragment>
+    }
+    const tag = node.tag!
+    if (tag === 'br') {
+      return <br key={key} />
+    }
+    return createElement(
+      tag,
+      { key, ...(node.style ? { style: node.style } : {}) },
+      ...(node.children ? renderCmsRichNodes(node.children, key) : []),
+    )
+  })
+}
+
 /**
- * Renders either plain CMS text or sanitized Tiptap WYSIWYG HTML seamlessly.
+ * Renders either plain CMS text or strictly allowlisted Tiptap WYSIWYG AST nodes as React elements
+ * (zero dangerouslySetInnerHTML).
  */
 export function CmsRichText({
   value,
@@ -36,12 +59,11 @@ export function CmsRichText({
   as = 'div',
 }: CmsRichTextProps) {
   if (hasCmsRichHtml(value)) {
-    const safeHtml = sanitizeCmsRichHtml(value)
+    const nodes = parseCmsRichNodes(value)
     return (
-      <div
-        className={`cms-rich-text ${className}`}
-        dangerouslySetInnerHTML={{ __html: safeHtml }}
-      />
+      <div className={`cms-rich-text ${className}`}>
+        {renderCmsRichNodes(nodes)}
+      </div>
     )
   }
 

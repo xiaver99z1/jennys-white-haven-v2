@@ -16,6 +16,7 @@ import {
   ABOUT_IMAGE_WIDTHS,
   splitAboutParagraphs,
 } from '#/lib/constants/cms'
+import { CmsRichText } from '#/components/public/InlineCmsEditable'
 import { uploadCompressedCmsImage } from '#/lib/cms-upload'
 import { getErrorMessage } from '#/lib/formatters'
 import {
@@ -853,15 +854,15 @@ export function AboutSectionEditor({
 
                     {isPhotoAnchoredHere && renderDraggablePhoto('inline')}
 
-                    <p
+                    <CmsRichText
+                      value={paragraph}
+                      as="p"
                       className={`text-sm text-stone-700 leading-relaxed whitespace-pre-line rounded-xl transition ${
                         isDragging
                           ? 'bg-white/70 p-2.5 border border-stone-200/70'
                           : ''
                       }`}
-                    >
-                      {paragraph}
-                    </p>
+                    />
                   </div>
                 )
               })}

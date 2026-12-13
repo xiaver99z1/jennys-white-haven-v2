@@ -121,7 +121,9 @@ describe('InlineCmsEditable (WYSIWYG text & image replace poppers)', () => {
       { timeout: 10_000 },
     )
     expect(dialog).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Bold' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'Bold' }, { timeout: 5_000 }),
+    ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
 

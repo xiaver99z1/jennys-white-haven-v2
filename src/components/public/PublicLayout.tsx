@@ -597,7 +597,7 @@ function PublicLayoutInner({
             <EditableCmsText
               target={{ kind: 'field', sectionKey: 'contact', field: 'body' }}
               label="Footer Tagline"
-              value={contactSection?.body || t.footer.defaultTagline}
+              value={contactSection?.body ?? ''}
               rich
               multiline
               maxLength={500}

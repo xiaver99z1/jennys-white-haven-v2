@@ -35,6 +35,11 @@ import {
 } from '#/server/upload'
 import { normalizeMediaMimeType } from '#/lib/constants/media'
 import {
+  MAX_CMS_PLAIN_BODY_LENGTH,
+  MAX_CMS_PLAIN_FIELD_LENGTH,
+  MAX_CMS_PLAIN_META_LENGTH,
+  MAX_CMS_RICH_BODY_HTML_LENGTH,
+  MAX_CMS_RICH_META_HTML_LENGTH,
   sanitizeCmsRichHtml,
   stripHtmlToPlainText,
 } from '#/lib/cms-rich-text'
@@ -812,19 +817,32 @@ export const patchCmsInlineFieldHandler = createServerOnlyFn(
     let nextImages = [...currentSection.images]
     const nextMetadata: Record<string, string> = { ...currentSection.metadata }
 
+    if (data.sectionKey === 'hero' && data.kind !== 'metadata') {
+      throw new Error(
+        'Hero carousel slides must be edited from the Hero Visual Editor in Admin Settings.',
+      )
+    }
+
     if (data.kind === 'field') {
       if (!INLINE_ALLOWED_FIELDS.has(data.field)) {
         throw new Error('Invalid CMS text field.')
       }
       const isRich = Boolean(data.isRichText) && data.field === 'body'
       const cleaned = isRich
-        ? sanitizeCmsRichHtml(data.value).slice(0, 12_000)
-        : stripHtmlToPlainText(data.value, data.field === 'body').slice(
-            0,
-            data.field === 'body' ? 8_000 : 400,
-          )
+        ? sanitizeCmsRichHtml(data.value)
+        : stripHtmlToPlainText(data.value, data.field === 'body')
+      const maxLimit = isRich
+        ? MAX_CMS_RICH_BODY_HTML_LENGTH
+        : data.field === 'body'
+          ? MAX_CMS_PLAIN_BODY_LENGTH
+          : MAX_CMS_PLAIN_FIELD_LENGTH
+      if (cleaned.length > maxLimit) {
+        throw new Error(
+          `Content exceeds the maximum allowed length of ${maxLimit.toLocaleString()} characters.`,
+        )
+      }
       if (data.field === 'title') {
-        if (!cleaned && data.sectionKey !== 'hero') {
+        if (!cleaned) {
           throw new Error('Title cannot be empty.')
         }
         nextTitle = cleaned
@@ -847,8 +865,16 @@ export const patchCmsInlineFieldHandler = createServerOnlyFn(
         nextMetadata[data.metaKey] = trimmedUrl
       } else {
         const cleaned = data.isRichText
-          ? sanitizeCmsRichHtml(data.value).slice(0, 4_000)
-          : stripHtmlToPlainText(data.value, false).slice(0, 1_000)
+          ? sanitizeCmsRichHtml(data.value)
+          : stripHtmlToPlainText(data.value, false)
+        const maxLimit = data.isRichText
+          ? MAX_CMS_RICH_META_HTML_LENGTH
+          : MAX_CMS_PLAIN_META_LENGTH
+        if (cleaned.length > maxLimit) {
+          throw new Error(
+            `Field exceeds the maximum allowed length of ${maxLimit.toLocaleString()} characters.`,
+          )
+        }
         nextMetadata[data.metaKey] = cleaned
       }
     } else if (data.kind === 'image') {

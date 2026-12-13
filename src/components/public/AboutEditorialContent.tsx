@@ -3,6 +3,7 @@ import {
   ABOUT_FLOAT_WIDTH_CLASSES,
   parseAboutConfig,
 } from '#/lib/constants/cms'
+import { usePublicEditMode } from '#/lib/public-edit-mode'
 import {
   CmsRichText,
   EditableCmsImageButton,
@@ -35,6 +36,7 @@ export function AboutEditorialContent({
   proseClassName = 'text-base text-stone-700 leading-[1.8] whitespace-pre-line',
   paragraphSpacingClassName = 'space-y-5',
 }: AboutEditorialContentProps) {
+  const { isEditMode, canEditCmsSection } = usePublicEditMode()
   const { isHtml, blocks: paragraphs } = splitCmsEditorialBlocks(
     aboutSection.body,
   )
@@ -110,25 +112,25 @@ export function AboutEditorialContent({
     <>
       {showBannerPhotoBeforeBody && renderEditorialPhoto('banner')}
 
-      {paragraphs.length > 0 && (
-        <div className={`flow-root ${paragraphSpacingClassName}`}>
-          {paragraphs.map((paragraph, idx) => {
-            const showAnchoredPhotoHere =
-              Boolean(imageUrl) &&
-              (config.placement === 'left' || config.placement === 'right') &&
-              safeParagraphIndex === idx
+      {paragraphs.length > 0 ? (
+        <EditableCmsText
+          target={{ kind: 'field', sectionKey: 'about', field: 'body' }}
+          label="About Us Story"
+          value={aboutSection.body}
+          rich
+          multiline
+          adminLink={{ section: 'about', focus: 'editorial' }}
+        >
+          <div className={`flow-root ${paragraphSpacingClassName}`}>
+            {paragraphs.map((paragraph, idx) => {
+              const showAnchoredPhotoHere =
+                Boolean(imageUrl) &&
+                (config.placement === 'left' || config.placement === 'right') &&
+                safeParagraphIndex === idx
 
-            return (
-              <div key={idx} className="flow-root">
-                {showAnchoredPhotoHere && renderEditorialPhoto('inline')}
-                <EditableCmsText
-                  target={{ kind: 'field', sectionKey: 'about', field: 'body' }}
-                  label="About Us Story"
-                  value={aboutSection.body}
-                  rich
-                  multiline
-                  adminLink={{ section: 'about', focus: 'editorial' }}
-                >
+              return (
+                <div key={idx} className="flow-root">
+                  {showAnchoredPhotoHere && renderEditorialPhoto('inline')}
                   {isHtml ? (
                     <CmsRichText
                       value={paragraph}
@@ -137,12 +139,25 @@ export function AboutEditorialContent({
                   ) : (
                     <p className={proseClassName}>{paragraph}</p>
                   )}
-                </EditableCmsText>
-              </div>
-            )
-          })}
-        </div>
-      )}
+                </div>
+              )
+            })}
+          </div>
+        </EditableCmsText>
+      ) : isEditMode && canEditCmsSection('about') ? (
+        <EditableCmsText
+          target={{ kind: 'field', sectionKey: 'about', field: 'body' }}
+          label="About Us Story"
+          value=""
+          rich
+          multiline
+          adminLink={{ section: 'about', focus: 'editorial' }}
+        >
+          <p className="text-sm italic text-stone-400">
+            Click to add your About Us story...
+          </p>
+        </EditableCmsText>
+      ) : null}
 
       {imageUrl &&
         config.placement === 'bottom' &&

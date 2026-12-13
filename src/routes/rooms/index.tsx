@@ -152,7 +152,7 @@ function PublicRoomsPage() {
           <EditableCmsText
             target={{ kind: 'field', sectionKey: 'rooms', field: 'title' }}
             label="Rooms Page Title"
-            value={roomsSection?.title || t.roomsPage.defaultTitle}
+            value={roomsSection?.title ?? ''}
             maxLength={160}
             adminLink={{ section: 'rooms', focus: 'header' }}
           >
@@ -165,7 +165,7 @@ function PublicRoomsPage() {
           <EditableCmsText
             target={{ kind: 'field', sectionKey: 'rooms', field: 'subtitle' }}
             label="Rooms Page Subtitle"
-            value={roomsSection?.subtitle || t.roomsPage.defaultSubtitle}
+            value={roomsSection?.subtitle ?? ''}
             multiline
             maxLength={320}
             adminLink={{ section: 'rooms', focus: 'header' }}

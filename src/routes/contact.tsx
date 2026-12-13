@@ -120,7 +120,7 @@ function ContactAndMapPage() {
           <EditableCmsText
             target={{ kind: 'field', sectionKey: 'contact', field: 'title' }}
             label="Contact Page Title"
-            value={contactSection?.title || t.contactPage.defaultTitle}
+            value={contactSection?.title ?? ''}
             maxLength={160}
             adminLink={{ section: 'contact', focus: 'header' }}
           >
@@ -133,7 +133,7 @@ function ContactAndMapPage() {
           <EditableCmsText
             target={{ kind: 'field', sectionKey: 'contact', field: 'subtitle' }}
             label="Contact Page Subtitle"
-            value={contactSection?.subtitle || t.contactPage.defaultSubtitle}
+            value={contactSection?.subtitle ?? ''}
             multiline
             maxLength={320}
             adminLink={{ section: 'contact', focus: 'header' }}
