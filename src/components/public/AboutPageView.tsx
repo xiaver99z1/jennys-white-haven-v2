@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen } from 'lucide-react'
 import { useI18n } from '#/lib/i18n'
 import { AboutEditorialContent } from '#/components/public/AboutEditorialContent'
 import { CmsUnavailableSection } from '#/components/public/CmsUnavailableSection'
+import { EditableCmsText } from '#/components/public/InlineCmsEditable'
 import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import type { CmsSectionData } from '#/types'
 
@@ -106,16 +107,42 @@ export function AboutPageView({ aboutSection }: AboutPageViewProps) {
             variant="pill"
             className="absolute top-4 right-6 lg:right-10 z-20"
           />
-          <p className="text-[11px] uppercase tracking-[0.28em] text-amber-900/80 font-semibold">
-            {eyebrowLabel}
-          </p>
-          <h1 className="font-serif text-3xl sm:text-5xl text-stone-900 leading-[1.12] tracking-tight">
-            {headingTitle}
-          </h1>
-          {aboutSection.subtitle && (
-            <p className="text-base sm:text-lg text-stone-600 leading-relaxed max-w-3xl">
-              {aboutSection.subtitle}
+          <EditableCmsText
+            target={{ kind: 'metadata', sectionKey: 'about', metaKey: 'eyebrow' }}
+            label="About Us Eyebrow"
+            value={meta.eyebrow || ''}
+            maxLength={80}
+            adminLink={{ section: 'about', focus: 'editorial' }}
+            className="inline-block"
+          >
+            <p className="text-[11px] uppercase tracking-[0.28em] text-amber-900/80 font-semibold">
+              {eyebrowLabel}
             </p>
+          </EditableCmsText>
+          <EditableCmsText
+            target={{ kind: 'field', sectionKey: 'about', field: 'title' }}
+            label="About Us Title"
+            value={aboutSection.title}
+            maxLength={160}
+            adminLink={{ section: 'about', focus: 'editorial' }}
+          >
+            <h1 className="font-serif text-3xl sm:text-5xl text-stone-900 leading-[1.12] tracking-tight">
+              {headingTitle}
+            </h1>
+          </EditableCmsText>
+          {aboutSection.subtitle && (
+            <EditableCmsText
+              target={{ kind: 'field', sectionKey: 'about', field: 'subtitle' }}
+              label="About Us Subtitle"
+              value={aboutSection.subtitle}
+              multiline
+              maxLength={320}
+              adminLink={{ section: 'about', focus: 'editorial' }}
+            >
+              <p className="text-base sm:text-lg text-stone-600 leading-relaxed max-w-3xl">
+                {aboutSection.subtitle}
+              </p>
+            </EditableCmsText>
           )}
         </div>
       </header>
@@ -134,11 +161,20 @@ export function AboutPageView({ aboutSection }: AboutPageViewProps) {
         />
 
         {meta.quote && (
-          <blockquote className="rounded-3xl border-l-2 border-amber-700/70 bg-[#F3EFE7] px-7 py-6 sm:px-9 sm:py-8">
-            <p className="font-serif italic text-xl sm:text-2xl text-stone-900 leading-relaxed">
-              &ldquo;{meta.quote}&rdquo;
-            </p>
-          </blockquote>
+          <EditableCmsText
+            target={{ kind: 'metadata', sectionKey: 'about', metaKey: 'quote' }}
+            label="About Us Quote"
+            value={meta.quote}
+            multiline
+            maxLength={360}
+            adminLink={{ section: 'about', focus: 'editorial' }}
+          >
+            <blockquote className="rounded-3xl border-l-2 border-amber-700/70 bg-[#F3EFE7] px-7 py-6 sm:px-9 sm:py-8">
+              <p className="font-serif italic text-xl sm:text-2xl text-stone-900 leading-relaxed">
+                &ldquo;{meta.quote}&rdquo;
+              </p>
+            </blockquote>
+          </EditableCmsText>
         )}
 
         {/* Hospitality Ethos & CTA Card */}

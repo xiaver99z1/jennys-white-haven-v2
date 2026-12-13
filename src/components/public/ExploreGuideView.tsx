@@ -15,6 +15,11 @@ import {
 import { getSpotImages, parseTouristSpots } from '#/lib/constants/cms'
 import { useI18n } from '#/lib/i18n'
 import { CmsUnavailableSection } from '#/components/public/CmsUnavailableSection'
+import {
+  CmsRichText,
+  EditableCmsImageButton,
+  EditableCmsText,
+} from '#/components/public/InlineCmsEditable'
 import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import type {
   CmsSectionData,
@@ -163,41 +168,112 @@ export function ExploreGuideView({ exploreSection }: ExploreGuideViewProps) {
         )}
 
         <div className="relative max-w-7xl mx-auto px-6 lg:px-10 py-12 sm:py-16 lg:py-20">
-          <PublicEditTrigger
-            target={{ kind: 'cms', section: 'explore', focus: 'header' }}
-            label="Edit Explore Camotes Header"
-            shortLabel="Edit Header"
-            variant="pill"
-            className="absolute top-4 right-6 lg:right-10 z-20"
-          />
+          <div className="absolute top-4 right-6 lg:right-10 z-20 flex items-center gap-2">
+            <EditableCmsImageButton
+              target={{ kind: 'image', sectionKey: 'explore', imageIndex: 0 }}
+              label="Replace Explore Camotes Banner Photo"
+              shortLabel="Replace Banner"
+              currentImageUrl={heroImage}
+              adminLink={{ section: 'explore', focus: 'images' }}
+            />
+            <PublicEditTrigger
+              target={{ kind: 'cms', section: 'explore', focus: 'header' }}
+              label="Open Explore Camotes in Admin"
+              shortLabel="Admin"
+              variant="pill"
+            />
+          </div>
           <div className="max-w-3xl space-y-4">
-            <p className="text-[11px] uppercase tracking-[0.28em] text-amber-900/80 font-semibold">
-              {meta.eyebrow || 'Island Guide · Camotes, Cebu'}
-            </p>
-            <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl text-stone-900 tracking-tight leading-[1.1]">
-              {exploreSection.title || 'Explore Camotes Island'}
-            </h1>
-            {exploreSection.subtitle && (
-              <p className="text-base sm:text-lg text-stone-700 leading-relaxed font-light">
-                {exploreSection.subtitle}
+            <EditableCmsText
+              target={{
+                kind: 'metadata',
+                sectionKey: 'explore',
+                metaKey: 'eyebrow',
+              }}
+              label="Explore Camotes Eyebrow"
+              value={meta.eyebrow || ''}
+              maxLength={80}
+              adminLink={{ section: 'explore', focus: 'details' }}
+              className="inline-block"
+            >
+              <p className="text-[11px] uppercase tracking-[0.28em] text-amber-900/80 font-semibold">
+                {meta.eyebrow || 'Island Guide · Camotes, Cebu'}
               </p>
+            </EditableCmsText>
+            <EditableCmsText
+              target={{ kind: 'field', sectionKey: 'explore', field: 'title' }}
+              label="Explore Camotes Heading"
+              value={exploreSection.title}
+              maxLength={160}
+              adminLink={{ section: 'explore', focus: 'header' }}
+            >
+              <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl text-stone-900 tracking-tight leading-[1.1]">
+                {exploreSection.title || 'Explore Camotes Island'}
+              </h1>
+            </EditableCmsText>
+            {exploreSection.subtitle && (
+              <EditableCmsText
+                target={{
+                  kind: 'field',
+                  sectionKey: 'explore',
+                  field: 'subtitle',
+                }}
+                label="Explore Camotes Subtitle"
+                value={exploreSection.subtitle}
+                multiline
+                maxLength={320}
+                adminLink={{ section: 'explore', focus: 'header' }}
+              >
+                <p className="text-base sm:text-lg text-stone-700 leading-relaxed font-light">
+                  {exploreSection.subtitle}
+                </p>
+              </EditableCmsText>
             )}
             {exploreSection.body && (
-              <p className="text-sm text-stone-600 leading-relaxed max-w-2xl">
-                {exploreSection.body}
-              </p>
+              <EditableCmsText
+                target={{
+                  kind: 'field',
+                  sectionKey: 'explore',
+                  field: 'body',
+                }}
+                label="Explore Camotes Description"
+                value={exploreSection.body}
+                rich
+                multiline
+                adminLink={{ section: 'explore', focus: 'header' }}
+              >
+                <CmsRichText
+                  value={exploreSection.body}
+                  as="p"
+                  className="text-sm text-stone-600 leading-relaxed max-w-2xl"
+                />
+              </EditableCmsText>
             )}
           </div>
 
           {meta.travelNote && (
             <div className="relative mt-6 sm:mt-8 max-w-3xl rounded-2xl bg-white/80 backdrop-blur-xs border border-stone-200/80 px-5 py-4 pr-14 flex items-start gap-3">
               <Compass className="w-5 h-5 text-amber-800 shrink-0 mt-0.5" />
-              <p className="text-xs sm:text-sm text-stone-700 leading-relaxed">
-                {meta.travelNote}
-              </p>
+              <EditableCmsText
+                target={{
+                  kind: 'metadata',
+                  sectionKey: 'explore',
+                  metaKey: 'travelNote',
+                }}
+                label="Island Travel Note"
+                value={meta.travelNote}
+                multiline
+                maxLength={500}
+                adminLink={{ section: 'explore', focus: 'details' }}
+                className="flex-1"
+              >
+                <p className="text-xs sm:text-sm text-stone-700 leading-relaxed">
+                  {meta.travelNote}
+                </p>
+              </EditableCmsText>
               <PublicEditTrigger
                 target={{ kind: 'cms', section: 'explore', focus: 'details' }}
-                label="Edit Travel Note"
+                label="Open Travel Note in Admin"
                 className="absolute top-3 right-3 z-20"
               />
             </div>
@@ -264,122 +340,226 @@ export function ExploreGuideView({ exploreSection }: ExploreGuideViewProps) {
                   key={spot.id}
                   className="group relative rounded-3xl overflow-hidden bg-white border border-stone-200/80 shadow-xs hover:shadow-md transition flex flex-col"
                 >
-                  <PublicEditTrigger
-                    target={{
-                      kind: 'cms',
-                      section: 'explore',
-                      itemId: spot.id,
-                    }}
-                    label={`Edit ${spot.name}`}
-                    className="absolute top-3.5 right-3.5 z-20"
-                  />
+                  <div className="absolute top-3.5 right-3.5 z-20 flex items-center gap-1.5">
+                    <EditableCmsImageButton
+                      target={{
+                        kind: 'spotCover',
+                        sectionKey: 'explore',
+                        spotId: spot.id,
+                      }}
+                      label={`Replace cover photo for ${spot.name}`}
+                      currentImageUrl={coverImage}
+                      adminLink={{ section: 'explore', item: spot.id }}
+                      variant="icon"
+                    />
+                    <PublicEditTrigger
+                      target={{
+                        kind: 'cms',
+                        section: 'explore',
+                        itemId: spot.id,
+                      }}
+                      label={`Open ${spot.name} in Admin`}
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={(e) => handleOpenSpot(spot, e.currentTarget)}
                     aria-label={`View gallery for ${spot.name}`}
-                    className="text-left flex-1 flex flex-col cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-800/50 rounded-3xl"
+                    className="relative aspect-[16/10] w-full bg-[#EDE7DC] overflow-hidden text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-800/50"
                   >
-                    <div className="relative aspect-[16/10] w-full bg-[#EDE7DC] overflow-hidden">
-                      {coverImage ? (
-                        <img
-                          src={coverImage}
-                          alt={spot.name}
-                          loading="lazy"
-                          decoding="async"
-                          sizes="(min-width: 768px) 50vw, 100vw"
-                          className="w-full h-full object-cover group-hover:scale-[1.03] transition duration-700"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center text-stone-400 gap-2 p-6 text-center">
-                          <Compass className="w-8 h-8 text-amber-800/40" />
-                          <span className="text-[11px] uppercase tracking-[0.22em] text-stone-500">
-                            {spot.category} · Camotes Island
-                          </span>
-                        </div>
-                      )}
-
-                      <span className="absolute top-4 left-4 px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-[0.18em] bg-[#FAF8F4]/92 text-stone-800 backdrop-blur-xs border border-stone-200/70">
-                        {spot.category}
-                      </span>
-
-                      {spotImages.length > 0 && (
-                        <span className="absolute bottom-4 right-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-[0.14em] bg-stone-900/75 text-[#FAF8F4] backdrop-blur-xs">
-                          <Images className="w-3 h-3" />
-                          {t.explore.photoCount(spotImages.length)}
+                    {coverImage ? (
+                      <img
+                        src={coverImage}
+                        alt={spot.name}
+                        loading="lazy"
+                        decoding="async"
+                        sizes="(min-width: 768px) 50vw, 100vw"
+                        className="w-full h-full object-cover group-hover:scale-[1.03] transition duration-700"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center text-stone-400 gap-2 p-6 text-center">
+                        <Compass className="w-8 h-8 text-amber-800/40" />
+                        <span className="text-[11px] uppercase tracking-[0.22em] text-stone-500">
+                          {spot.category} · Camotes Island
                         </span>
-                      )}
-                    </div>
+                      </div>
+                    )}
 
-                    <div className="p-6 sm:p-8 flex-1 flex flex-col gap-5 w-full">
-                      <div className="space-y-2">
+                    <span className="absolute top-4 left-4 px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-[0.18em] bg-[#FAF8F4]/92 text-stone-800 backdrop-blur-xs border border-stone-200/70">
+                      {spot.category}
+                    </span>
+
+                    {spotImages.length > 0 && (
+                      <span className="absolute bottom-4 right-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-[0.14em] bg-stone-900/75 text-[#FAF8F4] backdrop-blur-xs">
+                        <Images className="w-3 h-3" />
+                        {t.explore.photoCount(spotImages.length)}
+                      </span>
+                    )}
+                  </button>
+
+                  <div className="p-6 sm:p-8 flex-1 flex flex-col gap-5 w-full">
+                    <div className="space-y-2">
+                      <EditableCmsText
+                        target={{
+                          kind: 'spot',
+                          sectionKey: 'explore',
+                          spotId: spot.id,
+                          spotField: 'name',
+                        }}
+                        label={`${spot.name} · Name`}
+                        value={spot.name}
+                        maxLength={120}
+                        adminLink={{ section: 'explore', item: spot.id }}
+                      >
                         <h2 className="font-serif text-2xl text-stone-900 group-hover:text-amber-900 transition leading-snug">
                           {spot.name}
                         </h2>
-                        {spot.location && (
+                      </EditableCmsText>
+                      {spot.location && (
+                        <EditableCmsText
+                          target={{
+                            kind: 'spot',
+                            sectionKey: 'explore',
+                            spotId: spot.id,
+                            spotField: 'location',
+                          }}
+                          label={`${spot.name} · Location`}
+                          value={spot.location}
+                          maxLength={160}
+                          adminLink={{ section: 'explore', item: spot.id }}
+                        >
                           <p className="inline-flex items-center gap-1.5 text-xs text-stone-500">
                             <MapPin className="w-3.5 h-3.5 text-amber-800 shrink-0" />
                             <span>{spot.location}</span>
                           </p>
-                        )}
-                      </div>
+                        </EditableCmsText>
+                      )}
+                    </div>
 
-                      {spot.description && (
+                    {spot.description && (
+                      <EditableCmsText
+                        target={{
+                          kind: 'spot',
+                          sectionKey: 'explore',
+                          spotId: spot.id,
+                          spotField: 'description',
+                        }}
+                        label={`${spot.name} · Description`}
+                        value={spot.description}
+                        multiline
+                        maxLength={1000}
+                        adminLink={{ section: 'explore', item: spot.id }}
+                      >
                         <p className="text-sm text-stone-600 leading-relaxed">
                           {spot.description}
                         </p>
-                      )}
+                      </EditableCmsText>
+                    )}
 
-                      {/* Quick Visitor Info Grid */}
-                      {(spot.travelTime ||
-                        spot.bestTime ||
-                        spot.entranceFee) && (
-                        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-stone-100 text-xs">
-                          {spot.travelTime && (
-                            <div className="space-y-1">
-                              <dt className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.16em] text-stone-400 font-semibold">
-                                <Clock className="w-3 h-3 text-amber-800" />
-                                {t.explore.distance}
-                              </dt>
+                    {/* Quick Visitor Info Grid */}
+                    {(spot.travelTime ||
+                      spot.bestTime ||
+                      spot.entranceFee) && (
+                      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-stone-100 text-xs">
+                        {spot.travelTime && (
+                          <div className="space-y-1">
+                            <dt className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.16em] text-stone-400 font-semibold">
+                              <Clock className="w-3 h-3 text-amber-800" />
+                              {t.explore.distance}
+                            </dt>
+                            <EditableCmsText
+                              target={{
+                                kind: 'spot',
+                                sectionKey: 'explore',
+                                spotId: spot.id,
+                                spotField: 'travelTime',
+                              }}
+                              label={`${spot.name} · Distance`}
+                              value={spot.travelTime}
+                              maxLength={100}
+                              adminLink={{ section: 'explore', item: spot.id }}
+                            >
                               <dd className="text-stone-700 font-medium">
                                 {spot.travelTime}
                               </dd>
-                            </div>
-                          )}
-                          {spot.bestTime && (
-                            <div className="space-y-1">
-                              <dt className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.16em] text-stone-400 font-semibold">
-                                <Sun className="w-3 h-3 text-amber-800" />
-                                {t.explore.bestTime}
-                              </dt>
+                            </EditableCmsText>
+                          </div>
+                        )}
+                        {spot.bestTime && (
+                          <div className="space-y-1">
+                            <dt className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.16em] text-stone-400 font-semibold">
+                              <Sun className="w-3 h-3 text-amber-800" />
+                              {t.explore.bestTime}
+                            </dt>
+                            <EditableCmsText
+                              target={{
+                                kind: 'spot',
+                                sectionKey: 'explore',
+                                spotId: spot.id,
+                                spotField: 'bestTime',
+                              }}
+                              label={`${spot.name} · Best Time`}
+                              value={spot.bestTime}
+                              maxLength={100}
+                              adminLink={{ section: 'explore', item: spot.id }}
+                            >
                               <dd className="text-stone-700 font-medium">
                                 {spot.bestTime}
                               </dd>
-                            </div>
-                          )}
-                          {spot.entranceFee && (
-                            <div className="space-y-1">
-                              <dt className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.16em] text-stone-400 font-semibold">
-                                <Ticket className="w-3 h-3 text-amber-800" />
-                                {t.explore.feeAccess}
-                              </dt>
+                            </EditableCmsText>
+                          </div>
+                        )}
+                        {spot.entranceFee && (
+                          <div className="space-y-1">
+                            <dt className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.16em] text-stone-400 font-semibold">
+                              <Ticket className="w-3 h-3 text-amber-800" />
+                              {t.explore.feeAccess}
+                            </dt>
+                            <EditableCmsText
+                              target={{
+                                kind: 'spot',
+                                sectionKey: 'explore',
+                                spotId: spot.id,
+                                spotField: 'entranceFee',
+                              }}
+                              label={`${spot.name} · Fee / Access`}
+                              value={spot.entranceFee}
+                              maxLength={100}
+                              adminLink={{ section: 'explore', item: spot.id }}
+                            >
                               <dd className="text-stone-700 font-medium">
                                 {spot.entranceFee}
                               </dd>
-                            </div>
-                          )}
-                        </dl>
-                      )}
+                            </EditableCmsText>
+                          </div>
+                        )}
+                      </dl>
+                    )}
 
-                      {spot.tips && (
-                        <div className="mt-auto rounded-2xl bg-[#FAF8F4] border border-stone-200/70 px-4 py-3 text-xs text-stone-600 leading-relaxed">
+                    {spot.tips && (
+                      <EditableCmsText
+                        target={{
+                          kind: 'spot',
+                          sectionKey: 'explore',
+                          spotId: spot.id,
+                          spotField: 'tips',
+                        }}
+                        label={`${spot.name} · Guest Tip`}
+                        value={spot.tips}
+                        multiline
+                        maxLength={600}
+                        adminLink={{ section: 'explore', item: spot.id }}
+                        className="mt-auto"
+                      >
+                        <div className="rounded-2xl bg-[#FAF8F4] border border-stone-200/70 px-4 py-3 text-xs text-stone-600 leading-relaxed">
                           <span className="font-semibold text-amber-900 uppercase tracking-[0.14em] text-[10px] mr-2">
                             {t.explore.guestTip}
                           </span>
                           {spot.tips}
                         </div>
-                      )}
-                    </div>
-                  </button>
+                      </EditableCmsText>
+                    )}
+                  </div>
                 </article>
               )
             })}

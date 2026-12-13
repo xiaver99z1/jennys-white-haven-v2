@@ -1,8 +1,13 @@
+import { splitCmsEditorialBlocks } from '#/lib/cms-rich-text'
 import {
   ABOUT_FLOAT_WIDTH_CLASSES,
   parseAboutConfig,
-  splitAboutParagraphs,
 } from '#/lib/constants/cms'
+import {
+  CmsRichText,
+  EditableCmsImageButton,
+  EditableCmsText,
+} from '#/components/public/InlineCmsEditable'
 import type { CmsSectionData } from '#/types'
 
 interface AboutEditorialContentProps {
@@ -18,7 +23,7 @@ interface AboutEditorialContentProps {
 
 /**
  * Shared editorial prose + paragraph-anchored photo renderer used by both the landing page
- * preview band and the dedicated `/about` page.
+ * preview band and the dedicated `/about` page. Supports inline WYSIWYG editing and image replacement in Edit Mode.
  */
 export function AboutEditorialContent({
   aboutSection,
@@ -30,7 +35,9 @@ export function AboutEditorialContent({
   proseClassName = 'text-base text-stone-700 leading-[1.8] whitespace-pre-line',
   paragraphSpacingClassName = 'space-y-5',
 }: AboutEditorialContentProps) {
-  const paragraphs = splitAboutParagraphs(aboutSection.body)
+  const { isHtml, blocks: paragraphs } = splitCmsEditorialBlocks(
+    aboutSection.body,
+  )
   const config = parseAboutConfig(aboutSection.metadata.aboutConfigJson, {
     totalParagraphs: paragraphs.length,
   })
@@ -69,10 +76,18 @@ export function AboutEditorialContent({
         }
       >
         <div
-          className={`w-full overflow-hidden rounded-3xl bg-stone-200 shadow-lg ${
+          className={`relative w-full overflow-hidden rounded-3xl bg-stone-200 shadow-lg ${
             isBanner ? 'aspect-[16/9] sm:aspect-[21/9]' : 'aspect-[4/3]'
           }`}
         >
+          <EditableCmsImageButton
+            target={{ kind: 'image', sectionKey: 'about', imageIndex: 0 }}
+            label="Replace About Us Photo"
+            shortLabel="Replace Photo"
+            currentImageUrl={imageUrl}
+            adminLink={{ section: 'about', focus: 'editorial' }}
+            className="absolute top-3 right-3 z-20"
+          />
           <img
             src={imageUrl}
             alt={config.imageCaption || headingTitle}
@@ -106,7 +121,23 @@ export function AboutEditorialContent({
             return (
               <div key={idx} className="flow-root">
                 {showAnchoredPhotoHere && renderEditorialPhoto('inline')}
-                <p className={proseClassName}>{paragraph}</p>
+                <EditableCmsText
+                  target={{ kind: 'field', sectionKey: 'about', field: 'body' }}
+                  label="About Us Story"
+                  value={aboutSection.body}
+                  rich
+                  multiline
+                  adminLink={{ section: 'about', focus: 'editorial' }}
+                >
+                  {isHtml ? (
+                    <CmsRichText
+                      value={paragraph}
+                      className={proseClassName}
+                    />
+                  ) : (
+                    <p className={proseClassName}>{paragraph}</p>
+                  )}
+                </EditableCmsText>
               </div>
             )
           })}

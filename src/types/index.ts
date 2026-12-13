@@ -1074,3 +1074,59 @@ export type PublicEditTarget =
   | {
       kind: 'reviews'
     }
+
+export type CmsInlineTextFieldKey = 'title' | 'subtitle' | 'body' | 'ctaLabel'
+
+export type CmsInlineMetadataKey =
+  | 'eyebrow'
+  | 'quote'
+  | 'travelNote'
+  | 'address'
+  | 'phone'
+  | 'email'
+  | 'checkInTime'
+  | 'checkOutTime'
+  | 'paymentInfo'
+  | 'publicBrandLogo'
+  | 'adminIconLogo'
+  | 'adminAuthLogo'
+  | 'items'
+
+export interface CmsInlineSpotPatch {
+  name?: string
+  location?: string
+  description?: string
+  travelTime?: string
+  bestTime?: string
+  entranceFee?: string
+  tips?: string
+  coverImage?: string
+}
+
+export type CmsInlinePatchInput =
+  | {
+      kind: 'field'
+      sectionKey: CmsSectionKey
+      field: CmsInlineTextFieldKey
+      value: string
+      isRichText?: boolean
+    }
+  | {
+      kind: 'metadata'
+      sectionKey: CmsSectionKey
+      metaKey: CmsInlineMetadataKey
+      value: string
+      isRichText?: boolean
+    }
+  | {
+      kind: 'image'
+      sectionKey: CmsSectionKey
+      imageIndex: number
+      imageUrl: string
+    }
+  | {
+      kind: 'spot'
+      sectionKey: 'explore'
+      spotId: string
+      patch: CmsInlineSpotPatch
+    }

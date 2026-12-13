@@ -4,6 +4,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { Search, Users } from 'lucide-react'
 import { getPublicCmsSections } from '#/server/cms-actions'
 import { getPublicRooms } from '#/server/public-actions'
+import { EditableCmsText } from '#/components/public/InlineCmsEditable'
 import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { StayDateRangePicker } from '#/components/public/StayDateRangePicker'
@@ -124,28 +125,57 @@ function PublicRoomsPage() {
         {/* Heading */}
         <div className="max-w-2xl space-y-3">
           <div className="flex items-center gap-2.5">
-            <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-              {locale === 'en'
-                ? roomsSection?.metadata.eyebrow || t.roomsPage.eyebrow
-                : t.roomsPage.eyebrow}
-            </p>
+            <EditableCmsText
+              target={{
+                kind: 'metadata',
+                sectionKey: 'rooms',
+                metaKey: 'eyebrow',
+              }}
+              label="Rooms Page Eyebrow"
+              value={roomsSection?.metadata.eyebrow || ''}
+              maxLength={80}
+              adminLink={{ section: 'rooms', focus: 'details' }}
+            >
+              <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+                {locale === 'en'
+                  ? roomsSection?.metadata.eyebrow || t.roomsPage.eyebrow
+                  : t.roomsPage.eyebrow}
+              </p>
+            </EditableCmsText>
             <PublicEditTrigger
               target={{ kind: 'cms', section: 'rooms', focus: 'header' }}
-              label="Edit Rooms Page Header"
-              shortLabel="Edit Header"
+              label="Open Rooms Header in Admin"
+              shortLabel="Admin"
               variant="pill"
             />
           </div>
-          <h1 className="text-3xl sm:text-5xl font-serif text-stone-900">
-            {locale === 'en'
-              ? roomsSection?.title || t.roomsPage.defaultTitle
-              : t.roomsPage.defaultTitle}
-          </h1>
-          <p className="text-sm sm:text-base text-stone-600 leading-relaxed">
-            {locale === 'en'
-              ? roomsSection?.subtitle || t.roomsPage.defaultSubtitle
-              : t.roomsPage.defaultSubtitle}
-          </p>
+          <EditableCmsText
+            target={{ kind: 'field', sectionKey: 'rooms', field: 'title' }}
+            label="Rooms Page Title"
+            value={roomsSection?.title || t.roomsPage.defaultTitle}
+            maxLength={160}
+            adminLink={{ section: 'rooms', focus: 'header' }}
+          >
+            <h1 className="text-3xl sm:text-5xl font-serif text-stone-900">
+              {locale === 'en'
+                ? roomsSection?.title || t.roomsPage.defaultTitle
+                : t.roomsPage.defaultTitle}
+            </h1>
+          </EditableCmsText>
+          <EditableCmsText
+            target={{ kind: 'field', sectionKey: 'rooms', field: 'subtitle' }}
+            label="Rooms Page Subtitle"
+            value={roomsSection?.subtitle || t.roomsPage.defaultSubtitle}
+            multiline
+            maxLength={320}
+            adminLink={{ section: 'rooms', focus: 'header' }}
+          >
+            <p className="text-sm sm:text-base text-stone-600 leading-relaxed">
+              {locale === 'en'
+                ? roomsSection?.subtitle || t.roomsPage.defaultSubtitle
+                : t.roomsPage.defaultSubtitle}
+            </p>
+          </EditableCmsText>
         </div>
 
         {/* Filter Bar */}

@@ -22,6 +22,10 @@ import { getPublicReviews } from '#/server/review-actions'
 import { AboutEditorialContent } from '#/components/public/AboutEditorialContent'
 import { AmenitiesListModal } from '#/components/public/AmenitiesListModal'
 import { HeroCarouselSection } from '#/components/public/HeroCarouselSection'
+import {
+  EditableCmsImageButton,
+  EditableCmsText,
+} from '#/components/public/InlineCmsEditable'
 import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { SectionPhotoGalleryModal } from '#/components/public/SectionPhotoGalleryModal'
@@ -119,25 +123,58 @@ function LandingPage() {
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 sm:gap-6">
             <div className="space-y-2.5 max-w-2xl">
               <div className="flex items-center gap-2.5">
-                <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-                  {locale === 'en'
-                    ? about.metadata.eyebrow || t.about.eyebrow
-                    : t.about.eyebrow}
-                </p>
+                <EditableCmsText
+                  target={{
+                    kind: 'metadata',
+                    sectionKey: 'about',
+                    metaKey: 'eyebrow',
+                  }}
+                  label="About Us Eyebrow"
+                  value={about.metadata.eyebrow || ''}
+                  maxLength={80}
+                  adminLink={{ section: 'about', focus: 'editorial' }}
+                >
+                  <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+                    {locale === 'en'
+                      ? about.metadata.eyebrow || t.about.eyebrow
+                      : t.about.eyebrow}
+                  </p>
+                </EditableCmsText>
                 <PublicEditTrigger
                   target={{ kind: 'cms', section: 'about', focus: 'editorial' }}
-                  label="Edit About Us Section"
-                  shortLabel="Edit About"
+                  label="Open About Us in Admin CMS"
+                  shortLabel="Admin"
                   variant="pill"
                 />
               </div>
-              <h2 className="text-3xl sm:text-4xl font-serif text-stone-900 leading-tight">
-                {about.title || t.about.defaultTitle}
-              </h2>
+              <EditableCmsText
+                target={{ kind: 'field', sectionKey: 'about', field: 'title' }}
+                label="About Us Heading"
+                value={about.title}
+                maxLength={160}
+                adminLink={{ section: 'about', focus: 'editorial' }}
+              >
+                <h2 className="text-3xl sm:text-4xl font-serif text-stone-900 leading-tight">
+                  {about.title || t.about.defaultTitle}
+                </h2>
+              </EditableCmsText>
               {about.subtitle && (
-                <p className="text-sm sm:text-base text-stone-600 leading-relaxed">
-                  {about.subtitle}
-                </p>
+                <EditableCmsText
+                  target={{
+                    kind: 'field',
+                    sectionKey: 'about',
+                    field: 'subtitle',
+                  }}
+                  label="About Us Subtitle"
+                  value={about.subtitle}
+                  multiline
+                  maxLength={320}
+                  adminLink={{ section: 'about', focus: 'editorial' }}
+                >
+                  <p className="text-sm sm:text-base text-stone-600 leading-relaxed">
+                    {about.subtitle}
+                  </p>
+                </EditableCmsText>
               )}
             </div>
 
@@ -291,11 +328,23 @@ function LandingPage() {
             {story?.images[0] && (
               <div className="lg:col-span-6">
                 <div className="relative aspect-[4/5] w-full rounded-3xl overflow-hidden bg-stone-200 shadow-lg">
-                  <PublicEditTrigger
-                    target={{ kind: 'cms', section: 'story', focus: 'images' }}
-                    label="Edit Sanctuary Cover Photo"
-                    className="absolute top-4 right-4 z-20"
-                  />
+                  <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+                    <EditableCmsImageButton
+                      target={{
+                        kind: 'image',
+                        sectionKey: 'story',
+                        imageIndex: 0,
+                      }}
+                      label="Replace Sanctuary Cover Photo"
+                      shortLabel="Replace Photo"
+                      currentImageUrl={story.images[0]}
+                      adminLink={{ section: 'story', focus: 'images' }}
+                    />
+                    <PublicEditTrigger
+                      target={{ kind: 'cms', section: 'story', focus: 'images' }}
+                      label="Open Sanctuary Settings in Admin"
+                    />
+                  </div>
                   <img
                     src={story.images[0]}
                     alt={story.metadata.eyebrow || 'The Sanctuary'}
@@ -319,24 +368,57 @@ function LandingPage() {
               <div className="space-y-2.5 max-w-xl">
                 <div className="flex items-center gap-2">
                   {roomsSection.metadata.eyebrow && (
-                    <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-                      {roomsSection.metadata.eyebrow}
-                    </p>
+                    <EditableCmsText
+                      target={{
+                        kind: 'metadata',
+                        sectionKey: 'rooms',
+                        metaKey: 'eyebrow',
+                      }}
+                      label="Rooms Section Eyebrow"
+                      value={roomsSection.metadata.eyebrow}
+                      maxLength={80}
+                      adminLink={{ section: 'rooms', focus: 'details' }}
+                    >
+                      <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+                        {roomsSection.metadata.eyebrow}
+                      </p>
+                    </EditableCmsText>
                   )}
                   <PublicEditTrigger
                     target={{ kind: 'cms', section: 'rooms', focus: 'header' }}
-                    label="Edit Rooms Showcase Section"
-                    shortLabel="Edit Section"
+                    label="Open Rooms Showcase in Admin"
+                    shortLabel="Admin"
                     variant="pill"
                   />
                 </div>
-                <h2 className="text-3xl sm:text-4xl font-serif text-stone-900">
-                  {roomsSection.title}
-                </h2>
+                <EditableCmsText
+                  target={{ kind: 'field', sectionKey: 'rooms', field: 'title' }}
+                  label="Rooms Showcase Heading"
+                  value={roomsSection.title}
+                  maxLength={160}
+                  adminLink={{ section: 'rooms', focus: 'header' }}
+                >
+                  <h2 className="text-3xl sm:text-4xl font-serif text-stone-900">
+                    {roomsSection.title}
+                  </h2>
+                </EditableCmsText>
                 {roomsSection.subtitle && (
-                  <p className="text-sm sm:text-base text-stone-600 leading-relaxed">
-                    {roomsSection.subtitle}
-                  </p>
+                  <EditableCmsText
+                    target={{
+                      kind: 'field',
+                      sectionKey: 'rooms',
+                      field: 'subtitle',
+                    }}
+                    label="Rooms Showcase Subtitle"
+                    value={roomsSection.subtitle}
+                    multiline
+                    maxLength={320}
+                    adminLink={{ section: 'rooms', focus: 'header' }}
+                  >
+                    <p className="text-sm sm:text-base text-stone-600 leading-relaxed">
+                      {roomsSection.subtitle}
+                    </p>
+                  </EditableCmsText>
                 )}
               </div>
 
@@ -563,18 +645,58 @@ function LandingPage() {
               className="absolute top-4 right-4 z-20"
             />
             <div className="space-y-3 max-w-xl">
-              <p className="text-[11px] uppercase tracking-[0.26em] text-amber-200/90 flex items-center gap-2">
-                <MapPin className="w-3.5 h-3.5" />
-                {contact.metadata.address ||
-                  'Santiago Bay, Camotes Island, Cebu'}
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-serif">
-                {contact.title}
-              </h2>
-              {contact.metadata.paymentInfo && (
-                <p className="text-sm text-stone-300 leading-relaxed">
-                  {contact.metadata.paymentInfo}
+              <EditableCmsText
+                target={{
+                  kind: 'metadata',
+                  sectionKey: 'contact',
+                  metaKey: 'address',
+                }}
+                label="Resort Address"
+                value={
+                  contact.metadata.address ||
+                  'Santiago Bay, Camotes Island, Cebu'
+                }
+                maxLength={200}
+                adminLink={{ section: 'contact', focus: 'details' }}
+              >
+                <p className="text-[11px] uppercase tracking-[0.26em] text-amber-200/90 flex items-center gap-2">
+                  <MapPin className="w-3.5 h-3.5" />
+                  {contact.metadata.address ||
+                    'Santiago Bay, Camotes Island, Cebu'}
                 </p>
+              </EditableCmsText>
+              <EditableCmsText
+                target={{
+                  kind: 'field',
+                  sectionKey: 'contact',
+                  field: 'title',
+                }}
+                label="Contact Banner Heading"
+                value={contact.title}
+                maxLength={160}
+                adminLink={{ section: 'contact', focus: 'header' }}
+              >
+                <h2 className="text-2xl sm:text-3xl font-serif">
+                  {contact.title}
+                </h2>
+              </EditableCmsText>
+              {contact.metadata.paymentInfo && (
+                <EditableCmsText
+                  target={{
+                    kind: 'metadata',
+                    sectionKey: 'contact',
+                    metaKey: 'paymentInfo',
+                  }}
+                  label="Payment & Deposit Note"
+                  value={contact.metadata.paymentInfo}
+                  multiline
+                  maxLength={400}
+                  adminLink={{ section: 'contact', focus: 'details' }}
+                >
+                  <p className="text-sm text-stone-300 leading-relaxed">
+                    {contact.metadata.paymentInfo}
+                  </p>
+                </EditableCmsText>
               )}
             </div>
 
