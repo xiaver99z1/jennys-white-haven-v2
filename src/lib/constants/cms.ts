@@ -13,6 +13,7 @@ import type {
   TouristSpotCategory,
   TouristSpotItem,
 } from '#/types'
+import { splitCmsEditorialBlocks } from '#/lib/cms-rich-text'
 import {
   DEFAULT_LUXURY_HERO_HTML,
   buildDefaultHeroContentHtml,
@@ -677,11 +678,7 @@ export const DEFAULT_ABOUT_CONFIG: AboutLayoutConfig = {
 }
 
 export function splitAboutParagraphs(body: string): string[] {
-  return body
-    .replace(/\r\n/g, '\n')
-    .split(/\n{2,}/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean)
+  return splitCmsEditorialBlocks(body).blocks
 }
 
 export function serializeAboutConfig(config: AboutLayoutConfig): string {

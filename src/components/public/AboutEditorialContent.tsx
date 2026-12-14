@@ -1,8 +1,14 @@
+import { splitCmsEditorialBlocks } from '#/lib/cms-rich-text'
 import {
   ABOUT_FLOAT_WIDTH_CLASSES,
   parseAboutConfig,
-  splitAboutParagraphs,
 } from '#/lib/constants/cms'
+import { usePublicEditMode } from '#/lib/public-edit-mode'
+import {
+  CmsRichText,
+  EditableCmsImageButton,
+  EditableCmsText,
+} from '#/components/public/InlineCmsEditable'
 import type { CmsSectionData } from '#/types'
 
 interface AboutEditorialContentProps {
@@ -18,7 +24,7 @@ interface AboutEditorialContentProps {
 
 /**
  * Shared editorial prose + paragraph-anchored photo renderer used by both the landing page
- * preview band and the dedicated `/about` page.
+ * preview band and the dedicated `/about` page. Supports inline WYSIWYG editing and image replacement in Edit Mode.
  */
 export function AboutEditorialContent({
   aboutSection,
@@ -30,7 +36,10 @@ export function AboutEditorialContent({
   proseClassName = 'text-base text-stone-700 leading-[1.8] whitespace-pre-line',
   paragraphSpacingClassName = 'space-y-5',
 }: AboutEditorialContentProps) {
-  const paragraphs = splitAboutParagraphs(aboutSection.body)
+  const { isEditMode, canEditCmsSection } = usePublicEditMode()
+  const { isHtml, blocks: paragraphs } = splitCmsEditorialBlocks(
+    aboutSection.body,
+  )
   const config = parseAboutConfig(aboutSection.metadata.aboutConfigJson, {
     totalParagraphs: paragraphs.length,
   })
@@ -69,10 +78,18 @@ export function AboutEditorialContent({
         }
       >
         <div
-          className={`w-full overflow-hidden rounded-3xl bg-stone-200 shadow-lg ${
+          className={`relative w-full overflow-hidden rounded-3xl bg-stone-200 shadow-lg ${
             isBanner ? 'aspect-[16/9] sm:aspect-[21/9]' : 'aspect-[4/3]'
           }`}
         >
+          <EditableCmsImageButton
+            target={{ kind: 'image', sectionKey: 'about', imageIndex: 0 }}
+            label="Replace About Us Photo"
+            shortLabel="Replace Photo"
+            currentImageUrl={imageUrl}
+            adminLink={{ section: 'about', focus: 'editorial' }}
+            className="absolute top-3 right-3 z-20"
+          />
           <img
             src={imageUrl}
             alt={config.imageCaption || headingTitle}
@@ -95,23 +112,52 @@ export function AboutEditorialContent({
     <>
       {showBannerPhotoBeforeBody && renderEditorialPhoto('banner')}
 
-      {paragraphs.length > 0 && (
-        <div className={`flow-root ${paragraphSpacingClassName}`}>
-          {paragraphs.map((paragraph, idx) => {
-            const showAnchoredPhotoHere =
-              Boolean(imageUrl) &&
-              (config.placement === 'left' || config.placement === 'right') &&
-              safeParagraphIndex === idx
+      {paragraphs.length > 0 ? (
+        <EditableCmsText
+          target={{ kind: 'field', sectionKey: 'about', field: 'body' }}
+          label="About Us Story"
+          value={aboutSection.body}
+          rich
+          multiline
+          adminLink={{ section: 'about', focus: 'editorial' }}
+        >
+          <div className={`flow-root ${paragraphSpacingClassName}`}>
+            {paragraphs.map((paragraph, idx) => {
+              const showAnchoredPhotoHere =
+                Boolean(imageUrl) &&
+                (config.placement === 'left' || config.placement === 'right') &&
+                safeParagraphIndex === idx
 
-            return (
-              <div key={idx} className="flow-root">
-                {showAnchoredPhotoHere && renderEditorialPhoto('inline')}
-                <p className={proseClassName}>{paragraph}</p>
-              </div>
-            )
-          })}
-        </div>
-      )}
+              return (
+                <div key={idx} className="flow-root">
+                  {showAnchoredPhotoHere && renderEditorialPhoto('inline')}
+                  {isHtml ? (
+                    <CmsRichText
+                      value={paragraph}
+                      className={proseClassName}
+                    />
+                  ) : (
+                    <p className={proseClassName}>{paragraph}</p>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </EditableCmsText>
+      ) : isEditMode && canEditCmsSection('about') ? (
+        <EditableCmsText
+          target={{ kind: 'field', sectionKey: 'about', field: 'body' }}
+          label="About Us Story"
+          value=""
+          rich
+          multiline
+          adminLink={{ section: 'about', focus: 'editorial' }}
+        >
+          <p className="text-sm italic text-stone-400">
+            Click to add your About Us story...
+          </p>
+        </EditableCmsText>
+      ) : null}
 
       {imageUrl &&
         config.placement === 'bottom' &&

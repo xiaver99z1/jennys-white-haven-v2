@@ -28,6 +28,11 @@ import { CurrencySelector } from '#/components/public/CurrencySelector'
 import { LanguageSelector } from '#/components/public/LanguageSelector'
 import { PublicChatWidget } from '#/components/public/PublicChatWidget'
 import {
+  CmsRichText,
+  EditableCmsImageButton,
+  EditableCmsText,
+} from '#/components/public/InlineCmsEditable'
+import {
   PublicEditModeBanner,
   PublicEditModeToggle,
   PublicEditTrigger,
@@ -244,9 +249,16 @@ function PublicLayoutInner({
                 className="h-11 sm:h-12 md:h-14 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.02]"
               />
             </Link>
-            <PublicEditTrigger
-              target={{ kind: 'cms', section: 'branding', focus: 'logos' }}
-              label="Edit Brand Logo"
+            <EditableCmsImageButton
+              target={{
+                kind: 'logo',
+                sectionKey: 'branding',
+                metaKey: 'publicBrandLogo',
+              }}
+              label="Upload or Replace Public Brand Logo"
+              currentImageUrl={brandLogos.publicBrandLogo}
+              adminLink={{ section: 'branding', focus: 'logos' }}
+              variant="icon"
               className="-right-2 -top-0.5 absolute z-20 !w-7 !h-7"
             />
           </div>
@@ -570,16 +582,33 @@ function PublicLayoutInner({
                 decoding="async"
                 className="h-14 w-auto object-contain"
               />
-              <PublicEditTrigger
-                target={{ kind: 'cms', section: 'branding', focus: 'logos' }}
-                label="Edit Brand Logo"
-                shortLabel="Edit Logo"
-                variant="pill"
+              <EditableCmsImageButton
+                target={{
+                  kind: 'logo',
+                  sectionKey: 'branding',
+                  metaKey: 'publicBrandLogo',
+                }}
+                label="Upload or Replace Public Brand Logo"
+                shortLabel="Replace Logo"
+                currentImageUrl={brandLogos.publicBrandLogo}
+                adminLink={{ section: 'branding', focus: 'logos' }}
               />
             </div>
-            <p className="text-sm text-stone-600 leading-relaxed max-w-sm">
-              {contactSection?.body || t.footer.defaultTagline}
-            </p>
+            <EditableCmsText
+              target={{ kind: 'field', sectionKey: 'contact', field: 'body' }}
+              label="Footer Tagline"
+              value={contactSection?.body ?? ''}
+              rich
+              multiline
+              maxLength={500}
+              adminLink={{ section: 'contact', focus: 'header' }}
+            >
+              <CmsRichText
+                value={contactSection?.body || t.footer.defaultTagline}
+                as="p"
+                className="text-sm text-stone-600 leading-relaxed max-w-sm"
+              />
+            </EditableCmsText>
           </div>
 
           <div className="space-y-2.5 text-sm">
@@ -594,12 +623,55 @@ function PublicLayoutInner({
                 variant="pill"
               />
             </div>
-            <p className="text-stone-800">
-              {meta.address ||
-                'Santiago Bay, San Francisco, Camotes Island, Cebu'}
-            </p>
-            {meta.phone && <p className="text-stone-600">{meta.phone}</p>}
-            {meta.email && <p className="text-stone-600">{meta.email}</p>}
+            <EditableCmsText
+              target={{
+                kind: 'metadata',
+                sectionKey: 'contact',
+                metaKey: 'address',
+              }}
+              label="Footer Address"
+              value={
+                meta.address ||
+                'Santiago Bay, San Francisco, Camotes Island, Cebu'
+              }
+              maxLength={200}
+              adminLink={{ section: 'contact', focus: 'details' }}
+            >
+              <p className="text-stone-800">
+                {meta.address ||
+                  'Santiago Bay, San Francisco, Camotes Island, Cebu'}
+              </p>
+            </EditableCmsText>
+            {meta.phone && (
+              <EditableCmsText
+                target={{
+                  kind: 'metadata',
+                  sectionKey: 'contact',
+                  metaKey: 'phone',
+                }}
+                label="Footer Phone"
+                value={meta.phone}
+                maxLength={80}
+                adminLink={{ section: 'contact', focus: 'details' }}
+              >
+                <p className="text-stone-600">{meta.phone}</p>
+              </EditableCmsText>
+            )}
+            {meta.email && (
+              <EditableCmsText
+                target={{
+                  kind: 'metadata',
+                  sectionKey: 'contact',
+                  metaKey: 'email',
+                }}
+                label="Footer Email"
+                value={meta.email}
+                maxLength={120}
+                adminLink={{ section: 'contact', focus: 'details' }}
+              >
+                <p className="text-stone-600">{meta.email}</p>
+              </EditableCmsText>
+            )}
             {(meta.checkInTime || meta.checkOutTime) && (
               <p className="text-xs text-stone-500 pt-1">
                 {t.footer.checkIn} {meta.checkInTime || '2:00 PM'} ·{' '}

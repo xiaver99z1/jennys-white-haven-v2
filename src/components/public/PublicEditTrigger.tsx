@@ -229,8 +229,8 @@ export function PublicEditModeBanner() {
             Edit Mode
           </span>
           <p className="text-amber-900/90 truncate sm:whitespace-normal">
-            Tap any pencil icon on the page to jump straight to its Admin
-            editor.
+            Click highlighted text to edit directly, camera icons to replace
+            photos, or pencil icons for full Admin settings.
           </p>
         </div>
 

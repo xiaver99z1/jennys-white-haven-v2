@@ -4,6 +4,11 @@ import { ArrowRight, Images } from 'lucide-react'
 import { getSectionPhotoItems } from '#/lib/constants/cms'
 import { useI18n } from '#/lib/i18n'
 import { CmsUnavailableSection } from '#/components/public/CmsUnavailableSection'
+import {
+  CmsRichText,
+  EditableCmsImageButton,
+  EditableCmsText,
+} from '#/components/public/InlineCmsEditable'
 import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import { SectionPhotoGalleryModal } from '#/components/public/SectionPhotoGalleryModal'
 import type { CmsSectionData } from '#/types'
@@ -53,26 +58,68 @@ export function GalleryPageView({ gallerySection }: GalleryPageViewProps) {
       {/* Editorial Header */}
       <header className="space-y-3 max-w-2xl">
         <div className="flex items-center gap-2.5">
-          <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
-            {eyebrow}
-          </p>
+          <EditableCmsText
+            target={{
+              kind: 'metadata',
+              sectionKey: 'gallery',
+              metaKey: 'eyebrow',
+            }}
+            label="Photo Gallery Eyebrow"
+            value={gallerySection.metadata.eyebrow || ''}
+            maxLength={80}
+            adminLink={{ section: 'gallery', focus: 'details' }}
+          >
+            <p className="text-[11px] uppercase tracking-[0.26em] text-amber-800 font-semibold">
+              {eyebrow}
+            </p>
+          </EditableCmsText>
           <PublicEditTrigger
             target={{ kind: 'cms', section: 'gallery', focus: 'header' }}
-            label="Edit Photo Gallery Header"
-            shortLabel="Edit Header"
+            label="Open Photo Gallery in Admin"
+            shortLabel="Admin"
             variant="pill"
           />
         </div>
-        <h1 className="text-3xl sm:text-5xl font-serif text-stone-900 leading-tight">
-          {title}
-        </h1>
+        <EditableCmsText
+          target={{ kind: 'field', sectionKey: 'gallery', field: 'title' }}
+          label="Photo Gallery Heading"
+          value={gallerySection.title}
+          maxLength={160}
+          adminLink={{ section: 'gallery', focus: 'header' }}
+        >
+          <h1 className="text-3xl sm:text-5xl font-serif text-stone-900 leading-tight">
+            {title}
+          </h1>
+        </EditableCmsText>
         {subtitle && (
-          <p className="text-base text-stone-600 leading-relaxed">{subtitle}</p>
+          <EditableCmsText
+            target={{ kind: 'field', sectionKey: 'gallery', field: 'subtitle' }}
+            label="Photo Gallery Subtitle"
+            value={gallerySection.subtitle}
+            multiline
+            maxLength={320}
+            adminLink={{ section: 'gallery', focus: 'header' }}
+          >
+            <p className="text-base text-stone-600 leading-relaxed">
+              {subtitle}
+            </p>
+          </EditableCmsText>
         )}
         {gallerySection.body && (
-          <p className="text-sm text-stone-600 leading-relaxed">
-            {gallerySection.body}
-          </p>
+          <EditableCmsText
+            target={{ kind: 'field', sectionKey: 'gallery', field: 'body' }}
+            label="Photo Gallery Description"
+            value={gallerySection.body}
+            rich
+            multiline
+            adminLink={{ section: 'gallery', focus: 'header' }}
+          >
+            <CmsRichText
+              value={gallerySection.body}
+              as="p"
+              className="text-sm text-stone-600 leading-relaxed"
+            />
+          </EditableCmsText>
         )}
       </header>
 
@@ -115,16 +162,32 @@ export function GalleryPageView({ gallerySection }: GalleryPageViewProps) {
                 const isAboveFold = idx < 3
                 return (
                   <div key={`${photo.url}-${idx}`} className="relative">
-                    <PublicEditTrigger
-                      target={{
-                        kind: 'cms',
-                        section: 'gallery',
-                        focus: 'images',
-                        imageIndex: idx,
-                      }}
-                      label={`Edit Gallery Photo ${idx + 1}`}
-                      className="absolute top-3 right-3 z-20"
-                    />
+                    <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+                      <EditableCmsImageButton
+                        target={{
+                          kind: 'image',
+                          sectionKey: 'gallery',
+                          imageIndex: idx,
+                        }}
+                        label={`Replace Gallery Photo ${idx + 1}`}
+                        currentImageUrl={photo.url}
+                        adminLink={{
+                          section: 'gallery',
+                          focus: 'images',
+                          image: idx,
+                        }}
+                        variant="icon"
+                      />
+                      <PublicEditTrigger
+                        target={{
+                          kind: 'cms',
+                          section: 'gallery',
+                          focus: 'images',
+                          imageIndex: idx,
+                        }}
+                        label={`Open Gallery Photo ${idx + 1} in Admin`}
+                      />
+                    </div>
                     <button
                       type="button"
                       onClick={() =>

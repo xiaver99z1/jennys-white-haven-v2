@@ -9,6 +9,7 @@ import {
   Phone,
   Ship,
 } from 'lucide-react'
+import { EditableCmsText } from '#/components/public/InlineCmsEditable'
 import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { FacebookIcon } from '#/components/common/SocialIcons'
@@ -116,16 +117,33 @@ function ContactAndMapPage() {
               variant="pill"
             />
           </div>
-          <h1 className="text-3xl sm:text-5xl font-serif text-stone-900 leading-tight">
-            {locale === 'en'
-              ? contactSection?.title || t.contactPage.defaultTitle
-              : t.contactPage.defaultTitle}
-          </h1>
-          <p className="text-base sm:text-lg text-stone-600 leading-relaxed">
-            {locale === 'en'
-              ? contactSection?.subtitle || t.contactPage.defaultSubtitle
-              : t.contactPage.defaultSubtitle}
-          </p>
+          <EditableCmsText
+            target={{ kind: 'field', sectionKey: 'contact', field: 'title' }}
+            label="Contact Page Title"
+            value={contactSection?.title ?? ''}
+            maxLength={160}
+            adminLink={{ section: 'contact', focus: 'header' }}
+          >
+            <h1 className="text-3xl sm:text-5xl font-serif text-stone-900 leading-tight">
+              {locale === 'en'
+                ? contactSection?.title || t.contactPage.defaultTitle
+                : t.contactPage.defaultTitle}
+            </h1>
+          </EditableCmsText>
+          <EditableCmsText
+            target={{ kind: 'field', sectionKey: 'contact', field: 'subtitle' }}
+            label="Contact Page Subtitle"
+            value={contactSection?.subtitle ?? ''}
+            multiline
+            maxLength={320}
+            adminLink={{ section: 'contact', focus: 'header' }}
+          >
+            <p className="text-base sm:text-lg text-stone-600 leading-relaxed">
+              {locale === 'en'
+                ? contactSection?.subtitle || t.contactPage.defaultSubtitle
+                : t.contactPage.defaultSubtitle}
+            </p>
+          </EditableCmsText>
         </div>
       </section>
 
@@ -147,7 +165,19 @@ function ContactAndMapPage() {
             <p className="text-[11px] uppercase tracking-[0.22em] text-stone-500 font-semibold">
               {t.contactPage.address}
             </p>
-            <p className="text-sm text-stone-800 leading-relaxed">{address}</p>
+            <EditableCmsText
+              target={{
+                kind: 'metadata',
+                sectionKey: 'contact',
+                metaKey: 'address',
+              }}
+              label="Resort Address"
+              value={address}
+              maxLength={200}
+              adminLink={{ section: 'contact', focus: 'details' }}
+            >
+              <p className="text-sm text-stone-800 leading-relaxed">{address}</p>
+            </EditableCmsText>
             <a
               href="#map"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900 hover:underline pt-1"
@@ -163,12 +193,24 @@ function ContactAndMapPage() {
             <p className="text-[11px] uppercase tracking-[0.22em] text-stone-500 font-semibold">
               {t.contactPage.phoneMobile}
             </p>
-            <a
-              href={`tel:${phone.replace(/[^\d+]/g, '')}`}
-              className="block text-sm font-medium text-stone-900 hover:text-amber-900 transition"
+            <EditableCmsText
+              target={{
+                kind: 'metadata',
+                sectionKey: 'contact',
+                metaKey: 'phone',
+              }}
+              label="Contact Phone"
+              value={phone}
+              maxLength={80}
+              adminLink={{ section: 'contact', focus: 'details' }}
             >
-              {phone}
-            </a>
+              <a
+                href={`tel:${phone.replace(/[^\d+]/g, '')}`}
+                className="block text-sm font-medium text-stone-900 hover:text-amber-900 transition"
+              >
+                {phone}
+              </a>
+            </EditableCmsText>
             <p className="text-xs text-stone-500">
               {t.contactPage.frontDeskNote}
             </p>
@@ -181,12 +223,24 @@ function ContactAndMapPage() {
             <p className="text-[11px] uppercase tracking-[0.22em] text-stone-500 font-semibold">
               {t.contactPage.email}
             </p>
-            <a
-              href={`mailto:${email}`}
-              className="block text-sm font-medium text-stone-900 hover:text-amber-900 transition break-all"
+            <EditableCmsText
+              target={{
+                kind: 'metadata',
+                sectionKey: 'contact',
+                metaKey: 'email',
+              }}
+              label="Contact Email"
+              value={email}
+              maxLength={120}
+              adminLink={{ section: 'contact', focus: 'details' }}
             >
-              {email}
-            </a>
+              <a
+                href={`mailto:${email}`}
+                className="block text-sm font-medium text-stone-900 hover:text-amber-900 transition break-all"
+              >
+                {email}
+              </a>
+            </EditableCmsText>
             <p className="text-xs text-stone-500">
               {t.contactPage.emailNote}
             </p>
@@ -200,14 +254,38 @@ function ContactAndMapPage() {
               {t.contactPage.stayHours}
             </p>
             <div className="text-sm text-stone-800 space-y-1">
-              <p>
-                <span className="text-stone-500">{t.footer.checkIn}:</span>{' '}
-                {checkInTime}
-              </p>
-              <p>
-                <span className="text-stone-500">{t.footer.checkOut}:</span>{' '}
-                {checkOutTime}
-              </p>
+              <EditableCmsText
+                target={{
+                  kind: 'metadata',
+                  sectionKey: 'contact',
+                  metaKey: 'checkInTime',
+                }}
+                label="Check-in Time"
+                value={checkInTime}
+                maxLength={40}
+                adminLink={{ section: 'contact', focus: 'details' }}
+              >
+                <p>
+                  <span className="text-stone-500">{t.footer.checkIn}:</span>{' '}
+                  {checkInTime}
+                </p>
+              </EditableCmsText>
+              <EditableCmsText
+                target={{
+                  kind: 'metadata',
+                  sectionKey: 'contact',
+                  metaKey: 'checkOutTime',
+                }}
+                label="Check-out Time"
+                value={checkOutTime}
+                maxLength={40}
+                adminLink={{ section: 'contact', focus: 'details' }}
+              >
+                <p>
+                  <span className="text-stone-500">{t.footer.checkOut}:</span>{' '}
+                  {checkOutTime}
+                </p>
+              </EditableCmsText>
             </div>
           </div>
         </div>

@@ -34,8 +34,18 @@ import {
   purgeReplacedR2Objects,
 } from '#/server/upload'
 import { normalizeMediaMimeType } from '#/lib/constants/media'
+import {
+  MAX_CMS_PLAIN_BODY_LENGTH,
+  MAX_CMS_PLAIN_FIELD_LENGTH,
+  MAX_CMS_PLAIN_META_LENGTH,
+  MAX_CMS_RICH_BODY_HTML_LENGTH,
+  MAX_CMS_RICH_META_HTML_LENGTH,
+  sanitizeCmsRichHtml,
+  stripHtmlToPlainText,
+} from '#/lib/cms-rich-text'
 import type {
   BrandLogosConfig,
+  CmsInlinePatchInput,
   CmsSectionData,
   CmsSectionKey,
   RoomAmenityCopyOption,
@@ -717,3 +727,267 @@ export const getCmsRoomAmenityOptionsHandler = createServerOnlyFn(
 export const getCmsRoomAmenityOptions = createServerFn({
   method: 'GET',
 }).handler(getCmsRoomAmenityOptionsHandler)
+
+const INLINE_ALLOWED_FIELDS = new Set<string>([
+  'title',
+  'subtitle',
+  'body',
+  'ctaLabel',
+])
+
+const INLINE_ALLOWED_META_KEYS = new Set<string>([
+  'eyebrow',
+  'quote',
+  'travelNote',
+  'address',
+  'phone',
+  'email',
+  'checkInTime',
+  'checkOutTime',
+  'paymentInfo',
+  'publicBrandLogo',
+  'adminIconLogo',
+  'adminAuthLogo',
+  'items',
+])
+
+const INLINE_LOGO_META_KEYS = new Set<string>([
+  'publicBrandLogo',
+  'adminIconLogo',
+  'adminAuthLogo',
+])
+
+function isSafeCmsImageUrl(raw: string): boolean {
+  const trimmed = raw.trim()
+  if (!trimmed || isBase64DataUrl(trimmed)) return false
+  if (trimmed.startsWith('/api/media/view?key=')) return true
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+  } catch {
+    return isR2ManagedObjectKey(trimmed)
+  }
+}
+
+export function validatePatchCmsInlineField(data: CmsInlinePatchInput) {
+  return data
+}
+
+/**
+ * Surgical inline edit endpoint used by the public site's Edit Mode WYSIWYG & Image poppers.
+ * Preserves all untouched fields and metadata while enforcing full CMS section RBAC.
+ */
+export const patchCmsInlineFieldHandler = createServerOnlyFn(
+  async ({
+    data,
+  }: {
+    data: CmsInlinePatchInput
+  }): Promise<{ success: true; section: CmsSectionData }> => {
+    const admin = await requirePermission('manage:cms')
+    if (!VALID_KEYS.has(data.sectionKey)) {
+      throw new Error('Invalid CMS section key.')
+    }
+
+    const rbac = admin.role ? await resolveRoleRbac(admin.role) : null
+    if (
+      rbac &&
+      (!canViewResource(rbac, 'page.settings') ||
+        !canViewResource(rbac, `section.settings.${data.sectionKey}`))
+    ) {
+      throw new Error(
+        `Unauthorized: Access denied for Settings section "${data.sectionKey}".`,
+      )
+    }
+
+    const existingRow = await prisma.siteSection.findUnique({
+      where: { key: data.sectionKey },
+      include: { updatedBy: { select: { name: true } } },
+    })
+
+    const currentSection = mergeWithDefaults(existingRow ? [existingRow] : []).find(
+      (s) => s.key === data.sectionKey,
+    )!
+
+    let nextTitle = currentSection.title
+    let nextSubtitle = currentSection.subtitle
+    let nextBody = currentSection.body
+    let nextCtaLabel = currentSection.ctaLabel
+    const nextCtaHref = currentSection.ctaHref
+    let nextImages = [...currentSection.images]
+    const nextMetadata: Record<string, string> = { ...currentSection.metadata }
+
+    if (data.sectionKey === 'hero' && data.kind !== 'metadata') {
+      throw new Error(
+        'Hero carousel slides must be edited from the Hero Visual Editor in Admin Settings.',
+      )
+    }
+
+    if (data.kind === 'field') {
+      if (!INLINE_ALLOWED_FIELDS.has(data.field)) {
+        throw new Error('Invalid CMS text field.')
+      }
+      const isRich = Boolean(data.isRichText) && data.field === 'body'
+      const cleaned = isRich
+        ? sanitizeCmsRichHtml(data.value)
+        : stripHtmlToPlainText(data.value, data.field === 'body')
+      const maxLimit = isRich
+        ? MAX_CMS_RICH_BODY_HTML_LENGTH
+        : data.field === 'body'
+          ? MAX_CMS_PLAIN_BODY_LENGTH
+          : MAX_CMS_PLAIN_FIELD_LENGTH
+      if (cleaned.length > maxLimit) {
+        throw new Error(
+          `Content exceeds the maximum allowed length of ${maxLimit.toLocaleString()} characters.`,
+        )
+      }
+      if (data.field === 'title') {
+        if (!cleaned) {
+          throw new Error('Title cannot be empty.')
+        }
+        nextTitle = cleaned
+      } else if (data.field === 'subtitle') {
+        nextSubtitle = cleaned
+      } else if (data.field === 'body') {
+        nextBody = cleaned
+      } else {
+        nextCtaLabel = cleaned
+      }
+    } else if (data.kind === 'metadata') {
+      if (!INLINE_ALLOWED_META_KEYS.has(data.metaKey)) {
+        throw new Error('Invalid CMS metadata key.')
+      }
+      if (INLINE_LOGO_META_KEYS.has(data.metaKey)) {
+        const trimmedUrl = data.value.trim()
+        if (trimmedUrl && !isSafeCmsImageUrl(trimmedUrl)) {
+          throw new Error('Please provide a valid logo image URL.')
+        }
+        nextMetadata[data.metaKey] = trimmedUrl
+      } else {
+        const cleaned = data.isRichText
+          ? sanitizeCmsRichHtml(data.value)
+          : stripHtmlToPlainText(data.value, false)
+        const maxLimit = data.isRichText
+          ? MAX_CMS_RICH_META_HTML_LENGTH
+          : MAX_CMS_PLAIN_META_LENGTH
+        if (cleaned.length > maxLimit) {
+          throw new Error(
+            `Field exceeds the maximum allowed length of ${maxLimit.toLocaleString()} characters.`,
+          )
+        }
+        nextMetadata[data.metaKey] = cleaned
+      }
+    } else if (data.kind === 'image') {
+      const trimmedUrl = data.imageUrl.trim()
+      if (!isSafeCmsImageUrl(trimmedUrl)) {
+        throw new Error('Please upload or enter a valid image URL.')
+      }
+      const idx =
+        Number.isInteger(data.imageIndex) && data.imageIndex >= 0
+          ? data.imageIndex
+          : 0
+      if (data.sectionKey === 'gallery') {
+        const copy = [...nextImages]
+        if (idx < copy.length) {
+          copy[idx] = trimmedUrl
+        } else {
+          copy.push(trimmedUrl)
+        }
+        nextImages = copy
+      } else {
+        nextImages = [trimmedUrl]
+      }
+    } else {
+      const spots = parseTouristSpots(nextMetadata.spotsJson, {
+        preserveDrafts: true,
+      })
+      const spotIndex = spots.findIndex((s) => s.id === data.spotId)
+      if (spotIndex === -1) {
+        throw new Error('Tourist spot not found.')
+      }
+      const existingSpot = spots[spotIndex]
+      const updatedSpot = { ...existingSpot }
+
+      if (typeof data.patch.name === 'string') {
+        const cleanName = stripHtmlToPlainText(data.patch.name, false).slice(
+          0,
+          120,
+        )
+        if (!cleanName) throw new Error('Destination name cannot be empty.')
+        updatedSpot.name = cleanName
+      }
+      if (typeof data.patch.location === 'string') {
+        updatedSpot.location = stripHtmlToPlainText(
+          data.patch.location,
+          false,
+        ).slice(0, 160)
+      }
+      if (typeof data.patch.description === 'string') {
+        updatedSpot.description = stripHtmlToPlainText(
+          data.patch.description,
+          true,
+        ).slice(0, 1_000)
+      }
+      if (typeof data.patch.travelTime === 'string') {
+        updatedSpot.travelTime = stripHtmlToPlainText(
+          data.patch.travelTime,
+          false,
+        ).slice(0, 100)
+      }
+      if (typeof data.patch.bestTime === 'string') {
+        updatedSpot.bestTime = stripHtmlToPlainText(
+          data.patch.bestTime,
+          false,
+        ).slice(0, 100)
+      }
+      if (typeof data.patch.entranceFee === 'string') {
+        updatedSpot.entranceFee = stripHtmlToPlainText(
+          data.patch.entranceFee,
+          false,
+        ).slice(0, 100)
+      }
+      if (typeof data.patch.tips === 'string') {
+        updatedSpot.tips = stripHtmlToPlainText(data.patch.tips, true).slice(
+          0,
+          600,
+        )
+      }
+      if (typeof data.patch.coverImage === 'string') {
+        const trimmedCover = data.patch.coverImage.trim()
+        if (!isSafeCmsImageUrl(trimmedCover)) {
+          throw new Error('Please upload or enter a valid destination photo.')
+        }
+        const currentImgs = getSpotImages(existingSpot)
+        const nextSpotImgs =
+          currentImgs.length > 0
+            ? [trimmedCover, ...currentImgs.slice(1)]
+            : [trimmedCover]
+        updatedSpot.image = trimmedCover
+        updatedSpot.images = Array.from(new Set(nextSpotImgs))
+      }
+
+      const nextSpots = spots.map((s, idx) =>
+        idx === spotIndex ? updatedSpot : s,
+      )
+      nextMetadata.spotsJson = serializeTouristSpots(nextSpots)
+    }
+
+    return upsertCmsSectionHandler({
+      data: {
+        key: data.sectionKey,
+        title: nextTitle,
+        subtitle: nextSubtitle,
+        body: nextBody,
+        ctaLabel: nextCtaLabel,
+        ctaHref: nextCtaHref,
+        images: nextImages,
+        metadata: nextMetadata,
+        isPublished: currentSection.isPublished,
+      },
+    })
+  },
+)
+
+export const patchCmsInlineField = createServerFn({ method: 'POST' })
+  .validator(validatePatchCmsInlineField)
+  .handler(patchCmsInlineFieldHandler)
