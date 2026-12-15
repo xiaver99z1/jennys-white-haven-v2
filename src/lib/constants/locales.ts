@@ -491,6 +491,18 @@ export interface TranslationDictionary {
     changesLabel: (count: number) => string
     backToHome: string
   }
+  faq: {
+    eyebrow: string
+    title: string
+    subtitle: string
+    stillHaveQuestions: string
+    contactTeamCta: string
+    items: (checkInTime: string, checkOutTime: string) => ReadonlyArray<{
+      id: string
+      question: string
+      answer: string
+    }>
+  }
   validation: FieldValidationMessages & {
     followUpContactRequired: string
     firstNameLabel: string
@@ -1142,6 +1154,54 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       changesLabel: (count) => `${count} ${count === 1 ? 'update' : 'updates'}`,
       backToHome: 'Back to Sanctuary',
     },
+    faq: {
+      eyebrow: 'Frequently Asked Questions',
+      title: 'Planning Your Santiago Bay, Camotes Stay',
+      subtitle:
+        'Quick answers on ferries from Cebu Airport, room & whole-house bookings, check-in hours, and nearby Camotes Island attractions.',
+      stillHaveQuestions: 'Have another question before booking?',
+      contactTeamCta: 'Message Our Front Desk',
+      items: (checkInTime, checkOutTime) => [
+        {
+          id: 'location',
+          question: "Where is Jenny's White Haven located on Camotes Island?",
+          answer:
+            "Jenny's White Haven is a quiet rooms-only boutique staycation in Santiago Bay, San Francisco, Camotes Island, Cebu—just minutes from Santiago White Beach and about 15–20 minutes by multicab or motorbike from Consuelo Port.",
+        },
+        {
+          id: 'ferry',
+          question:
+            'How do I get to Santiago Bay, Camotes Island from Mactan-Cebu Airport (CEB)?',
+          answer:
+            'From Mactan-Cebu International Airport, the most reliable year-round route is to travel to Danao City Port (45–90 mins) and take a Jomalia Shipping RoRo ferry to Consuelo Port (2–2.5 hrs). For a shorter land transfer, you can also take a fastcraft from Mactan Marina Wharf (15–20 mins from CEB) to Consuelo Port (1.5–1.75 hrs), then ride 15–20 mins to Santiago Bay.',
+        },
+        {
+          id: 'rooms-and-whole-house',
+          question:
+            'Can I book individual private rooms or the entire house for a group?',
+          answer:
+            'Yes. You can reserve individual air-conditioned rooms for couples and small families, or book our Whole House option for reunions and barkada getaways. Real-time room availability and transparent PHP rates are shown directly on our Rooms page.',
+        },
+        {
+          id: 'checkin-checkout',
+          question: 'What are the standard check-in and check-out times?',
+          answer: `Standard check-in starts at ${checkInTime} and check-out is by ${checkOutTime}. If your Camotes ferry arrives early or departs later in the afternoon, let us know via live chat or your booking notes so we can assist with luggage storage whenever available.`,
+        },
+        {
+          id: 'payment-confirmation',
+          question: 'How do I confirm my reservation and submit payment?',
+          answer:
+            'Select your dates and room online to submit a reservation request and receive a booking reference (e.g., JWH-YYYYMMDD-XXXX). You can then upload your GCash or bank transfer receipt directly on the Booking Status page for fast staff verification and email confirmation.',
+        },
+        {
+          id: 'nearby-attractions',
+          question:
+            'What Camotes Island tourist spots are close to Santiago Bay?',
+          answer:
+            'Popular attractions within easy reach include Santiago White Beach, Mangodlong Rock, Lake Danao Park, Paraiso & Timubo Caves, Tulang Diot Island, and Buho Rock Resort. Explore our interactive Camotes Island map for travel times and local tips.',
+        },
+      ],
+    },
   },
 
   ko: {
@@ -1775,6 +1835,52 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       jumpToVersion: '버전 바로가기',
       changesLabel: (count) => `${count}건의 업데이트`,
       backToHome: '홈으로 돌아가기',
+    },
+    faq: {
+      eyebrow: '자주 묻는 질문 (FAQ)',
+      title: '카모테스 산티아고 베이 숙박 안내',
+      subtitle:
+        '세부 공항에서 페리 이용 방법, 객실 및 독채 예약, 체크인 시간, 카모테스 주요 관광지 정보를 한눈에 확인하세요.',
+      stillHaveQuestions: '예약 전 추가로 궁금한 점이 있으신가요?',
+      contactTeamCta: '프런트 데스크에 문의하기',
+      items: (checkInTime, checkOutTime) => [
+        {
+          id: 'location',
+          question: "Jenny's White Haven은 카모테스 섬 어디에 위치해 있나요?",
+          answer:
+            '세부 카모테스 섬 산프란시스코 산티아고 베이(Santiago Bay)에 위치한 조용한 프라이빗 스테이케이션입니다. 산티아고 화이트 비치와 매우 가까우며, 콘수엘로 항구(Consuelo Port)에서 차량이나 오토바이로 약 15~20분 거리입니다.',
+        },
+        {
+          id: 'ferry',
+          question:
+            '막탄-세부 국제공항(CEB)에서 카모테스 산티아고 베이까지 어떻게 가나요?',
+          answer:
+            '가장 안정적인 연중 노선은 세부 공항에서 다나오 항구(Danao Port, 45~90분)로 이동한 뒤 Jomalia RoRo 페리(2~2.5시간)를 타고 콘수엘로 항구로 입도하는 경로입니다. 공항에서 가까운 막탄 마리나 선착장(15~20분)에서 쾌속선(1.5~1.75시간)을 이용하실 수도 있습니다.',
+        },
+        {
+          id: 'rooms-and-whole-house',
+          question: '개별 객실 예약과 단체 독채(Whole House) 예약 모두 가능한가요?',
+          answer:
+            '네, 커플·가족 여행객을 위한 개별 에어컨 객실은 물론, 단체 여행을 위한 독채(Whole House) 옵션까지 온라인 객실 페이지에서 실시간 예약 가능 날짜와 요금을 바로 확인하고 예약하실 수 있습니다.',
+        },
+        {
+          id: 'checkin-checkout',
+          question: '체크인 및 체크아웃 시간은 어떻게 되나요?',
+          answer: `기본 체크인은 ${checkInTime}, 체크아웃은 ${checkOutTime}입니다. 페리 일정상 일찍 도착하시거나 늦게 출발하시는 경우 예약 메모나 실시간 채팅으로 미리 알려주시면 가능한 범위 내에서 짐 보관 등을 도와드립니다.`,
+        },
+        {
+          id: 'payment-confirmation',
+          question: '예약 확정 및 결제는 어떻게 진행되나요?',
+          answer:
+            '온라인으로 날짜와 객실을 선택해 예약 요청을 접수하면 예약 번호(JWH-YYYYMMDD-XXXX)가 발급됩니다. 예약 조회 페이지에서 계좌이체 또는 GCash 입금 영수증을 업로드하시면 직원 확인 후 확정 이메일을 발송해 드립니다.',
+        },
+        {
+          id: 'nearby-attractions',
+          question: '산티아고 베이 근처에 어떤 카모테스 관광 명소가 있나요?',
+          answer:
+            '산티아고 화이트 비치, 망고들롱 록, 다나오 호수 공원(Lake Danao), 파라이소·티무보 동굴, 툴랑 디옷 섬, 부호 록 리조트 등 카모테스 대표 명소들을 편리하게 둘러보실 수 있습니다.',
+        },
+      ],
     },
   },
 
@@ -2412,6 +2518,52 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       jumpToVersion: 'バージョン一覧',
       changesLabel: (count) => `${count}件の更新`,
       backToHome: 'トップページへ戻る',
+    },
+    faq: {
+      eyebrow: 'よくあるご質問（FAQ）',
+      title: 'カモテス島・サンティアゴベイご滞在ガイド',
+      subtitle:
+        'セブ空港からのフェリーアクセス、客室・一棟貸し予約、チェックイン時間、周辺の観光スポットについてまとめました。',
+      stillHaveQuestions: 'ご予約前に気になる点がございますか？',
+      contactTeamCta: 'フロントへお問い合わせ',
+      items: (checkInTime, checkOutTime) => [
+        {
+          id: 'location',
+          question: "Jenny's White Haven はカモテス島のどこにありますか？",
+          answer:
+            'セブ・カモテス島サンフランシスコのサンティアゴベイ（Santiago Bay）に位置する静かなブティック・ステイケーションです。サンティアゴ・ホワイトビーチ至近で、コンスエロ港（Consuelo Port）から車で約15〜20分です。',
+        },
+        {
+          id: 'ferry',
+          question:
+            'マクタン・セブ国際空港（CEB）からサンティアゴベイへの行き方は？',
+          answer:
+            '通年で最も安定したルートは、空港からダナオ港（45〜90分）へ移動し、Jomalia RoRoフェリーでコンスエロ港（2〜2.5時間）へ渡る方法です。空港至近のマクタン・マリーナ埠頭（15〜20分）発の高速船（1.5〜1.75時間）もご利用いただけます。',
+        },
+        {
+          id: 'rooms-and-whole-house',
+          question: '個室の予約と、グループ向けの一棟貸し予約はどちらも可能ですか？',
+          answer:
+            'はい。カップルやご家族向けの個室はもちろん、グループ旅行に最適な一棟貸し（Whole House）もご用意しています。客室一覧ページでリアルタイムの空室状況と料金をご確認いただけます。',
+        },
+        {
+          id: 'checkin-checkout',
+          question: 'チェックイン・チェックアウト時間を教えてください。',
+          answer: `通常のチェックインは ${checkInTime}、チェックアウトは ${checkOutTime} です。フェリーの都合で早着・遅発となる場合は、チャットや予約メモにてお気軽にご相談ください。`,
+        },
+        {
+          id: 'payment-confirmation',
+          question: '予約の確定とお支払い方法について教えてください。',
+          answer:
+            'オンラインで日程と客室を選んで予約リクエストを送信すると予約番号（JWH-YYYYMMDD-XXXX）が発行されます。予約確認ページから銀行振込またはGCashの決済証明をアップロードいただくと、確認後に確定メールをお送りします。',
+        },
+        {
+          id: 'nearby-attractions',
+          question: 'サンティアゴベイ周辺にはどのような観光スポットがありますか？',
+          answer:
+            'サンティアゴ・ホワイトビーチ、マンゴドロン・ロック、ダナオ湖パーク、パライソ洞窟・ティムボ洞窟、トゥラン・ディオット島、ブホ・ロックなど、カモテス島の人気名所へ簡単にアクセスできます。',
+        },
+      ],
     },
   },
 }
