@@ -18,6 +18,7 @@ import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReviewsRouteImport } from './routes/reviews'
+import { Route as UpdatesRouteImport } from './routes/updates'
 import { Route as VerifyActivationRouteImport } from './routes/verify-activation'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminBookingsRouteImport } from './routes/admin/bookings'
@@ -88,6 +89,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const ReviewsRoute = ReviewsRouteImport.update({
   id: '/reviews',
   path: '/reviews',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UpdatesRoute = UpdatesRouteImport.update({
+  id: '/updates',
+  path: '/updates',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyActivationRoute = VerifyActivationRouteImport.update({
@@ -231,6 +237,7 @@ export interface FileRoutesByFullPath {
   '/gallery': typeof GalleryRoute
   '/reset-password': typeof ResetPasswordRoute
   '/reviews': typeof ReviewsRoute
+  '/updates': typeof UpdatesRoute
   '/verify-activation': typeof VerifyActivationRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/chat': typeof AdminChatRoute
@@ -267,6 +274,7 @@ export interface FileRoutesByTo {
   '/gallery': typeof GalleryRoute
   '/reset-password': typeof ResetPasswordRoute
   '/reviews': typeof ReviewsRoute
+  '/updates': typeof UpdatesRoute
   '/verify-activation': typeof VerifyActivationRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/chat': typeof AdminChatRoute
@@ -305,6 +313,7 @@ export interface FileRoutesById {
   '/gallery': typeof GalleryRoute
   '/reset-password': typeof ResetPasswordRoute
   '/reviews': typeof ReviewsRoute
+  '/updates': typeof UpdatesRoute
   '/verify-activation': typeof VerifyActivationRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/chat': typeof AdminChatRoute
@@ -344,6 +353,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/reset-password'
     | '/reviews'
+    | '/updates'
     | '/verify-activation'
     | '/admin/bookings'
     | '/admin/chat'
@@ -380,6 +390,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/reset-password'
     | '/reviews'
+    | '/updates'
     | '/verify-activation'
     | '/admin/bookings'
     | '/admin/chat'
@@ -417,6 +428,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/reset-password'
     | '/reviews'
+    | '/updates'
     | '/verify-activation'
     | '/admin/bookings'
     | '/admin/chat'
@@ -455,6 +467,7 @@ export interface RootRouteChildren {
   GalleryRoute: typeof GalleryRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReviewsRoute: typeof ReviewsRoute
+  UpdatesRoute: typeof UpdatesRoute
   VerifyActivationRoute: typeof VerifyActivationRoute
   ReviewInviteTokenRoute: typeof ReviewInviteTokenRoute
   RoomsIdRoute: typeof RoomsIdRoute
@@ -526,6 +539,13 @@ declare module '@tanstack/react-router' {
       path: '/reviews'
       fullPath: '/reviews'
       preLoaderRoute: typeof ReviewsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/updates': {
+      id: '/updates'
+      path: '/updates'
+      fullPath: '/updates'
+      preLoaderRoute: typeof UpdatesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify-activation': {
@@ -773,6 +793,7 @@ const rootRouteChildren: RootRouteChildren = {
   GalleryRoute: GalleryRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ReviewsRoute: ReviewsRoute,
+  UpdatesRoute: UpdatesRoute,
   VerifyActivationRoute: VerifyActivationRoute,
   ReviewInviteTokenRoute: ReviewInviteTokenRoute,
   RoomsIdRoute: RoomsIdRoute,

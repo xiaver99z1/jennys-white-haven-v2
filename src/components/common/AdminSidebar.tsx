@@ -4,12 +4,17 @@ import {
   BarChart3,
   ChevronDown,
   ChevronRight,
+  History,
   MessageSquare,
   Settings,
   ShieldCheck,
   Star,
   Tag,
 } from 'lucide-react'
+import {
+  APP_AUTHOR,
+  CURRENT_APP_VERSION,
+} from '#/lib/constants/releases'
 import {
   REPORT_SECTION_ROUTES,
   canViewResource,
@@ -327,8 +332,20 @@ export function AdminSidebar({
             )}
           </nav>
 
-          {/* Sign Out Button */}
-          <div className="p-4 border-t border-stone-800 shrink-0">
+          {/* Version Changelog & Sign Out */}
+          <div className="p-4 border-t border-stone-800 shrink-0 space-y-2.5">
+            <Link
+              to="/updates"
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-stone-800/60 hover:bg-stone-800 text-xs text-stone-300 hover:text-white transition"
+            >
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <History className="size-4 text-amber-400 shrink-0" />
+                <span className="truncate">What&apos;s New</span>
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-stone-900 border border-stone-700 font-mono text-[10px] text-amber-300 shrink-0">
+                v{CURRENT_APP_VERSION}
+              </span>
+            </Link>
             <button
               onClick={handleLogout}
               className="w-full flex items-center gap-3 text-sm text-stone-100 hover:text-white transition px-3 py-2 rounded-md hover:bg-stone-800 cursor-pointer"
@@ -348,6 +365,12 @@ export function AdminSidebar({
               </svg>
               <span>Log out</span>
             </button>
+            <p className="px-3 pt-1 text-[10px] text-stone-400 leading-relaxed">
+              Built by{' '}
+              <span className="text-stone-300 font-medium">
+                {APP_AUTHOR.name}
+              </span>
+            </p>
           </div>
         </div>
       </aside>

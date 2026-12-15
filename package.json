@@ -1,5 +1,7 @@
 {
   "name": "jennys-white-haven-v2",
+  "version": "1.9.0",
+  "author": "John April Serafico",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.11.2",

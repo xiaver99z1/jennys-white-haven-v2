@@ -35,6 +35,7 @@
   - `locales.ts` — supported guest locales (`en`, `ko`, `ja`) and typed `TRANSLATIONS` dictionary
   - `media.ts` — allowed public image, hero video, and booking receipt MIME sets, `MAX_RECEIPT_FILE_BYTES`, `MAX_HERO_VIDEO_BYTES`, hero video duration bounds, and `normalizeMediaMimeType()`
   - `phone-countries.ts` — country calling codes, trunk-zero rules, and national phone length bounds
+  - `releases.ts` — official author attribution (`APP_AUTHOR`), versioned release changelog (`APP_RELEASES`, `CURRENT_APP_VERSION`), and `filterReleases()`
   - `rooms.ts` — room/booking/amenity/blocked-date presets (`normalizeAmenitiesList`, `groupAmenitiesByCategory`), extra-guest fee helpers, and `buildOccupiedBookedRanges`
   - `seo.ts` — canonical domain URLs and Open Graph / Twitter metadata builder (`buildPublicSeoHead`)
 - **Shared Hooks & Pricing Engine:** Reuse `useDialogA11y` (`#/lib/use-dialog-a11y`) for accessible modal focus-trapping, Escape handling, focus restoration, and body scroll lock; `useUndoHistory` (`#/lib/use-undo-history`) for bounded undo/redo; and `#/lib/pricing` (`toIsoDayString`, `expandIsoDateRange`, `prepareDiscountsForRoom`, `resolveDayPricing`, `MAX_ROOM_RATE_RANGE_DAYS`, `UNAVAILABLE_ROOM_DAY_STATUSES`) for rate/discount resolution and daily override validation.

@@ -83,6 +83,8 @@ export interface TranslationDictionary {
     contactUs: string
     followUsOnFacebook: string
     cookiePreferences: string
+    websiteUpdates: string
+    developedBy: string
     staffPortal: string
   }
   common: {
@@ -455,6 +457,40 @@ export interface TranslationDictionary {
       targeting: { title: string; description: string }
     }
   }
+  updates: {
+    eyebrow: string
+    title: string
+    subtitle: string
+    currentVersionLabel: string
+    releasesCountLabel: string
+    changesCountLabel: string
+    latestBadge: string
+    developedByHeading: string
+    techStackLabel: string
+    searchPlaceholder: string
+    clearSearch: string
+    filterCategoryLabel: string
+    filterScopeLabel: string
+    allFilter: string
+    categories: {
+      added: string
+      improved: string
+      fixed: string
+      security: string
+    }
+    scopes: {
+      guest: string
+      admin: string
+      platform: string
+    }
+    clearFilters: string
+    showingSummary: (releases: number, changes: number) => string
+    noMatchesTitle: string
+    noMatchesSubtitle: string
+    jumpToVersion: string
+    changesLabel: (count: number) => string
+    backToHome: string
+  }
   validation: FieldValidationMessages & {
     followUpContactRequired: string
     firstNameLabel: string
@@ -514,6 +550,8 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       contactUs: 'Contact Us',
       followUsOnFacebook: 'Follow us on Facebook',
       cookiePreferences: 'Cookie Preferences',
+      websiteUpdates: "What's New & Changelog",
+      developedBy: 'Developed by',
       staffPortal: 'Staff Portal',
     },
     common: {
@@ -1067,6 +1105,43 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       headlineLabel: 'Headline',
       reviewCommentLabel: 'Your review',
     },
+    updates: {
+      eyebrow: 'Release Notes · Development Log',
+      title: "What's New on Jenny's White Haven",
+      subtitle:
+        'A transparent version-by-version record of features, design refinements, and platform improvements shipped since v1.0.0.',
+      currentVersionLabel: 'Current Version',
+      releasesCountLabel: 'Releases Shipped',
+      changesCountLabel: 'Logged Changes',
+      latestBadge: 'Latest',
+      developedByHeading: 'Designed & Developed by',
+      techStackLabel: 'Built with',
+      searchPlaceholder: 'Search releases, features, or version (e.g. 1.8, map, chat)...',
+      clearSearch: 'Clear search',
+      filterCategoryLabel: 'Change Type',
+      filterScopeLabel: 'Area',
+      allFilter: 'All',
+      categories: {
+        added: 'Added',
+        improved: 'Improved',
+        fixed: 'Fixed',
+        security: 'Security',
+      },
+      scopes: {
+        guest: 'Guest Site',
+        admin: 'Admin & CMS',
+        platform: 'Core Platform',
+      },
+      clearFilters: 'Reset filters',
+      showingSummary: (releases, changes) =>
+        `Showing ${changes} ${changes === 1 ? 'update' : 'updates'} across ${releases} ${releases === 1 ? 'release' : 'releases'}`,
+      noMatchesTitle: 'No matching updates found',
+      noMatchesSubtitle:
+        'Try clearing your search term or switching category and area filters.',
+      jumpToVersion: 'Versions',
+      changesLabel: (count) => `${count} ${count === 1 ? 'update' : 'updates'}`,
+      backToHome: 'Back to Sanctuary',
+    },
   },
 
   ko: {
@@ -1113,6 +1188,8 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       contactUs: '문의하기',
       followUsOnFacebook: 'Facebook 페이지 방문',
       cookiePreferences: '쿠키 설정',
+      websiteUpdates: '웹사이트 업데이트 내역',
+      developedBy: '개발자',
       staffPortal: '직원 전용 포털',
     },
     common: {
@@ -1663,6 +1740,42 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       headlineLabel: '한 줄 제목',
       reviewCommentLabel: '상세 후기',
     },
+    updates: {
+      eyebrow: '릴리스 노트 · 개발 변경 로그',
+      title: "Jenny's White Haven 업데이트 소식",
+      subtitle:
+        'v1.0.0 초기 출시부터 최신 버전까지 웹사이트에 반영된 새로운 기능과 개선 사항을 버전별로 확인하실 수 있습니다.',
+      currentVersionLabel: '현재 버전',
+      releasesCountLabel: '출시 버전',
+      changesCountLabel: '기록된 변경 사항',
+      latestBadge: '최신',
+      developedByHeading: '설계 및 개발',
+      techStackLabel: '기술 스택',
+      searchPlaceholder: '버전 또는 기능 검색 (예: 1.8, map, chat)...',
+      clearSearch: '검색어 지우기',
+      filterCategoryLabel: '변경 유형',
+      filterScopeLabel: '영역',
+      allFilter: '전체',
+      categories: {
+        added: '신규 기능',
+        improved: '개선',
+        fixed: '오류 수정',
+        security: '보안',
+      },
+      scopes: {
+        guest: '게스트 사이트',
+        admin: '관리자 · CMS',
+        platform: '핵심 플랫폼',
+      },
+      clearFilters: '필터 초기화',
+      showingSummary: (releases, changes) =>
+        `${releases}개 버전에서 ${changes}건의 업데이트 표시 중`,
+      noMatchesTitle: '일치하는 업데이트 내역이 없습니다',
+      noMatchesSubtitle: '검색어를 지우거나 필터를 초기화해 다시 확인해 주세요.',
+      jumpToVersion: '버전 바로가기',
+      changesLabel: (count) => `${count}건의 업데이트`,
+      backToHome: '홈으로 돌아가기',
+    },
   },
 
   ja: {
@@ -1709,6 +1822,8 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       contactUs: 'お問い合わせ',
       followUsOnFacebook: 'Facebook ページを見る',
       cookiePreferences: 'Cookie設定',
+      websiteUpdates: 'サイト更新履歴',
+      developedBy: '開発者',
       staffPortal: 'スタッフポータル',
     },
     common: {
@@ -2260,6 +2375,43 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       fromLabel: 'お住まいの地域',
       headlineLabel: 'タイトル',
       reviewCommentLabel: '口コミ本文',
+    },
+    updates: {
+      eyebrow: 'リリースノート・開発変更履歴',
+      title: "Jenny's White Haven アップデート履歴",
+      subtitle:
+        'v1.0.0 の初期リリースから最新バージョンまで、ウェブサイトの新機能・改善・セキュリティ強化をバージョンごとに記録しています。',
+      currentVersionLabel: '現在のバージョン',
+      releasesCountLabel: 'リリース数',
+      changesCountLabel: '更新項目数',
+      latestBadge: '最新',
+      developedByHeading: '設計・開発',
+      techStackLabel: '使用技術',
+      searchPlaceholder: 'バージョンや機能を検索（例: 1.8, map, chat）...',
+      clearSearch: '検索をクリア',
+      filterCategoryLabel: '変更タイプ',
+      filterScopeLabel: '対象エリア',
+      allFilter: 'すべて',
+      categories: {
+        added: '新機能',
+        improved: '改善',
+        fixed: '修正',
+        security: 'セキュリティ',
+      },
+      scopes: {
+        guest: 'ゲストサイト',
+        admin: '管理画面・CMS',
+        platform: '基盤プラットフォーム',
+      },
+      clearFilters: 'フィルターをリセット',
+      showingSummary: (releases, changes) =>
+        `${releases}件のリリースから${changes}件の更新を表示中`,
+      noMatchesTitle: '該当する更新履歴が見つかりません',
+      noMatchesSubtitle:
+        '検索キーワードを変更するか、フィルターをリセットしてお試しください。',
+      jumpToVersion: 'バージョン一覧',
+      changesLabel: (count) => `${count}件の更新`,
+      backToHome: 'トップページへ戻る',
     },
   },
 }
