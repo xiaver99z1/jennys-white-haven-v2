@@ -15,6 +15,10 @@ import {
   resolveBrandLogos,
   resolveSafeFacebookUrl,
 } from '#/lib/constants/cms'
+import {
+  APP_AUTHOR,
+  CURRENT_APP_VERSION,
+} from '#/lib/constants/releases'
 import { CurrencyContext, CurrencyProvider } from '#/lib/currency'
 import { I18nContext, I18nProvider, useI18n } from '#/lib/i18n'
 import {
@@ -744,6 +748,15 @@ function PublicLayoutInner({
                 {t.footer.cookiePreferences}
               </button>
               <Link
+                to="/updates"
+                className="inline-flex items-center gap-2 hover:text-stone-950 transition"
+              >
+                <span>{t.footer.websiteUpdates}</span>
+                <span className="px-2 py-0.5 rounded-full bg-white/80 border border-stone-300/70 font-mono text-[10px] text-stone-600">
+                  v{CURRENT_APP_VERSION}
+                </span>
+              </Link>
+              <Link
                 to="/admin/login"
                 className="text-xs text-stone-500 hover:text-stone-800 transition pt-2"
               >
@@ -753,9 +766,30 @@ function PublicLayoutInner({
           </div>
         </div>
 
-        <div className="border-t border-stone-200/70 py-5 px-6 lg:px-10 text-center text-xs text-stone-500">
-          © {new Date().getFullYear()} Jenny&apos;s White Haven · Camotes
-          Island, Cebu
+        <div className="border-t border-stone-200/70 py-5 px-6 lg:px-10">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stone-500 text-center sm:text-left">
+            <p>
+              © {new Date().getFullYear()} Jenny&apos;s White Haven · Camotes
+              Island, Cebu
+            </p>
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-2.5 gap-y-1">
+              <span>
+                {t.footer.developedBy}{' '}
+                <strong className="font-medium text-stone-700">
+                  {APP_AUTHOR.name}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-stone-300">
+                ·
+              </span>
+              <Link
+                to="/updates"
+                className="font-mono text-[11px] text-stone-600 hover:text-amber-900 underline underline-offset-2 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-700/40 rounded"
+              >
+                v{CURRENT_APP_VERSION}
+              </Link>
+            </div>
+          </div>
         </div>
       </footer>
 

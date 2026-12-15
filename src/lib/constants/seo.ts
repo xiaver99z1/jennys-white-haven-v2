@@ -1,4 +1,5 @@
 import { parseHeroConfig } from '#/lib/constants/cms'
+import { APP_AUTHOR } from '#/lib/constants/releases'
 import type { CmsSectionData, CmsSectionKey } from '#/types'
 
 export const PUBLIC_SITE_ORIGIN = 'https://www.jennyswhitehaven.com'
@@ -96,6 +97,8 @@ export function buildPublicSeoHead(options: PublicSeoHeadOptions = {}) {
   > = [
     { title },
     { name: 'description', content: description },
+    { name: 'author', content: APP_AUTHOR.name },
+    { name: 'creator', content: APP_AUTHOR.name },
     ...(options.noIndex
       ? [{ name: 'robots', content: 'noindex, nofollow' }]
       : []),

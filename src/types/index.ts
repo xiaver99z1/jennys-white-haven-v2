@@ -1130,3 +1130,30 @@ export type CmsInlinePatchInput =
       spotId: string
       patch: CmsInlineSpotPatch
     }
+
+export type ReleaseChangeCategory = 'added' | 'improved' | 'fixed' | 'security'
+
+export type ReleaseScope = 'guest' | 'admin' | 'platform'
+
+export interface ReleaseChangeItem {
+  category: ReleaseChangeCategory
+  scope: ReleaseScope
+  title: string
+  detail: string
+}
+
+export interface AppReleaseEntry {
+  version: string
+  date: string
+  title: string
+  summary: string
+  isLatest?: boolean
+  changes: readonly ReleaseChangeItem[]
+}
+
+export interface AppAuthorInfo {
+  name: string
+  role: string
+  location: string
+  stack: readonly string[]
+}
