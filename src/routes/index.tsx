@@ -29,6 +29,7 @@ import {
 import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { SectionPhotoGalleryModal } from '#/components/public/SectionPhotoGalleryModal'
+import { TravelGuideSection } from '#/components/public/TravelGuideSection'
 import { useCurrency } from '#/lib/currency'
 import { useI18n } from '#/lib/i18n'
 
@@ -632,6 +633,9 @@ function LandingPage() {
           </div>
         )}
       </section>
+
+      {/* Travel Tips & How to Get Here from Cebu Airport */}
+      <TravelGuideSection showExploreLink={Boolean(byKey.get('explore'))} />
 
       {/* Contact / Reservation Reminder Band */}
       {contact && (
