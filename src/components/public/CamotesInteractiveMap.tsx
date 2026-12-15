@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ArrowDown, Clock, Home, MapPin, Navigation } from 'lucide-react'
+import { useI18n } from '#/lib/i18n'
 import type { TouristSpotItem } from '#/types'
 
 interface MapHotspotDefinition {
@@ -181,10 +182,15 @@ export function CamotesInteractiveMap({
   resortAddress = 'Santiago Bay, San Francisco, Camotes Island',
   onSelectSpot,
 }: CamotesInteractiveMapProps) {
+  const { t } = useI18n()
   const [hoveredHotspotKey, setHoveredHotspotKey] = useState<string | null>(
     null,
   )
+  const [focusedHotspotKey, setFocusedHotspotKey] = useState<string | null>(
+    null,
+  )
   const [hoveredSpotId, setHoveredSpotId] = useState<string | null>(null)
+  const [focusedSpotId, setFocusedSpotId] = useState<string | null>(null)
   const [resortTooltipOpen, setResortTooltipOpen] = useState(false)
 
   const resolvedHotspots = useMemo(
@@ -221,11 +227,10 @@ export function CamotesInteractiveMap({
         <div className="px-5 sm:px-7 py-4 border-b border-stone-100 bg-[#FAF8F4]/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="space-y-0.5">
             <p className="text-[10px] uppercase tracking-[0.24em] text-amber-800 font-semibold">
-              Interactive Island Map
+              {t.explore.interactiveMapEyebrow}
             </p>
             <p className="text-xs sm:text-sm text-stone-600">
-              Hover or tap any highlighted destination on the map to jump
-              straight to its guide below.
+              {t.explore.interactiveMapHint}
             </p>
           </div>
 
@@ -236,7 +241,7 @@ export function CamotesInteractiveMap({
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-900">
               <span className="w-2.5 h-2.5 rounded-full bg-sky-600 ring-2 ring-sky-200" />
-              Clickable Destinations ({uniqueMappedSpots.length})
+              {t.explore.clickableDestinations(uniqueMappedSpots.length)}
             </span>
           </div>
         </div>
@@ -263,6 +268,9 @@ export function CamotesInteractiveMap({
             className="absolute -translate-x-1/2 -translate-y-1/2 z-30"
             onMouseEnter={() => setResortTooltipOpen(true)}
             onMouseLeave={() => setResortTooltipOpen(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setResortTooltipOpen(false)
+            }}
           >
             <button
               type="button"
@@ -275,7 +283,7 @@ export function CamotesInteractiveMap({
                   setResortTooltipOpen(false)
                 }
               }}
-              className="group relative flex flex-col items-center cursor-pointer focus:outline-none"
+              className="group relative flex flex-col items-center cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2"
             >
               {/* Always-visible Boutique Resort Badge */}
               <span className="mb-1 inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-stone-900/95 text-[#FAF8F4] text-[9px] sm:text-[11px] font-bold tracking-wide shadow-lg ring-2 ring-amber-400/90 whitespace-nowrap transition-transform duration-200 group-hover:scale-105">
@@ -292,32 +300,44 @@ export function CamotesInteractiveMap({
               </span>
             </button>
 
-            {/* Resort Hover / Tap Callout */}
+            {/* Resort Hover / Tap Callout with seamless pb-2 hover bridge so Directions link is easy to click */}
             {resortTooltipOpen && (
-              <div
-                role="tooltip"
-                className="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 bottom-full mb-2 w-56 sm:w-64 rounded-2xl bg-stone-900/95 text-[#FAF8F4] p-3.5 shadow-2xl border border-amber-400/50 backdrop-blur-xs text-left z-40"
-              >
-                <div className="flex items-start gap-2">
-                  <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <div className="space-y-1 min-w-0">
-                    <p className="text-[10px] uppercase tracking-[0.2em] text-amber-300 font-bold">
-                      You Stay Here
-                    </p>
-                    <p className="text-xs font-serif font-semibold text-white">
-                      Jenny&apos;s White Haven
-                    </p>
-                    <p className="text-[11px] text-stone-300 leading-snug">
-                      {resortAddress}
-                    </p>
-                    <Link
-                      to="/contact"
-                      hash="map"
-                      className="inline-flex items-center gap-1 pt-1 text-[11px] font-semibold text-amber-300 hover:text-amber-200 transition"
-                    >
-                      <Navigation className="w-3 h-3" />
-                      <span>Open Google Map &amp; Directions</span>
-                    </Link>
+              <div className="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 bottom-full pb-2 z-40">
+                <div
+                  role="dialog"
+                  aria-label="Jenny's White Haven location details"
+                  className="w-56 sm:w-64 rounded-2xl bg-stone-900/95 text-[#FAF8F4] p-3.5 shadow-2xl border border-amber-400/50 backdrop-blur-xs text-left"
+                >
+                  <div className="flex items-start gap-2">
+                    <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-[10px] uppercase tracking-[0.2em] text-amber-300 font-bold">
+                        {t.explore.youStayHere}
+                      </p>
+                      <p className="text-xs font-serif font-semibold text-white">
+                        Jenny&apos;s White Haven
+                      </p>
+                      <p className="text-[11px] text-stone-300 leading-snug">
+                        {resortAddress}
+                      </p>
+                      <Link
+                        to="/contact"
+                        hash="map"
+                        onBlur={(e) => {
+                          if (
+                            !e.currentTarget
+                              .closest('.z-30')
+                              ?.contains(e.relatedTarget)
+                          ) {
+                            setResortTooltipOpen(false)
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 pt-1 text-[11px] font-semibold text-amber-300 hover:text-amber-200 transition focus:outline-none focus-visible:underline"
+                      >
+                        <Navigation className="w-3 h-3" />
+                        <span>{t.explore.openGoogleMapDirections}</span>
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -328,8 +348,12 @@ export function CamotesInteractiveMap({
           {resolvedHotspots.map((hotspot) => {
             const isHighlighted =
               hoveredHotspotKey === hotspot.key ||
-              hoveredSpotId === hotspot.spot.id
-            const showTooltip = hoveredHotspotKey === hotspot.key
+              focusedHotspotKey === hotspot.key ||
+              hoveredSpotId === hotspot.spot.id ||
+              focusedSpotId === hotspot.spot.id
+            const showTooltip =
+              hoveredHotspotKey === hotspot.key ||
+              focusedHotspotKey === hotspot.key
 
             const tooltipPositionClass =
               hotspot.tooltipPlacement === 'bottom'
@@ -368,19 +392,19 @@ export function CamotesInteractiveMap({
                   )
                 }}
                 onFocus={() => {
-                  setHoveredHotspotKey(hotspot.key)
-                  setHoveredSpotId(hotspot.spot.id)
+                  setFocusedHotspotKey(hotspot.key)
+                  setFocusedSpotId(hotspot.spot.id)
                 }}
                 onBlur={() => {
-                  setHoveredHotspotKey((curr) =>
+                  setFocusedHotspotKey((curr) =>
                     curr === hotspot.key ? null : curr,
                   )
-                  setHoveredSpotId((curr) =>
+                  setFocusedSpotId((curr) =>
                     curr === hotspot.spot.id ? null : curr,
                   )
                 }}
                 onClick={() => onSelectSpot(hotspot.spot.id)}
-                className={`group absolute rounded-2xl transition-all duration-200 cursor-pointer focus:outline-none ${
+                className={`group absolute rounded-2xl transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${
                   isHighlighted
                     ? 'z-30 bg-amber-300/25 ring-3 ring-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.55)] scale-[1.04]'
                     : 'z-20 bg-white/0 hover:bg-amber-300/20 ring-1 ring-white/55 hover:ring-3 hover:ring-amber-400'
@@ -414,7 +438,7 @@ export function CamotesInteractiveMap({
                       </span>
                     )}
                     <span className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-400">
-                      <span>View details</span>
+                      <span>{t.explore.viewDetails}</span>
                       <ArrowDown className="w-2.5 h-2.5" />
                     </span>
                   </span>
@@ -428,10 +452,11 @@ export function CamotesInteractiveMap({
         {uniqueMappedSpots.length > 0 && (
           <div className="px-4 sm:px-6 py-3.5 border-t border-stone-100 bg-[#FAF8F4]/60 flex items-center gap-2 overflow-x-auto">
             <span className="text-[10px] uppercase tracking-[0.2em] font-semibold text-stone-400 shrink-0 mr-1">
-              Quick Jump:
+              {t.explore.quickJump}
             </span>
             {uniqueMappedSpots.map((spot) => {
-              const isActive = hoveredSpotId === spot.id
+              const isActive =
+                hoveredSpotId === spot.id || focusedSpotId === spot.id
               return (
                 <button
                   key={spot.id}
@@ -440,12 +465,12 @@ export function CamotesInteractiveMap({
                   onMouseLeave={() =>
                     setHoveredSpotId((curr) => (curr === spot.id ? null : curr))
                   }
-                  onFocus={() => setHoveredSpotId(spot.id)}
+                  onFocus={() => setFocusedSpotId(spot.id)}
                   onBlur={() =>
-                    setHoveredSpotId((curr) => (curr === spot.id ? null : curr))
+                    setFocusedSpotId((curr) => (curr === spot.id ? null : curr))
                   }
                   onClick={() => onSelectSpot(spot.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-1 ${
                     isActive
                       ? 'bg-amber-600 border-amber-700 text-white shadow-xs'
                       : 'bg-white border-stone-200 text-stone-700 hover:border-amber-400 hover:text-amber-950'

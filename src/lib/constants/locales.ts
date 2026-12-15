@@ -291,6 +291,13 @@ export interface TranslationDictionary {
     stayAtJwh: string
     returnToQuiet: string
     bookDirectDesc: string
+    interactiveMapEyebrow: string
+    interactiveMapHint: string
+    clickableDestinations: (count: number) => string
+    youStayHere: string
+    openGoogleMapDirections: string
+    viewDetails: string
+    quickJump: string
   }
   about: {
     eyebrow: string
@@ -717,6 +724,14 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       returnToQuiet: 'Return to coastal quiet after your island adventure.',
       bookDirectDesc:
         'Book your room directly with us and let our local team help plan your Camotes Island itinerary.',
+      interactiveMapEyebrow: 'Interactive Island Map',
+      interactiveMapHint:
+        'Hover or tap any highlighted destination on the map to jump straight to its guide below.',
+      clickableDestinations: (n) => `Clickable Destinations (${n})`,
+      youStayHere: 'You Stay Here',
+      openGoogleMapDirections: 'Open Google Map & Directions',
+      viewDetails: 'View details',
+      quickJump: 'Quick Jump:',
     },
     about: {
       eyebrow: 'About Us · Camotes Island',
@@ -1213,6 +1228,14 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       returnToQuiet: '섬 투어 후 고요한 해변 안식처에서 휴식하세요.',
       bookDirectDesc:
         '공식 웹사이트에서 직접 객실을 예약하시면 현지 팀이 카모테스 섬 여행 일정을 친절히 도와드립니다.',
+      interactiveMapEyebrow: '인터랙티브 아일랜드 지도',
+      interactiveMapHint:
+        '지도에서 표시된 명소에 마우스를 올리거나 탭하면 아래 상세 가이드로 바로 이동합니다.',
+      clickableDestinations: (n) => `선택 가능한 명소 (${n})`,
+      youStayHere: '숙소 위치',
+      openGoogleMapDirections: '구글 지도 및 오시는 길',
+      viewDetails: '상세 보기',
+      quickJump: '빠른 이동:',
     },
     about: {
       eyebrow: '소개 · 카모테스 섬',
@@ -1711,6 +1734,14 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       returnToQuiet: '島めぐりの後は、海辺の静かな隠れ家でひと休みを。',
       bookDirectDesc:
         '公式サイトから直接ご予約いただくと、現地スタッフがカモテス島での観光プラン作りをお手伝いいたします。',
+      interactiveMapEyebrow: 'インタラクティブ島マップ',
+      interactiveMapHint:
+        'マップ上のスポットにカーソルを合わせるかタップすると、下の詳細ガイドへ移動します。',
+      clickableDestinations: (n) => `クリック可能なスポット (${n})`,
+      youStayHere: 'ご宿泊先',
+      openGoogleMapDirections: 'Googleマップ・アクセスを開く',
+      viewDetails: '詳細を見る',
+      quickJump: 'クイック移動:',
     },
     about: {
       eyebrow: '私たちについて · カモテス島',
