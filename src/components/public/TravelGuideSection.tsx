@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowRight,
@@ -14,7 +15,9 @@ import {
 } from 'lucide-react'
 import { useI18n } from '#/lib/i18n'
 
-type TravelRouteKey = 'pier1' | 'danao'
+type TravelRouteKey = 'danao' | 'mactan'
+
+const ROUTE_KEYS: readonly TravelRouteKey[] = ['danao', 'mactan']
 
 interface TravelGuideSectionProps {
   showExploreLink?: boolean
@@ -27,10 +30,35 @@ export function TravelGuideSection({
   showExploreLink = true,
 }: TravelGuideSectionProps) {
   const { t } = useI18n()
-  const [selectedRoute, setSelectedRoute] = useState<TravelRouteKey>('pier1')
+  const [selectedRoute, setSelectedRoute] = useState<TravelRouteKey>('danao')
+  const tabRefs = useRef<Record<TravelRouteKey, HTMLButtonElement | null>>({
+    danao: null,
+    mactan: null,
+  })
 
   const guide = t.travelGuide
   const activeRoute = guide.routes[selectedRoute]
+
+  const handleTabKeyDown = (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    currentIndex: number,
+  ) => {
+    let nextIndex: number | null = null
+    if (event.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % ROUTE_KEYS.length
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex = (currentIndex - 1 + ROUTE_KEYS.length) % ROUTE_KEYS.length
+    } else if (event.key === 'Home') {
+      nextIndex = 0
+    } else if (event.key === 'End') {
+      nextIndex = ROUTE_KEYS.length - 1
+    }
+    if (nextIndex === null) return
+    event.preventDefault()
+    const nextKey = ROUTE_KEYS[nextIndex]
+    setSelectedRoute(nextKey)
+    tabRefs.current[nextKey]?.focus()
+  }
 
   return (
     <section
@@ -77,18 +105,23 @@ export function TravelGuideSection({
               aria-label={guide.routeSwitcherLabel}
               className="inline-flex flex-wrap gap-2"
             >
-              {(['pier1', 'danao'] as const).map((routeKey) => {
+              {ROUTE_KEYS.map((routeKey, idx) => {
                 const routeData = guide.routes[routeKey]
                 const isSelected = selectedRoute === routeKey
                 return (
                   <button
                     key={routeKey}
+                    ref={(node) => {
+                      tabRefs.current[routeKey] = node
+                    }}
                     type="button"
                     role="tab"
                     id={`travel-route-tab-${routeKey}`}
+                    tabIndex={isSelected ? 0 : -1}
                     aria-selected={isSelected}
                     aria-controls="travel-route-panel"
                     onClick={() => setSelectedRoute(routeKey)}
+                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
                     className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-1 ${
                       isSelected
                         ? 'bg-stone-900 text-[#FAF8F4] shadow-xs'
