@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { ExploreGuideView } from './ExploreGuideView'
 import {
@@ -26,26 +26,65 @@ vi.mock('@tanstack/react-router', () => ({
 describe('ExploreGuideView', () => {
   const defaultExplore = DEFAULT_CMS_SECTIONS.find((s) => s.key === 'explore')!
 
-  it('renders default Camotes Island tourist spots and filters by category', () => {
+  it('renders interactive Camotes map with Jenny\'s White Haven pin, filters spots, and scrolls/highlights on map click', async () => {
+    const scrollIntoViewMock = vi.fn()
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock
+
     render(<ExploreGuideView exploreSection={defaultExplore} />)
 
     expect(
       screen.getByRole('heading', { name: 'Explore Camotes Island' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Santiago Bay White Beach')).toBeInTheDocument()
-    expect(screen.getByText('Lake Danao Park')).toBeInTheDocument()
-    expect(screen.getByText('Bukilat Cave')).toBeInTheDocument()
+    // Interactive map renders with Jenny's White Haven pin
+    expect(
+      screen.getByRole('region', {
+        name: 'Interactive Camotes Islands Tourist Map',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: /Jenny's White Haven Resort Location/i,
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('heading', { name: 'Santiago Bay White Beach' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Lake Danao Park' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Bukilat Cave' }),
+    ).toBeInTheDocument()
 
     // Filter to Cave & Lagoon
     fireEvent.click(screen.getByRole('tab', { name: 'Cave & Lagoon' }))
-    expect(screen.getByText('Bukilat Cave')).toBeInTheDocument()
     expect(
-      screen.queryByText('Santiago Bay White Beach'),
+      screen.getByRole('heading', { name: 'Bukilat Cave' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Santiago Bay White Beach' }),
     ).not.toBeInTheDocument()
 
-    // Switch back to All Spots
-    fireEvent.click(screen.getByRole('tab', { name: /All Spots/i }))
-    expect(screen.getByText('Santiago Bay White Beach')).toBeInTheDocument()
+    // Hovering a hotspot on the map shows its tooltip, and clicking resets filter, scrolls, and fades highlight
+    const santiagoHotspot = screen.getByRole('button', {
+      name: 'Jump to Santiago Bay White Beach details',
+    })
+    fireEvent.mouseEnter(santiagoHotspot)
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      /Santiago Bay White Beach/i,
+    )
+
+    fireEvent.click(santiagoHotspot)
+
+    await waitFor(() => {
+      const santiagoHeading = screen.getByRole('heading', {
+        name: 'Santiago Bay White Beach',
+      })
+      const card = santiagoHeading.closest('[data-explore-spot-id="santiago-bay-beach"]')
+      expect(card).toHaveClass('animate-cms-highlight')
+      expect(scrollIntoViewMock).toHaveBeenCalled()
+    })
   })
 
   it('renders hero image, spot photos, and fallback copy when exploreSection is undefined or empty', () => {

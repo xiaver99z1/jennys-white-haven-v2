@@ -14,9 +14,9 @@ import {
 } from 'lucide-react'
 import { getSpotImages, parseTouristSpots } from '#/lib/constants/cms'
 import { useI18n } from '#/lib/i18n'
+import { CamotesInteractiveMap } from '#/components/public/CamotesInteractiveMap'
 import { CmsUnavailableSection } from '#/components/public/CmsUnavailableSection'
 import {
-  CmsRichText,
   EditableCmsImageButton,
   EditableCmsText,
 } from '#/components/public/InlineCmsEditable'
@@ -29,18 +29,65 @@ import type {
 
 interface ExploreGuideViewProps {
   exploreSection?: CmsSectionData
+  resortAddress?: string
 }
 
-export function ExploreGuideView({ exploreSection }: ExploreGuideViewProps) {
+export function ExploreGuideView({
+  exploreSection,
+  resortAddress,
+}: ExploreGuideViewProps) {
   const { locale, t } = useI18n()
   const [selectedCategory, setSelectedCategory] = useState<
     'ALL' | TouristSpotCategory
   >('ALL')
   const [activeSpot, setActiveSpot] = useState<TouristSpotItem | null>(null)
   const [activePhotoIndex, setActivePhotoIndex] = useState(0)
+  const [highlightedSpotId, setHighlightedSpotId] = useState<string | null>(
+    null,
+  )
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const triggerRef = useRef<HTMLElement | null>(null)
+  const spotCardRefs = useRef<Map<string, HTMLElement>>(new Map())
+  const scrollTimerRef = useRef<number | null>(null)
+  const clearHighlightTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current)
+      }
+      if (clearHighlightTimerRef.current !== null) {
+        window.clearTimeout(clearHighlightTimerRef.current)
+      }
+    }
+  }, [])
+
+  const handleSelectSpotFromMap = useCallback((spotId: string) => {
+    setSelectedCategory('ALL')
+    setHighlightedSpotId(null)
+
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current)
+    }
+    if (clearHighlightTimerRef.current !== null) {
+      window.clearTimeout(clearHighlightTimerRef.current)
+    }
+
+    scrollTimerRef.current = window.setTimeout(() => {
+      scrollTimerRef.current = null
+      const el = spotCardRefs.current.get(spotId)
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+      setHighlightedSpotId(spotId)
+    }, 60)
+
+    clearHighlightTimerRef.current = window.setTimeout(() => {
+      clearHighlightTimerRef.current = null
+      setHighlightedSpotId((curr) => (curr === spotId ? null : curr))
+    }, 3000)
+  }, [])
 
   const handleCloseModal = useCallback(() => {
     setActiveSpot(null)
@@ -167,7 +214,7 @@ export function ExploreGuideView({ exploreSection }: ExploreGuideViewProps) {
           </div>
         )}
 
-        <div className="relative max-w-7xl mx-auto px-6 lg:px-10 py-12 sm:py-16 lg:py-20">
+        <div className="relative max-w-7xl mx-auto px-6 lg:px-10 py-10 sm:py-14">
           <div className="absolute top-4 right-6 lg:right-10 z-20 flex items-center gap-2">
             <EditableCmsImageButton
               target={{ kind: 'image', sectionKey: 'explore', imageIndex: 0 }}
@@ -183,7 +230,7 @@ export function ExploreGuideView({ exploreSection }: ExploreGuideViewProps) {
               variant="pill"
             />
           </div>
-          <div className="max-w-3xl space-y-4">
+          <div className="max-w-3xl space-y-3.5">
             <EditableCmsText
               target={{
                 kind: 'metadata',
@@ -229,57 +276,18 @@ export function ExploreGuideView({ exploreSection }: ExploreGuideViewProps) {
                 </p>
               </EditableCmsText>
             )}
-            {exploreSection.body && (
-              <EditableCmsText
-                target={{
-                  kind: 'field',
-                  sectionKey: 'explore',
-                  field: 'body',
-                }}
-                label="Explore Camotes Description"
-                value={exploreSection.body}
-                rich
-                multiline
-                adminLink={{ section: 'explore', focus: 'header' }}
-              >
-                <CmsRichText
-                  value={exploreSection.body}
-                  as="p"
-                  className="text-sm text-stone-600 leading-relaxed max-w-2xl"
-                />
-              </EditableCmsText>
-            )}
           </div>
-
-          {meta.travelNote && (
-            <div className="relative mt-6 sm:mt-8 max-w-3xl rounded-2xl bg-white/80 backdrop-blur-xs border border-stone-200/80 px-5 py-4 pr-14 flex items-start gap-3">
-              <Compass className="w-5 h-5 text-amber-800 shrink-0 mt-0.5" />
-              <EditableCmsText
-                target={{
-                  kind: 'metadata',
-                  sectionKey: 'explore',
-                  metaKey: 'travelNote',
-                }}
-                label="Island Travel Note"
-                value={meta.travelNote}
-                multiline
-                maxLength={500}
-                adminLink={{ section: 'explore', focus: 'details' }}
-                className="flex-1"
-              >
-                <p className="text-xs sm:text-sm text-stone-700 leading-relaxed">
-                  {meta.travelNote}
-                </p>
-              </EditableCmsText>
-              <PublicEditTrigger
-                target={{ kind: 'cms', section: 'explore', focus: 'details' }}
-                label="Open Travel Note in Admin"
-                className="absolute top-3 right-3 z-20"
-              />
-            </div>
-          )}
         </div>
       </section>
+
+      {/* Interactive Camotes Islands Tourist Map */}
+      {spots.length > 0 && (
+        <CamotesInteractiveMap
+          spots={spots}
+          resortAddress={resortAddress}
+          onSelectSpot={handleSelectSpotFromMap}
+        />
+      )}
 
       {/* Filter Bar + Tourist Spots Showcase */}
       <section className="max-w-7xl mx-auto px-6 lg:px-10 pt-8 sm:pt-12 lg:pt-14 space-y-8">
@@ -335,10 +343,23 @@ export function ExploreGuideView({ exploreSection }: ExploreGuideViewProps) {
             {visibleSpots.map((spot) => {
               const spotImages = getSpotImages(spot)
               const coverImage = spotImages[0]
+              const isSpotHighlighted = highlightedSpotId === spot.id
               return (
                 <article
                   key={spot.id}
-                  className="group relative rounded-3xl overflow-hidden bg-white border border-stone-200/80 shadow-xs hover:shadow-md transition flex flex-col"
+                  ref={(node) => {
+                    if (node) {
+                      spotCardRefs.current.set(spot.id, node)
+                    } else {
+                      spotCardRefs.current.delete(spot.id)
+                    }
+                  }}
+                  data-explore-spot-id={spot.id}
+                  className={`group relative rounded-3xl overflow-hidden bg-white border shadow-xs hover:shadow-md transition flex flex-col scroll-mt-24 ${
+                    isSpotHighlighted
+                      ? 'animate-cms-highlight border-amber-500'
+                      : 'border-stone-200/80'
+                  }`}
                 >
                   <div className="absolute top-3.5 right-3.5 z-20 flex items-center gap-1.5">
                     <EditableCmsImageButton

@@ -37,7 +37,10 @@ function ExploreCamotesPage() {
       showExploreLink={Boolean(exploreSection)}
       showAboutLink={Boolean(aboutSection)}
     >
-      <ExploreGuideView exploreSection={exploreSection} />
+      <ExploreGuideView
+        exploreSection={exploreSection}
+        resortAddress={contactSection?.metadata.address}
+      />
     </PublicLayout>
   )
 }
