@@ -310,6 +310,48 @@ export interface TranslationDictionary {
     browseRooms: string
     checkAvailability: string
   }
+  travelGuide: {
+    eyebrow: string
+    title: string
+    subtitle: string
+    fromLabel: string
+    toLabel: string
+    routeSwitcherLabel: string
+    totalDurationLabel: string
+    routes: {
+      pier1: {
+        tabLabel: string
+        badge: string
+        totalDuration: string
+        summary: string
+        steps: readonly [
+          { title: string; duration: string; detail: string },
+          { title: string; duration: string; detail: string },
+          { title: string; duration: string; detail: string },
+        ]
+      }
+      danao: {
+        tabLabel: string
+        badge: string
+        totalDuration: string
+        summary: string
+        steps: readonly [
+          { title: string; duration: string; detail: string },
+          { title: string; duration: string; detail: string },
+          { title: string; duration: string; detail: string },
+        ]
+      }
+    }
+    tipsHeading: string
+    tips: readonly [
+      { title: string; detail: string },
+      { title: string; detail: string },
+      { title: string; detail: string },
+      { title: string; detail: string },
+    ]
+    viewMapDirections: string
+    exploreCamotesMap: string
+  }
   gallery: {
     eyebrow: string
     unavailableTitle: string
@@ -745,6 +787,97 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         'Rooms-only tranquility designed around natural light, honest comforts, and personal island guidance from arrival to departure.',
       browseRooms: 'Explore Our Rooms',
       checkAvailability: 'Check Availability',
+    },
+    travelGuide: {
+      eyebrow: 'Getting Here · From Cebu Airport',
+      title: 'How to Reach Santiago Bay, Camotes Island',
+      subtitle:
+        "Smooth door-to-shore directions from Mactan-Cebu International Airport (CEB) to Jenny's White Haven in Brgy. Santiago, San Francisco.",
+      fromLabel: 'Mactan-Cebu Airport (CEB)',
+      toLabel: 'Santiago Bay, San Francisco',
+      routeSwitcherLabel: 'Choose your ferry route from Cebu Airport',
+      totalDurationLabel: 'Estimated Total Travel',
+      routes: {
+        pier1: {
+          tabLabel: 'Via Cebu Pier 1 (Fastcraft)',
+          badge: 'Fastest & Most Direct',
+          totalDuration: '~3 to 3.5 hrs',
+          summary:
+            'Ideal if your flight lands in the morning or early afternoon and you prefer a quick city transfer plus a high-speed ferry.',
+          steps: [
+            {
+              title: 'Airport to Cebu Pier 1',
+              duration: '35–50 mins',
+              detail:
+                'Take a GrabCar or metered airport taxi from Mactan-Cebu International Airport straight to Cebu City Pier 1.',
+            },
+            {
+              title: 'Fastcraft to Poro Port',
+              duration: '~2 hrs',
+              detail:
+                'Board the OceanJet fastcraft directly to Poro Port, Camotes Island. Check in at least 45 minutes before departure.',
+            },
+            {
+              title: 'Poro Port to Santiago Bay',
+              duration: '25–30 mins',
+              detail:
+                "Ride a local multicab, van, or tricycle across the scenic causeway straight to Jenny's White Haven in Brgy. Santiago, San Francisco.",
+            },
+          ],
+        },
+        danao: {
+          tabLabel: 'Via Danao Port (RoRo Ferry)',
+          badge: 'Most Daily Sailings',
+          totalDuration: '~3.5 to 4 hrs',
+          summary:
+            'Best for flexible arrival times—Jomalia Shipping operates multiple daily sailings straight to Pacijan Island (San Francisco).',
+          steps: [
+            {
+              title: 'Airport to Danao City Port',
+              duration: '1–1.5 hrs',
+              detail:
+                'Take a GrabCar, private van, or taxi heading north to Danao Port (or catch a north-bound bus/van from SM City Cebu / Cebu North Bus Terminal).',
+            },
+            {
+              title: 'RoRo Ferry to Consuelo Port',
+              duration: '~2 hrs',
+              detail:
+                'Board the Jomalia Shipping RoRo or fastcraft to Consuelo Port in San Francisco, Camotes—the closest port to Santiago Bay.',
+            },
+            {
+              title: 'Consuelo Port to Santiago Bay',
+              duration: '15–20 mins',
+              detail:
+                "Take a quick multicab or tricycle ride along Pacijan Island's southern coast straight to Jenny's White Haven at Santiago Bay.",
+            },
+          ],
+        },
+      },
+      tipsHeading: 'Island Travel Tips',
+      tips: [
+        {
+          title: 'Arrive at the Pier Early',
+          detail:
+            'Plan to reach the port 45–60 minutes before sailing with a valid government ID; terminal and baggage fees are collected in cash at the pier.',
+        },
+        {
+          title: 'Withdraw PHP Cash Before Sailing',
+          detail:
+            'ATMs on Camotes Island can occasionally go offline. Bring enough Philippine Pesos from Cebu Airport or Cebu City for ferries and local rides.',
+        },
+        {
+          title: 'Pre-Book Peak Ferry Seats',
+          detail:
+            'Weekends, holidays, and summer months fill up quickly—especially the Cebu Pier 1 fastcraft. Check updated daily schedules before you fly.',
+        },
+        {
+          title: 'Need Port Pickup Help?',
+          detail:
+            'Share your ferry arrival time via live chat or message us after booking and our team will gladly help coordinate a trusted local multicab or motorbike rental.',
+        },
+      ],
+      viewMapDirections: 'View Google Map & Directions',
+      exploreCamotesMap: 'Explore Camotes Map',
     },
     gallery: {
       eyebrow: 'Atmosphere',
@@ -1249,6 +1382,97 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         '자연광과 정갈한 편안함, 도착부터 출발까지 함께하는 현지 팀의 세심한 안내가 어우러진 프라이빗 스테이케이션 공간입니다.',
       browseRooms: '객실 둘러보기',
       checkAvailability: '객실 조회',
+    },
+    travelGuide: {
+      eyebrow: '오시는 길 · 세부 공항 출발',
+      title: '세부 공항에서 산티아고 베이(카모테스 섬) 가는 법',
+      subtitle:
+        "막탄 세부 국제공항(CEB)에서 산프란시스코 산티아고 베이의 Jenny's White Haven까지 가장 편안하게 이동하는 경로와 여행 팁입니다.",
+      fromLabel: '막탄 세부 공항 (CEB)',
+      toLabel: '산티아고 베이, 산프란시스코',
+      routeSwitcherLabel: '세부 공항 출발 페리 경로 선택',
+      totalDurationLabel: '예상 총 소요 시간',
+      routes: {
+        pier1: {
+          tabLabel: '세부 피어 1 경유 (쾌속선)',
+          badge: '가장 빠름 · 추천',
+          totalDuration: '약 3~3.5시간',
+          summary:
+            '오전 또는 이른 오후 도착 항공편에 적합하며, 시내 이동 후 쾌속선으로 빠르게 섬에 도착할 수 있습니다.',
+          steps: [
+            {
+              title: '공항 → 세부 피어 1 (Pier 1)',
+              duration: '35~50분',
+              detail:
+                '막탄 세부 국제공항에서 그랩(Grab) 또는 공항 택시를 타고 세부 시티 피어 1(Pier 1)로 이동하세요.',
+            },
+            {
+              title: '오션젯 쾌속선 → 포로 항구',
+              duration: '약 2시간',
+              detail:
+                '카모테스 섬 포로 항구(Poro Port)행 오션젯(OceanJet) 쾌속선에 탑승합니다. 출항 최소 45분 전 체크인을 권장합니다.',
+            },
+            {
+              title: '포로 항구 → 산티아고 베이',
+              duration: '25~30분',
+              detail:
+                "현지 멀티캡, 밴 또는 트라이시클을 타고 연륙교를 건너 산프란시스코 산티아고 베이의 Jenny's White Haven에 도착합니다.",
+            },
+          ],
+        },
+        danao: {
+          tabLabel: '다나오 항구 경유 (로로 페리)',
+          badge: '운항 횟수 최다',
+          totalDuration: '약 3.5~4시간',
+          summary:
+            '다양한 시간대의 페리를 이용하고 싶을 때 적합하며, 산티아고 베이와 가장 가까운 콘수엘로 항구로 바로 도착합니다.',
+          steps: [
+            {
+              title: '공항 → 다나오 시티 항구',
+              duration: '1~1.5시간',
+              detail:
+                '그랩, 프라이빗 밴 또는 택시로 북쪽 다나오 항구(Danao Port)로 이동하세요 (북부 버스터미널 버스·밴 이용 가능).',
+            },
+            {
+              title: '조말리아 페리 → 콘수엘로 항구',
+              duration: '약 2시간',
+              detail:
+                '조말리아 쉬핑(Jomalia Shipping) 페리를 타고 산프란시스코 콘수엘로 항구(Consuelo Port)로 이동합니다.',
+            },
+            {
+              title: '콘수엘로 항구 → 산티아고 베이',
+              duration: '15~20분',
+              detail:
+                "항구에서 멀티캡이나 트라이시클을 타고 해안 도로를 따라 약 15~20분 이동하면 Jenny's White Haven에 도착합니다.",
+            },
+          ],
+        },
+      },
+      tipsHeading: '카모테스 섬 여행 팁',
+      tips: [
+        {
+          title: '항구 45~60분 전 도착',
+          detail:
+            '여권 등 신분증을 지참하고 출항 45~60분 전에 체크인하세요. 터미널 이용료와 수하물 요금은 현장에서 현금으로 결제합니다.',
+        },
+        {
+          title: '출발 전 페소(PHP) 현금 준비',
+          detail:
+            '섬 내 ATM은 간혹 이용이 어려울 수 있습니다. 세부 공항이나 시내에서 페리 및 현지 교통비를 위한 페소 현금을 넉넉히 준비하세요.',
+        },
+        {
+          title: '주말·성수기 페리 사전 예매',
+          detail:
+            '주말과 공휴일에는 특히 피어 1 쾌속선 좌석이 빠르게 매진됩니다. 출발 전 최신 운항 시간표를 확인하고 미리 예매하세요.',
+        },
+        {
+          title: '항구 픽업·오토바이 대여 안내',
+          detail:
+            '예약 후 페리 도착 시간을 채팅이나 메시지로 알려주시면 신뢰할 수 있는 현지 멀티캡 픽업 또는 스쿠터 대여 연결을 도와드립니다.',
+        },
+      ],
+      viewMapDirections: '구글 지도 및 오시는 길',
+      exploreCamotesMap: '카모테스 지도 보기',
     },
     gallery: {
       eyebrow: '리조트 무드',
@@ -1755,6 +1979,97 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         '柔らかな自然光と心地よい快適さ、ご到着からご出発まで寄り添う現地チームのきめ細やかなご案内でお迎えします。',
       browseRooms: '客室を見る',
       checkAvailability: '空室を検索',
+    },
+    travelGuide: {
+      eyebrow: 'アクセス · セブ空港から',
+      title: 'セブ空港からサンティアゴ・ベイ（カモテス島）への行き方',
+      subtitle:
+        "マクタン・セブ国際空港（CEB）からサンフランシスコ・サンティアゴ・ベイの Jenny's White Haven までのアクセスガイドと旅のヒントです。",
+      fromLabel: 'マクタン・セブ空港 (CEB)',
+      toLabel: 'サンティアゴ・ベイ、サンフランシスコ',
+      routeSwitcherLabel: 'セブ空港からのフェリー経路を選択',
+      totalDurationLabel: '目安の総所要時間',
+      routes: {
+        pier1: {
+          tabLabel: 'セブ・ピア1経由（高速船）',
+          badge: '最短・おすすめ',
+          totalDuration: '約3〜3.5時間',
+          summary:
+            '午前〜午後の早い時間帯に到着される方に最適。市内移動と高速船でスムーズに島へ渡れます。',
+          steps: [
+            {
+              title: '空港 → セブ・ピア1 (Pier 1)',
+              duration: '35〜50分',
+              detail:
+                'マクタン・セブ国際空港からGrabまたは空港タクシーでセブ市内のピア1へ向かいます。',
+            },
+            {
+              title: '高速船 → ポロ港 (Poro Port)',
+              duration: '約2時間',
+              detail:
+                'OceanJet高速船でカモテス島のポロ港へ。出航45分前までのチェックインをおすすめします。',
+            },
+            {
+              title: 'ポロ港 → サンティアゴ・ベイ',
+              duration: '25〜30分',
+              detail:
+                "地元のマルチキャブ、バン、またはトライシクルで連絡橋を渡り、サンティアゴ・ベイの Jenny's White Haven へ到着します。",
+            },
+          ],
+        },
+        danao: {
+          tabLabel: 'ダナオ港経由（大型フェリー）',
+          badge: '便数が豊富',
+          totalDuration: '約3.5〜4時間',
+          summary:
+            '1日複数便運航されており、サンティアゴ・ベイに最も近いコンスエロ港へ直接到着します。',
+          steps: [
+            {
+              title: '空港 → ダナオ港 (Danao Port)',
+              duration: '1〜1.5時間',
+              detail:
+                'Grab、チャーターバン、またはタクシーで北部のダナオ港へ移動します（ノースバスターミナル発のバス・バンも利用可能）。',
+            },
+            {
+              title: 'フェリー → コンスエロ港',
+              duration: '約2時間',
+              detail:
+                'Jomalia Shipping のフェリーに乗船し、サンフランシスコのコンスエロ港（Consuelo Port）へ向かいます。',
+            },
+            {
+              title: 'コンスエロ港 → サンティアゴ・ベイ',
+              duration: '15〜20分',
+              detail:
+                "港からマルチキャブまたはトライシクルで海岸沿いを約15〜20分走ると Jenny's White Haven に到着します。",
+            },
+          ],
+        },
+      },
+      tipsHeading: 'カモテス島 旅のヒント',
+      tips: [
+        {
+          title: '出航45〜60分前に港へ到着',
+          detail:
+            'パスポート等の身分証明書をご持参の上、お早めにチェックインしてください。ターミナル使用料や手荷物料金は港で現金払いとなります。',
+        },
+        {
+          title: '渡航前にペソ現金（PHP）を準備',
+          detail:
+            '島内のATMは一時的に利用できない場合があります。フェリー代や現地移動のため、セブ空港や市内で十分なペソ現金をご用意ください。',
+        },
+        {
+          title: '週末・連休はフェリーを事前予約',
+          detail:
+            '週末や祝日は特にピア1発の高速船が満席になりやすいため、ご出発前に最新の運航スケジュールをご確認・ご予約ください。',
+        },
+        {
+          title: '港からの送迎・バイク手配もお気軽に',
+          detail:
+            'ご予約後、フェリー到着予定時刻をチャット等でお知らせいただければ、信頼できる現地マルチキャブやレンタルバイクの手配をお手伝いします。',
+        },
+      ],
+      viewMapDirections: 'Googleマップ・アクセスを見る',
+      exploreCamotesMap: 'カモテス島マップを見る',
     },
     gallery: {
       eyebrow: 'ギャラリー',
