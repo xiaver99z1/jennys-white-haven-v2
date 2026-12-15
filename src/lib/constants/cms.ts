@@ -860,7 +860,7 @@ export const CMS_SECTION_META: Record<
       'Curated island destinations, photos, travel times, and local tips shown on the /explore visitor page.',
     showTitle: true,
     showSubtitle: true,
-    showBody: true,
+    showBody: false,
     showCta: true,
     showImages: true,
     metadataFields: [
@@ -868,12 +868,6 @@ export const CMS_SECTION_META: Record<
         key: 'eyebrow',
         label: 'Page Eyebrow',
         placeholder: 'Island Guide · Camotes, Cebu',
-      },
-      {
-        key: 'travelNote',
-        label: 'Island Tour & Transport Note',
-        placeholder:
-          'Ask our front desk to arrange private multicab tours or motorbike rentals right from the resort.',
       },
     ],
   },
