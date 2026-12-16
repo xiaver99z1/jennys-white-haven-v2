@@ -20,7 +20,10 @@ import {
   resolveCmsShareImage,
 } from '#/lib/constants/seo'
 import { getPublicCmsSections } from '#/server/cms-actions'
-import { getPublicRooms } from '#/server/public-actions'
+import {
+  getPublicRoomPriceRange,
+  getPublicRooms,
+} from '#/server/public-actions'
 import { getPublicReviews } from '#/server/review-actions'
 import { AboutEditorialContent } from '#/components/public/AboutEditorialContent'
 import { AmenitiesListModal } from '#/components/public/AmenitiesListModal'
@@ -39,12 +42,13 @@ import { useI18n } from '#/lib/i18n'
 
 export const Route = createFileRoute('/')({
   loader: async () => {
-    const [sections, rooms, reviewsSummary] = await Promise.all([
+    const [sections, rooms, roomPriceRange, reviewsSummary] = await Promise.all([
       getPublicCmsSections(),
       getPublicRooms({ data: { limit: 3 } }),
+      getPublicRoomPriceRange(),
       getPublicReviews(),
     ])
-    return { sections, rooms, reviewsSummary }
+    return { sections, rooms, roomPriceRange, reviewsSummary }
   },
   head: ({ loaderData }) => {
     const contactMeta = loaderData?.sections.find(
@@ -59,6 +63,7 @@ export const Route = createFileRoute('/')({
         buildLodgingBusinessJsonLd({
           sections: loaderData?.sections,
           rooms: loaderData?.rooms,
+          roomPriceRange: loaderData?.roomPriceRange,
           reviewsSummary: loaderData?.reviewsSummary,
         }),
         buildFaqPageJsonLd(

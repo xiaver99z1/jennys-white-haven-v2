@@ -7,6 +7,7 @@ import {
   buildPublicSeoHead,
   buildRoomOfferJsonLd,
   DEFAULT_OG_IMAGE_URL,
+  formatSchemaIsoTime,
   PUBLIC_SITE_ORIGIN,
   resolveOgImageUrl,
   serializeJsonLd,
@@ -85,13 +86,41 @@ describe('SEO constants, JSON-LD builders, and metadata helpers', () => {
     expect(serialized).toContain('\\u0026')
   })
 
+  it('normalizes AM/PM and 24-hour check-in/out times to ISO 8601 Time', () => {
+    expect(formatSchemaIsoTime('2:00 PM')).toBe('14:00:00+08:00')
+    expect(formatSchemaIsoTime('12:00 PM')).toBe('12:00:00+08:00')
+    expect(formatSchemaIsoTime('12:30 AM')).toBe('00:30:00+08:00')
+    expect(formatSchemaIsoTime('14:15')).toBe('14:15:00+08:00')
+    expect(formatSchemaIsoTime('14:00:00+08:00')).toBe('14:00:00+08:00')
+    expect(formatSchemaIsoTime('invalid', '12:00:00+08:00')).toBe(
+      '12:00:00+08:00',
+    )
+  })
+
   it('builds LodgingBusiness, HotelRoom, and FAQPage JSON-LD accurately', () => {
     const lodgingWithRatings = buildLodgingBusinessJsonLd({
-      rooms: [{ pricePerNight: 2500 }, { pricePerNight: 12000 }],
+      sections: [
+        {
+          key: 'contact',
+          title: 'Contact',
+          subtitle: '',
+          body: '',
+          ctaLabel: '',
+          ctaHref: '',
+          images: [],
+          isPublished: true,
+          sortOrder: 0,
+          metadata: { checkInTime: '2:00 PM', checkOutTime: '12:00 PM' },
+        },
+      ],
+      rooms: [{ pricePerNight: 2500 }, { pricePerNight: 3500 }],
+      roomPriceRange: { minPrice: 2500, maxPrice: 15000 },
       reviewsSummary: { averageRating: 4.86, totalCount: 14 },
     })
     expect(lodgingWithRatings['@type']).toBe('LodgingBusiness')
-    expect(lodgingWithRatings.priceRange).toBe('₱2,500–₱12,000')
+    expect(lodgingWithRatings.priceRange).toBe('₱2,500–₱15,000')
+    expect(lodgingWithRatings.checkinTime).toBe('14:00:00+08:00')
+    expect(lodgingWithRatings.checkoutTime).toBe('12:00:00+08:00')
     expect(lodgingWithRatings.aggregateRating).toEqual({
       '@type': 'AggregateRating',
       ratingValue: 4.9,

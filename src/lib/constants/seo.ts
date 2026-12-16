@@ -41,6 +41,7 @@ export interface FaqSchemaItem {
 export interface LodgingSchemaInput {
   sections?: readonly CmsSectionData[] | null
   rooms?: ReadonlyArray<{ pricePerNight: number }> | null
+  roomPriceRange?: { minPrice: number; maxPrice: number } | null
   reviewsSummary?: {
     averageRating: number
     totalCount: number
@@ -139,9 +140,75 @@ export function resolveCmsShareImage(
   return null
 }
 
+/**
+ * Normalizes a human-readable check-in/check-out time (e.g. `"2:00 PM"`, `"12:00 PM"`,
+ * `"14:00"`, `"14:00:00+08:00"`) into an ISO 8601 `Time` string with Philippines
+ * timezone offset (`HH:MM:SS+08:00`) for `schema.org/LodgingBusiness`.
+ */
+export function formatSchemaIsoTime(
+  raw?: string | null,
+  fallback = '14:00:00+08:00',
+): string {
+  const trimmed = raw?.trim()
+  if (!trimmed) return fallback
+
+  // Already ISO 8601 time with optional seconds and timezone offset
+  const isoMatch =
+    /^(\d{1,2}):(\d{2})(?::(\d{2}))?(Z|[+-]\d{2}:\d{2})?$/.exec(trimmed)
+  if (isoMatch) {
+    const hours = Number(isoMatch[1])
+    const minutes = Number(isoMatch[2])
+    const seconds = isoMatch[3] ? Number(isoMatch[3]) : 0
+    const tz = isoMatch[4] || '+08:00'
+    if (
+      hours >= 0 &&
+      hours <= 23 &&
+      minutes >= 0 &&
+      minutes <= 59 &&
+      seconds >= 0 &&
+      seconds <= 59
+    ) {
+      const hh = String(hours).padStart(2, '0')
+      const mm = String(minutes).padStart(2, '0')
+      const ss = String(seconds).padStart(2, '0')
+      return `${hh}:${mm}:${ss}${tz}`
+    }
+  }
+
+  // 12-hour AM/PM display time (e.g. "2:00 PM", "12:00 PM", "12:30 AM", "2pm")
+  const ampmMatch = /^(\d{1,2})(?::(\d{2}))?\s*([AaPp][Mm])$/.exec(trimmed)
+  if (ampmMatch) {
+    const rawHour = Number(ampmMatch[1])
+    const minutes = ampmMatch[2] ? Number(ampmMatch[2]) : 0
+    const meridiem = ampmMatch[3].toUpperCase()
+    if (rawHour >= 1 && rawHour <= 12 && minutes >= 0 && minutes <= 59) {
+      let hours24 = rawHour % 12
+      if (meridiem === 'PM') hours24 += 12
+      const hh = String(hours24).padStart(2, '0')
+      const mm = String(minutes).padStart(2, '0')
+      return `${hh}:${mm}:00+08:00`
+    }
+  }
+
+  return fallback
+}
+
 function computePriceRange(
   rooms?: ReadonlyArray<{ pricePerNight: number }> | null,
+  roomPriceRange?: { minPrice: number; maxPrice: number } | null,
 ): string {
+  const fmt = (val: number) => `₱${formatInteger(Math.round(val))}`
+  if (
+    roomPriceRange &&
+    Number.isFinite(roomPriceRange.minPrice) &&
+    Number.isFinite(roomPriceRange.maxPrice) &&
+    roomPriceRange.minPrice > 0 &&
+    roomPriceRange.maxPrice >= roomPriceRange.minPrice
+  ) {
+    return roomPriceRange.minPrice === roomPriceRange.maxPrice
+      ? fmt(roomPriceRange.minPrice)
+      : `${fmt(roomPriceRange.minPrice)}–${fmt(roomPriceRange.maxPrice)}`
+  }
   if (!rooms || rooms.length === 0) return '₱₱'
   const prices = rooms
     .map((r) => Number(r.pricePerNight))
@@ -149,13 +216,13 @@ function computePriceRange(
   if (prices.length === 0) return '₱₱'
   const min = Math.min(...prices)
   const max = Math.max(...prices)
-  const fmt = (val: number) => `₱${formatInteger(Math.round(val))}`
   return min === max ? fmt(min) : `${fmt(min)}–${fmt(max)}`
 }
 
 export function buildLodgingBusinessJsonLd({
   sections,
   rooms,
+  roomPriceRange,
   reviewsSummary,
 }: LodgingSchemaInput = {}): Record<string, unknown> {
   const contactSection = sections?.find((s) => s.key === 'contact')
@@ -174,9 +241,9 @@ export function buildLodgingBusinessJsonLd({
     url: `${PUBLIC_SITE_ORIGIN}/`,
     image: shareImage,
     logo: DEFAULT_OG_IMAGE_URL,
-    priceRange: computePriceRange(rooms),
-    checkinTime: (meta.checkInTime || '').trim() || '14:00',
-    checkoutTime: (meta.checkOutTime || '').trim() || '12:00',
+    priceRange: computePriceRange(rooms, roomPriceRange),
+    checkinTime: formatSchemaIsoTime(meta.checkInTime, '14:00:00+08:00'),
+    checkoutTime: formatSchemaIsoTime(meta.checkOutTime, '12:00:00+08:00'),
     address: {
       '@type': 'PostalAddress',
       streetAddress:

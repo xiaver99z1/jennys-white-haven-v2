@@ -8,6 +8,7 @@ export const Route = createFileRoute('/sitemap.xml')({
     handlers: {
       GET: async () => {
         const entries: SitemapUrlEntry[] = [...STATIC_SITEMAP_ENTRIES]
+        let roomsLoaded = false
 
         try {
           const activeRooms = await prisma.room.findMany({
@@ -24,6 +25,7 @@ export const Route = createFileRoute('/sitemap.xml')({
               lastmod: room.updatedAt,
             })
           }
+          roomsLoaded = true
         } catch (err) {
           console.error('Dynamic sitemap room query fallback:', err)
         }
@@ -34,8 +36,9 @@ export const Route = createFileRoute('/sitemap.xml')({
           status: 200,
           headers: {
             'Content-Type': 'application/xml; charset=utf-8',
-            'Cache-Control':
-              'public, s-maxage=3600, stale-while-revalidate=86400',
+            'Cache-Control': roomsLoaded
+              ? 'public, s-maxage=3600, stale-while-revalidate=86400'
+              : 'no-store, max-age=0',
           },
         })
       },
