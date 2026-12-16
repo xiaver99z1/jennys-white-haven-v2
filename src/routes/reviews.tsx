@@ -3,7 +3,12 @@ import { PublicLayout } from '#/components/public/PublicLayout'
 import { ReviewsPageView } from '#/components/public/ReviewsPageView'
 import { getPublicCmsSections } from '#/server/cms-actions'
 import { getPublicReviews } from '#/server/review-actions'
-import { buildPublicSeoHead } from '#/lib/constants/seo'
+import {
+  buildBreadcrumbJsonLd,
+  buildLodgingBusinessJsonLd,
+  buildPublicSeoHead,
+  resolveCmsShareImage,
+} from '#/lib/constants/seo'
 
 export const Route = createFileRoute('/reviews')({
   loader: async () => {
@@ -13,12 +18,24 @@ export const Route = createFileRoute('/reviews')({
     ])
     return { sections, summary }
   },
-  head: () =>
+  head: ({ loaderData }) =>
     buildPublicSeoHead({
-      title: "Guest Reviews | Jenny's White Haven",
+      title:
+        "Verified Guest Reviews — Camotes Island Staycation | Jenny's White Haven",
       description:
-        "Read verified guest reviews and ratings from stays at Jenny's White Haven on Camotes Island, Cebu, or share your own experience.",
+        "Read verified guest reviews and ratings from stays at Jenny's White Haven in Santiago Bay, Camotes Island, Cebu, or share your own staycation experience.",
       path: '/reviews',
+      image: resolveCmsShareImage(loaderData?.sections, ['hero', 'story']),
+      jsonLd: [
+        buildLodgingBusinessJsonLd({
+          sections: loaderData?.sections,
+          reviewsSummary: loaderData?.summary,
+        }),
+        buildBreadcrumbJsonLd([
+          { name: 'Home', path: '/' },
+          { name: 'Guest Reviews', path: '/reviews' },
+        ]),
+      ],
     }),
   component: PublicReviewsPage,
 })

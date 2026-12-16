@@ -15,7 +15,12 @@ import { PublicLayout } from '#/components/public/PublicLayout'
 import { FacebookIcon } from '#/components/common/SocialIcons'
 import { resolveSafeFacebookUrl } from '#/lib/constants/cms'
 import { useI18n } from '#/lib/i18n'
-import { buildPublicSeoHead } from '#/lib/constants/seo'
+import {
+  buildBreadcrumbJsonLd,
+  buildLodgingBusinessJsonLd,
+  buildPublicSeoHead,
+  resolveCmsShareImage,
+} from '#/lib/constants/seo'
 import { getPublicCmsSections } from '#/server/cms-actions'
 
 const DEFAULT_MAP_EMBED_URL =
@@ -62,12 +67,21 @@ export const Route = createFileRoute('/contact')({
     const sections = await getPublicCmsSections()
     return { sections }
   },
-  head: () =>
+  head: ({ loaderData }) =>
     buildPublicSeoHead({
-      title: "Contact & Map | Jenny's White Haven",
+      title:
+        "Contact, Google Map & Ferry Guide — Santiago Bay, Camotes | Jenny's White Haven",
       description:
-        "Find Jenny's White Haven on Camotes Island, Cebu. View our Google Map location, phone, email, check-in hours, and ferry arrival tips.",
+        "Find Jenny's White Haven in Santiago Bay, San Francisco, Camotes Island, Cebu. View our Google Map location, phone, email, check-in hours, and ferry arrival tips.",
       path: '/contact',
+      image: resolveCmsShareImage(loaderData?.sections, ['contact', 'hero']),
+      jsonLd: [
+        buildLodgingBusinessJsonLd({ sections: loaderData?.sections }),
+        buildBreadcrumbJsonLd([
+          { name: 'Home', path: '/' },
+          { name: 'Contact & Map', path: '/contact' },
+        ]),
+      ],
     }),
   component: ContactAndMapPage,
 })

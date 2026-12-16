@@ -27,7 +27,11 @@ import {
   calculateExtraGuestsFee,
   normalizeAmenitiesList,
 } from '#/lib/constants/rooms'
-import { buildPublicSeoHead } from '#/lib/constants/seo'
+import {
+  buildBreadcrumbJsonLd,
+  buildPublicSeoHead,
+  buildRoomOfferJsonLd,
+} from '#/lib/constants/seo'
 import { COOKIE_CONSENT_EVENT, readCookieConsent } from '#/lib/cookie-consent'
 import { useCurrency } from '#/lib/currency'
 import { useI18n } from '#/lib/i18n'
@@ -79,17 +83,32 @@ export const Route = createFileRoute('/rooms/$id')({
     ])
     return { room, sections }
   },
-  head: ({ loaderData }) =>
-    buildPublicSeoHead({
-      title: loaderData?.room
-        ? `${loaderData.room.name} | Rooms | Jenny's White Haven`
+  head: ({ loaderData }) => {
+    const room = loaderData?.room
+    const jsonLd = room
+      ? [
+          buildRoomOfferJsonLd({ room, sections: loaderData.sections }),
+          buildBreadcrumbJsonLd([
+            { name: 'Home', path: '/' },
+            { name: 'Rooms', path: '/rooms' },
+            { name: room.name, path: `/rooms/${room.id}` },
+          ]),
+        ]
+      : undefined
+    return buildPublicSeoHead({
+      title: room
+        ? `${room.name} — Santiago Bay, Camotes Island | Jenny's White Haven`
         : "Room Details | Jenny's White Haven",
-      description: loaderData?.room?.description?.trim()
-        ? loaderData.room.description.trim().slice(0, 160)
-        : undefined,
-      path: loaderData?.room ? `/rooms/${loaderData.room.id}` : '/rooms',
-      image: loaderData?.room ? loaderData.room.images[0] : null,
-    }),
+      description: room?.description?.trim()
+        ? room.description.trim().slice(0, 160)
+        : room
+          ? `Book ${room.name} (${room.type}, up to ${room.capacity} guests) at Jenny's White Haven in Santiago Bay, Camotes Island, Cebu.`
+          : undefined,
+      path: room ? `/rooms/${room.id}` : '/rooms',
+      image: room ? room.images[0] : null,
+      jsonLd,
+    })
+  },
   component: PublicRoomDetailPage,
 })
 

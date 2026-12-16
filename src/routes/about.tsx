@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { AboutPageView } from '#/components/public/AboutPageView'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import {
+  buildBreadcrumbJsonLd,
   buildPublicSeoHead,
   resolveCmsShareImage,
 } from '#/lib/constants/seo'
@@ -14,11 +15,17 @@ export const Route = createFileRoute('/about')({
   },
   head: ({ loaderData }) =>
     buildPublicSeoHead({
-      title: "About Us | Jenny's White Haven",
+      title: "About Jenny's White Haven | Santiago Bay, Camotes Island, Cebu",
       description:
-        "Learn the story and hospitality ethos behind Jenny's White Haven, a calm boutique staycation sanctuary on Camotes Island, Cebu.",
+        "Learn the story and hospitality ethos behind Jenny's White Haven, a calm boutique rooms-only staycation sanctuary in Santiago Bay, Camotes Island, Cebu.",
       path: '/about',
       image: resolveCmsShareImage(loaderData?.sections, ['about', 'story']),
+      jsonLd: [
+        buildBreadcrumbJsonLd([
+          { name: 'Home', path: '/' },
+          { name: 'About Us', path: '/about' },
+        ]),
+      ],
     }),
   component: AboutPage,
 })

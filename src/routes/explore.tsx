@@ -3,6 +3,7 @@ import { ExploreGuideView } from '#/components/public/ExploreGuideView'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { getPublicCmsSections } from '#/server/cms-actions'
 import {
+  buildBreadcrumbJsonLd,
   buildPublicSeoHead,
   resolveCmsShareImage,
 } from '#/lib/constants/seo'
@@ -14,11 +15,18 @@ export const Route = createFileRoute('/explore')({
   },
   head: ({ loaderData }) =>
     buildPublicSeoHead({
-      title: "Explore Camotes | Jenny's White Haven",
+      title:
+        "Camotes Island Tourist Map & Travel Guide | Jenny's White Haven",
       description:
-        "Discover the best beaches, caves, lakes, and viewpoints on Camotes Island, Cebu during your stay at Jenny's White Haven.",
+        "Explore Santiago White Beach, Lake Danao, Paraiso & Timubo Caves, Mangodlong Rock, and Tulang Diot on our interactive Camotes Island map from Jenny's White Haven.",
       path: '/explore',
       image: resolveCmsShareImage(loaderData?.sections, ['explore', 'hero']),
+      jsonLd: [
+        buildBreadcrumbJsonLd([
+          { name: 'Home', path: '/' },
+          { name: 'Explore Camotes Island', path: '/explore' },
+        ]),
+      ],
     }),
   component: ExploreCamotesPage,
 })

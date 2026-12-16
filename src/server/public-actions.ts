@@ -205,6 +205,38 @@ export const getPublicRooms = createServerFn({ method: 'GET' })
   .validator(validatePublicRoomsSearch)
   .handler(getPublicRoomsHandler)
 
+export async function getPublicRoomPriceRangeHandler(): Promise<{
+  minPrice: number
+  maxPrice: number
+} | null> {
+  const agg = await prisma.room.aggregate({
+    where: {
+      deletedAt: null,
+      status: { not: 'MAINTENANCE' },
+    },
+    _min: { pricePerNight: true },
+    _max: { pricePerNight: true },
+  })
+  const minPrice =
+    agg._min.pricePerNight !== null ? Number(agg._min.pricePerNight) : null
+  const maxPrice =
+    agg._max.pricePerNight !== null ? Number(agg._max.pricePerNight) : null
+  if (
+    minPrice === null ||
+    maxPrice === null ||
+    !Number.isFinite(minPrice) ||
+    !Number.isFinite(maxPrice) ||
+    minPrice <= 0
+  ) {
+    return null
+  }
+  return { minPrice, maxPrice }
+}
+
+export const getPublicRoomPriceRange = createServerFn({ method: 'GET' }).handler(
+  getPublicRoomPriceRangeHandler,
+)
+
 export function validatePublicRoomId(data: { id: string }) {
   return data
 }

@@ -11,13 +11,19 @@ import {
   getFeaturedGalleryPhotos,
   parseCmsAmenities,
 } from '#/lib/constants/cms'
+import { TRANSLATIONS } from '#/lib/constants/locales'
 import { normalizeAmenitiesList } from '#/lib/constants/rooms'
 import {
+  buildFaqPageJsonLd,
+  buildLodgingBusinessJsonLd,
   buildPublicSeoHead,
   resolveCmsShareImage,
 } from '#/lib/constants/seo'
 import { getPublicCmsSections } from '#/server/cms-actions'
-import { getPublicRooms } from '#/server/public-actions'
+import {
+  getPublicRoomPriceRange,
+  getPublicRooms,
+} from '#/server/public-actions'
 import { getPublicReviews } from '#/server/review-actions'
 import { AboutEditorialContent } from '#/components/public/AboutEditorialContent'
 import { AmenitiesListModal } from '#/components/public/AmenitiesListModal'
@@ -29,24 +35,43 @@ import {
 import { PublicEditTrigger } from '#/components/public/PublicEditTrigger'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { SectionPhotoGalleryModal } from '#/components/public/SectionPhotoGalleryModal'
+import { GuestFaqSection } from '#/components/public/GuestFaqSection'
 import { TravelGuideSection } from '#/components/public/TravelGuideSection'
 import { useCurrency } from '#/lib/currency'
 import { useI18n } from '#/lib/i18n'
 
 export const Route = createFileRoute('/')({
   loader: async () => {
-    const [sections, rooms, reviewsSummary] = await Promise.all([
+    const [sections, rooms, roomPriceRange, reviewsSummary] = await Promise.all([
       getPublicCmsSections(),
       getPublicRooms({ data: { limit: 3 } }),
+      getPublicRoomPriceRange(),
       getPublicReviews(),
     ])
-    return { sections, rooms, reviewsSummary }
+    return { sections, rooms, roomPriceRange, reviewsSummary }
   },
-  head: ({ loaderData }) =>
-    buildPublicSeoHead({
+  head: ({ loaderData }) => {
+    const contactMeta = loaderData?.sections.find(
+      (s) => s.key === 'contact',
+    )?.metadata
+    const checkInTime = contactMeta?.checkInTime || '2:00 PM'
+    const checkOutTime = contactMeta?.checkOutTime || '12:00 PM'
+    return buildPublicSeoHead({
       path: '/',
       image: resolveCmsShareImage(loaderData?.sections, ['hero', 'story']),
-    }),
+      jsonLd: [
+        buildLodgingBusinessJsonLd({
+          sections: loaderData?.sections,
+          rooms: loaderData?.rooms,
+          roomPriceRange: loaderData?.roomPriceRange,
+          reviewsSummary: loaderData?.reviewsSummary,
+        }),
+        buildFaqPageJsonLd(
+          TRANSLATIONS.en.faq.items(checkInTime, checkOutTime),
+        ),
+      ],
+    })
+  },
   component: LandingPage,
 })
 
@@ -636,6 +661,12 @@ function LandingPage() {
 
       {/* Travel Tips & How to Get Here from Cebu Airport */}
       <TravelGuideSection showExploreLink={Boolean(byKey.get('explore'))} />
+
+      {/* Frequently Asked Questions (synced with FAQPage JSON-LD) */}
+      <GuestFaqSection
+        checkInTime={contact?.metadata.checkInTime || '2:00 PM'}
+        checkOutTime={contact?.metadata.checkOutTime || '12:00 PM'}
+      />
 
       {/* Contact / Reservation Reminder Band */}
       {contact && (

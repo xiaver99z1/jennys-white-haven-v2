@@ -3,6 +3,7 @@ import { GalleryPageView } from '#/components/public/GalleryPageView'
 import { PublicLayout } from '#/components/public/PublicLayout'
 import { getPublicCmsSections } from '#/server/cms-actions'
 import {
+  buildBreadcrumbJsonLd,
   buildPublicSeoHead,
   resolveCmsShareImage,
 } from '#/lib/constants/seo'
@@ -14,11 +15,17 @@ export const Route = createFileRoute('/gallery')({
   },
   head: ({ loaderData }) =>
     buildPublicSeoHead({
-      title: "Photo Gallery | Jenny's White Haven",
+      title: "Photo Gallery — Santiago Bay, Camotes Island | Jenny's White Haven",
       description:
-        "Explore photos of Jenny's White Haven on Camotes Island, Cebu—our suites, living spaces, and coastal sanctuary.",
+        "Explore photos of Jenny's White Haven in Santiago Bay, Camotes Island, Cebu—our boutique rooms, shared coastal spaces, and island surroundings.",
       path: '/gallery',
       image: resolveCmsShareImage(loaderData?.sections, ['gallery', 'story']),
+      jsonLd: [
+        buildBreadcrumbJsonLd([
+          { name: 'Home', path: '/' },
+          { name: 'Photo Gallery', path: '/gallery' },
+        ]),
+      ],
     }),
   component: PublicGalleryPage,
 })

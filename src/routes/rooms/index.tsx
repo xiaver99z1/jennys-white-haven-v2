@@ -11,6 +11,7 @@ import { StayDateRangePicker } from '#/components/public/StayDateRangePicker'
 import { EmptyState } from '#/components/common/EmptyState'
 import { ROOM_TYPES } from '#/lib/constants/rooms'
 import {
+  buildBreadcrumbJsonLd,
   buildPublicSeoHead,
   resolveCmsShareImage,
 } from '#/lib/constants/seo'
@@ -54,13 +55,20 @@ export const Route = createFileRoute('/rooms/')({
   },
   head: ({ loaderData }) =>
     buildPublicSeoHead({
-      title: "Rooms | Jenny's White Haven",
+      title:
+        "Rooms & Rates in Santiago Bay, Camotes Island | Jenny's White Haven",
       description:
-        "Browse coastal rooms and whole-house stays at Jenny's White Haven on Camotes Island, Cebu. Check availability and reserve online.",
+        "Browse air-conditioned rooms and whole-house stays at Jenny's White Haven in Santiago Bay, San Francisco, Camotes Island, Cebu. Check live dates and book direct.",
       path: '/rooms',
       image:
         loaderData?.rooms.find((r) => r.images[0])?.images[0] ??
         resolveCmsShareImage(loaderData?.sections, ['story', 'hero']),
+      jsonLd: [
+        buildBreadcrumbJsonLd([
+          { name: 'Home', path: '/' },
+          { name: 'Rooms & Rates', path: '/rooms' },
+        ]),
+      ],
     }),
   component: PublicRoomsPage,
 })
